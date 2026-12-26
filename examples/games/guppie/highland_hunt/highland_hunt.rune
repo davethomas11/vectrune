@@ -1,0 +1,207 @@
+# Standalone game; see README.md for its license.
+import "logic.rune"
+import "music.rune"
+
+@App
+name = Highland Hunt
+type = guppie
+renderer = vectormetal
+game = highland_hunt
+
+@Game/highland_hunt
+scene = meadow
+title = Highland Hunt
+size = [960, 540]
+tick_rate = 60
+
+@Scene/meadow
+logic = meadow
+controls = meadow
+camera = player
+map = highland_sky
+lights = lights
+things = ["terrain", "landmarks", "meadow_flowers", "scenery", "camp", "camp_spit", "embers", "feast_props", "dancers", "rabbits", "rabbits_hop", "rabbits_ko", "arrows", "bow", "nocked_arrow"]
+ui = hud
+fov = 68
+
+@Controls/meadow
+keys:
+    KeyW -> forward
+    KeyS -> backward
+    KeyA -> strafe_left
+    KeyD -> strafe_right
+    ArrowLeft -> turn_left
+    KeyQ -> turn_left
+    ArrowRight -> turn_right
+    KeyE -> turn_right
+    ArrowUp -> look_up
+    ArrowDown -> look_down
+    Space -> jump
+    MouseLeft -> shoot
+    KeyF -> shoot
+commands:
+    Enter -> start
+    KeyP -> pause
+    KeyM -> toggle_mute
+    KeyR -> reset
+
+@UI/hud
+layout = top
+bindings:
+    title_heading = title_heading
+    title_subtitle = title_subtitle
+    title_goal = title_goal
+    start_button = start_button
+    title_controls = title_controls
+    heading = heading
+    score_label = score_label
+    score = score
+    bag_label = bag_label
+    rabbits_carried = rabbits_carried
+    cooked_label = cooked_label
+    rabbits_cooked = rabbits_cooked
+    arrows_label = arrows_label
+    arrows_left = arrows_left
+    draw_label = draw_label
+    draw_text = draw_text
+    message = message
+    crosshair = crosshair
+panels:
+    title_heading = [140, 96, 680, 340, 0.07, 0.10, 0.08, 0.86]
+    title_subtitle = [140, 96, 8, 340, 0.88, 0.72, 0.28, 1.0]
+    start_button = [180, 286, 260, 48, 0.76, 0.56, 0.16, 0.96]
+styles:
+    title_heading = [180, 122, 3.6, 0.98, 0.88, 0.46, 1]
+    title_subtitle = [180, 170, 1.55, 0.86, 0.92, 0.80, 1]
+    title_goal = [180, 224, 1.5, 0.94, 0.95, 0.88, 1]
+    start_button = [208, 300, 2.0, 0.08, 0.09, 0.06, 1]
+    title_controls = [180, 368, 1.25, 0.80, 0.88, 0.78, 1]
+    heading = [20, 14, 1.8, 0.98, 0.88, 0.52, 1]
+    score_label = [20, 46, 1.4, 0.92, 0.96, 0.88, 1]
+    score = [100, 46, 1.4, 1.0, 0.86, 0.32, 1]
+    bag_label = [205, 46, 1.4, 0.92, 0.96, 0.88, 1]
+    rabbits_carried = [265, 46, 1.4, 0.62, 0.96, 0.56, 1]
+    cooked_label = [335, 46, 1.4, 0.92, 0.96, 0.88, 1]
+    rabbits_cooked = [430, 46, 1.4, 1.0, 0.76, 0.38, 1]
+    arrows_label = [515, 46, 1.4, 0.92, 0.96, 0.88, 1]
+    arrows_left = [615, 46, 1.4, 0.98, 0.72, 0.42, 1]
+    draw_label = [700, 46, 1.4, 0.92, 0.96, 0.88, 1]
+    draw_text = [775, 46, 1.4, 1.0, 0.94, 0.60, 1]
+    message = [20, 502, 1.2, 0.96, 0.95, 0.88, 1]
+    crosshair = [474, 262, 1.6, 1.0, 0.95, 0.78, 0.9]
+
+@Map/highland_sky
+floor = "#4a7c38"
+sky = {"seed":404,"zenith":"#26589c","horizon":"#d4e3e8","cloud":"#f7f2e6","speed":0.025}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."
+
+# High-fidelity smooth rolling highland hills (~10,952 triangles, 4 wave harmonics)
+@GameModel/hills
+terrain = {"width":111,"depth":111,"step":1.5,"origin":[-55.5,-55.5],"base_height":6.0,"waves":[[2.4,0.06,0.04,0.0],[1.4,-0.08,0.10,1.2],[0.7,0.15,-0.13,2.5],[0.35,0.26,0.22,0.8]],"low_color":"#34632c","mid_color":"#4e8838","high_color":"#8ea446","slope_color":"#6e644c"}
+
+# True 3D glTF/GLB game models
+@GameModel/rabbit
+source = "./models/rabbit.glb"
+scale = 1.0
+contact_shadow = 0.45
+
+@GameModel/rabbit_hop
+source = "./models/rabbit_hop.glb"
+scale = 1.0
+contact_shadow = 0.45
+
+@GameModel/rabbit_ko
+source = "./models/rabbit_ko.glb"
+scale = 1.0
+contact_shadow = 0.45
+
+@GameModel/oak_tree
+source = "./models/oak_tree.glb"
+scale = 1.0
+contact_shadow = 1.8
+wind = 0.28
+
+@GameModel/pine_tree
+source = "./models/pine_tree.glb"
+scale = 1.0
+contact_shadow = 1.4
+wind = 0.24
+
+@GameModel/boulder
+source = "./models/boulder.glb"
+scale = 1.0
+contact_shadow = 1.2
+
+@GameModel/watchtower
+source = "./models/watchtower.glb"
+scale = 1.0
+contact_shadow = 2.4
+
+@GameModel/longbow
+source = "./models/longbow.glb"
+scale = 1.0
+
+@GameModel/arrow
+source = "./models/arrow.glb"
+scale = 1.0
+
+@GameModel/camp_tent
+source = "./models/camp_tent.glb"
+scale = 1.0
+contact_shadow = 2.2
+
+@GameModel/campfire
+source = "./models/campfire.glb"
+scale = 1.0
+contact_shadow = 1.1
+
+@GameModel/chef
+source = "./models/chef.glb"
+scale = 1.0
+contact_shadow = 0.75
+
+@GameModel/feast_table
+source = "./models/feast_table.glb"
+scale = 1.0
+contact_shadow = 1.6
+
+@GameModel/dancer
+source = "./models/dancer.glb"
+scale = 1.0
+contact_shadow = 0.65
+
+@GameModel/mountain_ring
+source = "./models/mountain_ring.glb"
+scale = 1.0
+
+@GameModel/loch
+source = "./models/loch.glb"
+scale = 1.0
+
+@GameModel/stone_arch
+source = "./models/stone_arch.glb"
+scale = 1.0
+contact_shadow = 2.4
+
+@GameModel/wildflowers
+source = "./models/wildflowers.glb"
+scale = 1.0
+wind = 0.65
+
+@GameModel/camp_fence
+source = "./models/camp_fence.glb"
+scale = 1.0
+contact_shadow = 1.2
+
+@GameModel/roast_spit
+source = "./models/roast_spit.glb"
+scale = 1.0
+contact_shadow = 0.9
+
+@GameModel/ember
+source = "./models/ember.glb"
+scale = 1.0

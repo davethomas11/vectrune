@@ -16,6 +16,9 @@ pub trait Game {
     fn initialize(&mut self) -> Result<(), Self::Error>;
     fn tick(&mut self, input: &BTreeMap<String, bool>) -> Result<(), Self::Error>;
     fn command(&mut self, name: &str) -> Result<(), Self::Error>;
+    fn has_action(&self, _name: &str) -> bool {
+        false
+    }
     /// Dispatch an externally supplied parameterized action; implementations validate arguments.
     fn command_with_args(&mut self, name: &str, args: &[ActionArgument]) -> Result<(), Self::Error>
     where

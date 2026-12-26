@@ -269,6 +269,18 @@ self.onmessage = ({ data }) => {
         self.postMessage({ type: 'frame', unchanged: true });
         return;
       }
+    } else if (data.type === 'ui_click') {
+      try {
+        __RuneWeb.invoke('ui_click', [Number(data.x) || 0, Number(data.y) || 0]);
+      } catch (e) {
+        if (!String(e).includes('ui_click')) throw e;
+      }
+    } else if (data.type === 'mouse_look') {
+      try {
+        __RuneWeb.invoke('mouse_look', [Number(data.dx) || 0, Number(data.dy) || 0]);
+      } catch (e) {
+        if (!String(e).includes('mouse_look')) throw e;
+      }
     } else if (data.type === 'down') {
       game.keyDown(data.code, data.repeat);
     } else if (data.type === 'up') {

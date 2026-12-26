@@ -1,0 +1,666 @@
+# Highland Hunt — First-person medieval rabbit hunting, camp chef & victory feast
+# Vectrune sin(), cos(), and atan2() all operate in DEGREES.
+# Terrain height formula matches @GameModel/hills (4 harmonics + base_height 6.0):
+#   h(x, y) = 6.0
+#           + 2.4 * sin((x * 0.06 + y * 0.04) * 57.29578)
+#           + 1.4 * sin((x * -0.08 + y * 0.10 + 1.2) * 57.29578)
+#           + 0.7 * sin((x * 0.15 + y * -0.13 + 2.5) * 57.29578)
+#           + 0.35 * sin((x * 0.26 + y * 0.22 + 0.8) * 57.29578)
+
+@Logic/meadow
+state:
+    status = "title"
+    title_heading = "HIGHLAND HUNT"
+    title_subtitle = "A MEDIEVAL ARCHERY & CAMP FEAST EXPEDITION"
+    title_goal = "HUNT 8 RABBITS, BAG THEM UP & BRING THEM TO THE CAMP CHEF!"
+    start_button = "START HUNT"
+    title_controls = "WASD: WALK  |  SPACE: JUMP  |  CLICK: AIM & BOW  |  ESC: FREE CURSOR"
+    heading = ""
+    score_label = ""
+    score = 0
+    bag_label = ""
+    rabbits_carried = 0
+    cooked_label = ""
+    rabbits_cooked = 0
+    goal_rabbits = 8
+    arrows_label = ""
+    arrows_left = 12
+    draw_label = ""
+    draw_text = ""
+    message = ""
+    crosshair = ""
+    tick_count = 0
+    jump_z = 0
+    jump_vz = 0
+    grounded = true
+    draw_charge = 0
+    was_drawing = false
+    music_started = false
+    muted = false
+    feast_angle = 0
+    # First-person camera (x, y, height, angle in degrees, pitch in degrees)
+    player = {"x":0,"y":0,"height":9.2,"angle":20,"pitch":-4}
+    terrain = [{"x":0,"y":0,"z":0,"model":"hills","angle":0,"pitch":0,"scale":1}]
+    # First-person longbow with hands & nocked arrow carried in foreground
+    bow = {"x":1.0,"y":0.3,"z":9.0,"model":"longbow","angle":20,"pitch":-4,"scale":0.72,"visible":false}
+    nocked_arrow = {"x":1.0,"y":0.3,"z":9.0,"model":"arrow","angle":20,"pitch":-4,"scale":0.76,"visible":false}
+    walk_phase = 0
+    # Warm flickering campfire point light (dynamic generic collection)
+    lights = []
+    # Distant mountain horizon, highland loch, mossy stone arch, and camp timber fences
+    landmarks = [{"x":0.0,"y":0.0,"z":2.0,"model":"mountain_ring","angle":0,"pitch":0,"scale":1.0},{"x":-21.0,"y":15.0,"z":5.0,"model":"loch","angle":25,"pitch":0,"scale":1.15},{"x":21.0,"y":25.0,"z":6.0,"model":"stone_arch","angle":140,"pitch":0,"scale":1.1},{"x":-5.2,"y":-10.2,"z":6.0,"model":"camp_fence","angle":35,"pitch":0,"scale":1.0},{"x":4.8,"y":-10.8,"z":6.0,"model":"camp_fence","angle":150,"pitch":0,"scale":1.0}]
+    # Swaying meadow wildflower & highland heather clusters
+    meadow_flowers = [{"x":6.5,"y":4.5,"z":6,"model":"wildflowers","angle":15,"pitch":0,"scale":1.15},{"x":-7.2,"y":6.0,"z":6,"model":"wildflowers","angle":85,"pitch":0,"scale":1.25},{"x":15.5,"y":-8.0,"z":6,"model":"wildflowers","angle":140,"pitch":0,"scale":1.1},{"x":-14.0,"y":-4.5,"z":6,"model":"wildflowers","angle":210,"pitch":0,"scale":1.3},{"x":8.0,"y":16.5,"z":6,"model":"wildflowers","angle":45,"pitch":0,"scale":1.2},{"x":-6.0,"y":19.0,"z":6,"model":"wildflowers","angle":300,"pitch":0,"scale":1.15},{"x":25.0,"y":12.0,"z":6,"model":"wildflowers","angle":175,"pitch":0,"scale":1.25},{"x":-25.0,"y":6.0,"z":6,"model":"wildflowers","angle":60,"pitch":0,"scale":1.1},{"x":4.0,"y":-18.5,"z":6,"model":"wildflowers","angle":110,"pitch":0,"scale":1.2},{"x":-10.5,"y":-17.0,"z":6,"model":"wildflowers","angle":250,"pitch":0,"scale":1.15}]
+    # Roasting spit (appears at camp once the Chef starts cooking your catch!) & rising campfire embers
+    camp_spit = [{"x":0.0,"y":-13.0,"z":6.0,"model":"roast_spit","angle":35,"pitch":0,"scale":1.0,"visible":false}]
+    embers = [{"x":0.0,"y":-13.0,"z":7.2,"model":"ember","angle":0,"pitch":0,"scale":0.45},{"x":0.2,"y":-12.8,"z":7.8,"model":"ember","angle":90,"pitch":0,"scale":0.35},{"x":-0.2,"y":-13.1,"z":8.4,"model":"ember","angle":180,"pitch":0,"scale":0.30},{"x":0.1,"y":-13.2,"z":9.0,"model":"ember","angle":270,"pitch":0,"scale":0.24}]
+    # Highland Camp at (0, -13): pavilion tent, campfire+stew pot, and jolly Chef!
+    camp = [{"x":-4.2,"y":-14.5,"z":6,"model":"camp_tent","angle":25,"pitch":0,"scale":1.05},{"x":0.0,"y":-13.0,"z":6,"model":"campfire","angle":0,"pitch":0,"scale":1.0},{"x":2.3,"y":-12.6,"z":6,"model":"chef","angle":140,"pitch":0,"scale":1.0}]
+    # Feast table & merry villagers (revealed during the camp dinner victory scene!)
+    feast_props = [{"x":3.6,"y":-15.5,"z":6,"model":"feast_table","angle":20,"pitch":0,"scale":1.0,"visible":false}]
+    dancers = [{"x":-2.2,"y":-10.6,"z":6,"model":"dancer","angle":315,"pitch":0,"scale":0.96,"visible":false},{"x":2.6,"y":-10.2,"z":6,"model":"dancer","angle":225,"pitch":0,"scale":1.0,"visible":false},{"x":-0.2,"y":-16.2,"z":6,"model":"dancer","angle":85,"pitch":0,"scale":0.98,"visible":false}]
+    # 8 animated highland rabbits (3 pose layers: idle, mid-leap hop, and cross-eyed KO!)
+    rabbits = [{"x":14,"y":5,"z":6,"model":"rabbit","angle":140,"pitch":0,"scale":1.05,"visible":true},{"x":22,"y":-4,"z":6,"model":"rabbit","angle":40,"pitch":0,"scale":1.0,"visible":true},{"x":-12,"y":18,"z":6,"model":"rabbit","angle":260,"pitch":0,"scale":1.1,"visible":true},{"x":28,"y":16,"z":6,"model":"rabbit","angle":210,"pitch":0,"scale":0.95,"visible":true},{"x":-24,"y":-8,"z":6,"model":"rabbit","angle":35,"pitch":0,"scale":1.05,"visible":true},{"x":10,"y":24,"z":6,"model":"rabbit","angle":95,"pitch":0,"scale":1.0,"visible":true},{"x":-18,"y":4,"z":6,"model":"rabbit","angle":320,"pitch":0,"scale":1.12,"visible":true},{"x":34,"y":-2,"z":6,"model":"rabbit","angle":180,"pitch":0,"scale":1.0,"visible":true}]
+    rabbits_hop = [{"x":14,"y":5,"z":6,"model":"rabbit_hop","angle":140,"pitch":0,"scale":1.05,"visible":false},{"x":22,"y":-4,"z":6,"model":"rabbit_hop","angle":40,"pitch":0,"scale":1.0,"visible":false},{"x":-12,"y":18,"z":6,"model":"rabbit_hop","angle":260,"pitch":0,"scale":1.1,"visible":false},{"x":28,"y":16,"z":6,"model":"rabbit_hop","angle":210,"pitch":0,"scale":0.95,"visible":false},{"x":-24,"y":-8,"z":6,"model":"rabbit_hop","angle":35,"pitch":0,"scale":1.05,"visible":false},{"x":10,"y":24,"z":6,"model":"rabbit_hop","angle":95,"pitch":0,"scale":1.0,"visible":false},{"x":-18,"y":4,"z":6,"model":"rabbit_hop","angle":320,"pitch":0,"scale":1.12,"visible":false},{"x":34,"y":-2,"z":6,"model":"rabbit_hop","angle":180,"pitch":0,"scale":1.0,"visible":false}]
+    rabbits_ko = [{"x":14,"y":5,"z":6,"model":"rabbit_ko","angle":140,"pitch":0,"scale":1.05,"visible":false},{"x":22,"y":-4,"z":6,"model":"rabbit_ko","angle":40,"pitch":0,"scale":1.0,"visible":false},{"x":-12,"y":18,"z":6,"model":"rabbit_ko","angle":260,"pitch":0,"scale":1.1,"visible":false},{"x":28,"y":16,"z":6,"model":"rabbit_ko","angle":210,"pitch":0,"scale":0.95,"visible":false},{"x":-24,"y":-8,"z":6,"model":"rabbit_ko","angle":35,"pitch":0,"scale":1.05,"visible":false},{"x":10,"y":24,"z":6,"model":"rabbit_ko","angle":95,"pitch":0,"scale":1.0,"visible":false},{"x":-18,"y":4,"z":6,"model":"rabbit_ko","angle":320,"pitch":0,"scale":1.12,"visible":false},{"x":34,"y":-2,"z":6,"model":"rabbit_ko","angle":180,"pitch":0,"scale":1.0,"visible":false}]
+    # 0 = alive, 1 = knocked out (cross-eyed, waiting to be bagged), 2 = bagged!
+    rabbit_state = [0, 0, 0, 0, 0, 0, 0, 0]
+    rabbit_phase = [0, 50, 110, 170, 230, 290, 35, 145]
+    rabbit_speed = [0.055, 0.06, 0.05, 0.065, 0.055, 0.06, 0.05, 0.062]
+    rabbit_turn = [0.4, -0.35, 0.5, -0.45, 0.3, -0.5, 0.38, -0.42]
+    # Pool of 12 persistent arrows (stick in bunnies, ground, & boulders/walls; pick up again!)
+    arrows = [{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false},{"x":0,"y":0,"z":-20,"model":"arrow","angle":0,"pitch":0,"scale":1.0,"visible":false}]
+    # 0 = in quiver, 1 = flying, 2 = stuck in ground/wall, 3 = stuck in KO bunny
+    arrow_state = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    arrow_target = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+    flying_slot = -1
+    fly_x = 0
+    fly_y = 0
+    fly_z = 0
+    fly_vx = 0
+    fly_vy = 0
+    fly_vz = 0
+    fly_pitch = 0
+    fly_life = 0
+    fly_bounces = 0
+    # Medieval highland scenery: 0..9 = oak/pine trees (stick!), 10..14 = boulders/watchtower (bounce!)
+    scenery = [{"x":18,"y":14,"z":6,"model":"oak_tree","angle":15,"pitch":0,"scale":1.25},{"x":-16,"y":22,"z":6,"model":"oak_tree","angle":85,"pitch":0,"scale":1.4},{"x":30,"y":-16,"z":6,"model":"oak_tree","angle":200,"pitch":0,"scale":1.3},{"x":-28,"y":-8,"z":6,"model":"oak_tree","angle":130,"pitch":0,"scale":1.35},{"x":12,"y":-28,"z":6,"model":"pine_tree","angle":40,"pitch":0,"scale":1.35},{"x":26,"y":26,"z":6,"model":"pine_tree","angle":110,"pitch":0,"scale":1.5},{"x":-26,"y":14,"z":6,"model":"pine_tree","angle":250,"pitch":0,"scale":1.45},{"x":-12,"y":-26,"z":6,"model":"pine_tree","angle":15,"pitch":0,"scale":1.3},{"x":38,"y":8,"z":6,"model":"pine_tree","angle":75,"pitch":0,"scale":1.55},{"x":-36,"y":-20,"z":6,"model":"pine_tree","angle":190,"pitch":0,"scale":1.4},{"x":12,"y":-5,"z":6,"model":"boulder","angle":25,"pitch":0,"scale":1.15},{"x":-10,"y":11,"z":6,"model":"boulder","angle":140,"pitch":0,"scale":1.3},{"x":24,"y":4,"z":6,"model":"boulder","angle":70,"pitch":0,"scale":1.05},{"x":-22,"y":-18,"z":6,"model":"boulder","angle":220,"pitch":0,"scale":1.25},{"x":42,"y":20,"z":6,"model":"watchtower","angle":215,"pitch":0,"scale":1.15}]
+    scenery_radius = [1.05, 1.15, 1.05, 1.1, 0.85, 0.9, 0.9, 0.85, 0.95, 0.9, 1.35, 1.5, 1.25, 1.45, 2.7]
+    # 0 = wood (arrow sticks in tree), 1 = stone (arrow ricochets off boulder/tower!)
+    scenery_material = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
+
+@Action/meadow/initialize
+run:
+    call place_world
+    call reset
+
+@Action/meadow/place_world
+run:
+    for i in range(15):
+        local sx = scenery[i].x
+        local sy = scenery[i].y
+        local sh = 6.0 + 2.4 * sin((sx * 0.06 + sy * 0.04) * 57.29578) + 1.4 * sin((sx * -0.08 + sy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((sx * 0.15 + sy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((sx * 0.26 + sy * 0.22 + 0.8) * 57.29578)
+        scenery[i].z = sh - 0.15
+    for c in range(3):
+        local cx = camp[c].x
+        local cy = camp[c].y
+        local ch = 6.0 + 2.4 * sin((cx * 0.06 + cy * 0.04) * 57.29578) + 1.4 * sin((cx * -0.08 + cy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((cx * 0.15 + cy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((cx * 0.26 + cy * 0.22 + 0.8) * 57.29578)
+        camp[c].z = ch - 0.08
+    camp_spit[0].z = camp[1].z + 0.04
+    lights = []
+    lights.push({"x":camp[1].x,"y":camp[1].y,"z":camp[1].z + 1.45,"radius":16.0,"intensity":1.25,"color":"#ff9638"})
+    # Place highland landmarks (skip index 0 mountain_ring which frames the horizon)
+    for l in range(4):
+        local li = l + 1
+        local lx = landmarks[li].x
+        local ly = landmarks[li].y
+        local lh = 6.0 + 2.4 * sin((lx * 0.06 + ly * 0.04) * 57.29578) + 1.4 * sin((lx * -0.08 + ly * 0.10 + 1.2) * 57.29578) + 0.7 * sin((lx * 0.15 + ly * -0.13 + 2.5) * 57.29578) + 0.35 * sin((lx * 0.26 + ly * 0.22 + 0.8) * 57.29578)
+        landmarks[li].z = lh - 0.18
+    for f in range(10):
+        local flx = meadow_flowers[f].x
+        local fly = meadow_flowers[f].y
+        local flh = 6.0 + 2.4 * sin((flx * 0.06 + fly * 0.04) * 57.29578) + 1.4 * sin((flx * -0.08 + fly * 0.10 + 1.2) * 57.29578) + 0.7 * sin((flx * 0.15 + fly * -0.13 + 2.5) * 57.29578) + 0.35 * sin((flx * 0.26 + fly * 0.22 + 0.8) * 57.29578)
+        meadow_flowers[f].z = flh - 0.06
+    local fx = feast_props[0].x
+    local fy = feast_props[0].y
+    feast_props[0].z = 6.0 + 2.4 * sin((fx * 0.06 + fy * 0.04) * 57.29578) + 1.4 * sin((fx * -0.08 + fy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((fx * 0.15 + fy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((fx * 0.26 + fy * 0.22 + 0.8) * 57.29578) - 0.05
+    for d in range(3):
+        local dx = dancers[d].x
+        local dy = dancers[d].y
+        dancers[d].z = 6.0 + 2.4 * sin((dx * 0.06 + dy * 0.04) * 57.29578) + 1.4 * sin((dx * -0.08 + dy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((dx * 0.15 + dy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((dx * 0.26 + dy * 0.22 + 0.8) * 57.29578)
+
+@Action/meadow/reset
+run:
+    status = "title"
+    title_heading = "HIGHLAND HUNT"
+    title_subtitle = "A MEDIEVAL ARCHERY & CAMP FEAST EXPEDITION"
+    title_goal = "HUNT 8 RABBITS, BAG THEM UP & BRING THEM TO THE CAMP CHEF!"
+    start_button = "START HUNT"
+    title_controls = "WASD: WALK  |  SPACE: JUMP  |  CLICK: AIM & BOW  |  ESC: FREE CURSOR"
+    heading = ""
+    score_label = ""
+    bag_label = ""
+    cooked_label = ""
+    arrows_label = ""
+    draw_label = ""
+    draw_text = ""
+    crosshair = ""
+    message = ""
+    bow.visible = false
+    nocked_arrow.visible = false
+    camp_spit[0].visible = false
+    feast_props[0].visible = false
+    for d in range(3):
+        dancers[d].visible = false
+    score = 0
+    rabbits_carried = 0
+    rabbits_cooked = 0
+    arrows_left = 12
+    jump_z = 0
+    jump_vz = 0
+    grounded = true
+    draw_charge = 0
+    was_drawing = false
+    feast_angle = 0
+    flying_slot = -1
+    for a in range(12):
+        arrow_state[a] = 0
+        arrow_target[a] = -1
+        arrows[a].visible = false
+    player.x = 0
+    player.y = 0
+    player.angle = 20
+    player.pitch = -4
+    local ph = 6.0 + 2.4 * sin((player.x * 0.06 + player.y * 0.04) * 57.29578) + 1.4 * sin((player.x * -0.08 + player.y * 0.10 + 1.2) * 57.29578) + 0.7 * sin((player.x * 0.15 + player.y * -0.13 + 2.5) * 57.29578) + 0.35 * sin((player.x * 0.26 + player.y * 0.22 + 0.8) * 57.29578)
+    player.height = ph + 1.75
+    rabbits[0].x = 14
+    rabbits[0].y = 5
+    rabbits[1].x = 22
+    rabbits[1].y = -4
+    rabbits[2].x = -12
+    rabbits[2].y = 18
+    rabbits[3].x = 28
+    rabbits[3].y = 16
+    rabbits[4].x = -24
+    rabbits[4].y = -8
+    rabbits[5].x = 10
+    rabbits[5].y = 24
+    rabbits[6].x = -18
+    rabbits[6].y = 4
+    rabbits[7].x = 34
+    rabbits[7].y = -2
+    for i in range(8):
+        rabbit_state[i] = 0
+        rabbits[i].visible = true
+        rabbits_hop[i].visible = false
+        rabbits_ko[i].visible = false
+    call update_rabbits
+    call update_bow
+
+@Action/meadow/ui_click
+params = [ux, uy]
+run:
+    if status == "title":
+        # Click inside the golden [ START HUNT ] button (or Enter) to begin!
+        if ux >= 170 && ux <= 450 && uy >= 276 && uy <= 344:
+            call start
+    else:
+        if status == "feast":
+            if ux >= 170 && ux <= 450 && uy >= 276 && uy <= 344:
+                call reset
+                call start
+
+@Action/meadow/start
+run:
+    if status == "title":
+        status = "playing"
+        title_heading = ""
+        title_subtitle = ""
+        title_goal = ""
+        start_button = ""
+        title_controls = ""
+        heading = "HIGHLAND HUNT"
+        score_label = "SCORE"
+        bag_label = "BAG"
+        cooked_label = "COOKED"
+        arrows_label = "ARROWS"
+        draw_label = "DRAW"
+        draw_text = "READY"
+        crosshair = "+"
+        bow.visible = true
+        message = "HUNT RABBITS, BAG THEM & BRING THEM TO THE CHEF AT CAMP (SOUTH)!"
+        if !music_started:
+            music_started = true
+            music.play "highland_theme"
+        sound.play "rabbit_hit"
+
+@Action/meadow/mouse_look
+params = [dx, dy]
+run:
+    stop when status != "playing"
+    player.angle = player.angle + dx * 0.18
+    player.pitch = clamp(player.pitch - dy * 0.15, -45, 50)
+    call update_bow
+
+@Action/meadow/pause
+run:
+    if status == "playing":
+        status = "paused"
+        message = "HUNT PAUSED. PRESS P TO RESUME."
+    else:
+        if status == "paused":
+            status = "playing"
+            message = "WASD: WALK  |  SPACE: JUMP  |  CLICK OR F: BOW  |  BRING RABBITS TO CAMP CHEF!"
+
+@Action/meadow/toggle_mute
+run:
+    muted = !muted
+    if muted:
+        music.stop
+    else:
+        if status == "feast":
+            music.play "feast_dance"
+        else:
+            if status == "playing":
+                music.play "highland_theme"
+
+@Action/meadow/update_bow
+run:
+    local cy = cos(player.angle)
+    local sy = sin(player.angle)
+    local cp = cos(player.pitch)
+    local sp = sin(player.pitch)
+    local fx = cy * cp
+    local fy = sy * cp
+    local fz = sp
+    local rx = -sy
+    local ry = cy
+    local ux = -cy * sp
+    local uy = -sy * sp
+    local uz = cp
+    local dist = 0.96 - draw_charge * 0.22
+    local sway_x = sin(walk_phase) * 0.025
+    local sway_y = abs(cos(walk_phase)) * 0.018
+    local side_off = 0.34 - draw_charge * 0.08 + sway_x
+    local up_off = -0.26 + draw_charge * 0.05 - sway_y
+    bow.x = player.x + fx * dist + rx * side_off + ux * up_off
+    bow.y = player.y + fy * dist + ry * side_off + uy * up_off
+    bow.z = player.height + fz * dist + uz * up_off
+    bow.angle = player.angle
+    bow.pitch = -player.pitch
+    # Nocked arrow sits on the bowstring and visibly slides back as you draw!
+    if status == "playing" && arrows_left > 0 && flying_slot < 0:
+        local a_dist = dist - 0.06 - draw_charge * 0.36
+        local a_side = side_off - 0.04
+        local a_up = up_off + 0.04
+        nocked_arrow.x = player.x + fx * a_dist + rx * a_side + ux * a_up
+        nocked_arrow.y = player.y + fy * a_dist + ry * a_side + uy * a_up
+        nocked_arrow.z = player.height + fz * a_dist + uz * a_up
+        nocked_arrow.angle = player.angle
+        nocked_arrow.pitch = -player.pitch
+        nocked_arrow.visible = true
+    else:
+        nocked_arrow.visible = false
+
+@Action/meadow/fire_arrow
+run:
+    stop when arrows_left <= 0 || flying_slot >= 0
+    local slot = -1
+    for a in range(12):
+        if arrow_state[a] == 0 && slot == -1:
+            slot = a
+    stop when slot == -1
+    arrows_left -= 1
+    local cy = cos(player.angle)
+    local sy = sin(player.angle)
+    local cp = cos(player.pitch)
+    local sp = sin(player.pitch)
+    local speed = 0.58 + draw_charge * 0.92
+    flying_slot = slot
+    fly_vx = cy * cp * speed
+    fly_vy = sy * cp * speed
+    fly_vz = sp * speed + 0.05
+    fly_x = player.x + cy * 0.9
+    fly_y = player.y + sy * 0.9
+    fly_z = player.height - 0.12
+    fly_pitch = -player.pitch
+    fly_life = 0
+    fly_bounces = 0
+    arrows[slot].x = fly_x
+    arrows[slot].y = fly_y
+    arrows[slot].z = fly_z
+    arrows[slot].angle = player.angle
+    arrows[slot].pitch = fly_pitch
+    arrows[slot].visible = true
+    arrow_state[slot] = 1
+    arrow_target[slot] = -1
+    draw_charge = 0
+    draw_text = "LOOSED!"
+    sound.play "bow_release"
+
+@Action/meadow/update_rabbits
+run:
+    for i in range(8):
+        if rabbit_state[i] == 0:
+            local phase = rabbit_phase[i] + 8.5
+            rabbit_phase[i] = phase
+            local dxp = rabbits[i].x - player.x
+            local dyp = rabbits[i].y - player.y
+            local dist_sq = dxp * dxp + dyp * dyp
+            local spd = rabbit_speed[i]
+            if dist_sq < 64 && status == "playing":
+                spd = spd * 2.1
+                rabbits[i].angle = atan2(dyp, dxp)
+            else:
+                rabbits[i].angle = rabbits[i].angle + rabbit_turn[i]
+            local hop = abs(sin(phase))
+            local nx = clamp(rabbits[i].x + cos(rabbits[i].angle) * spd * (0.4 + hop * 0.95), -44, 44)
+            local ny = clamp(rabbits[i].y + sin(rabbits[i].angle) * spd * (0.4 + hop * 0.95), -44, 44)
+            if abs(nx) >= 43.5 || abs(ny) >= 43.5:
+                rabbits[i].angle = rabbits[i].angle + 145
+            rabbits[i].x = nx
+            rabbits[i].y = ny
+            local gh = 6.0 + 2.4 * sin((nx * 0.06 + ny * 0.04) * 57.29578) + 1.4 * sin((nx * -0.08 + ny * 0.10 + 1.2) * 57.29578) + 0.7 * sin((nx * 0.15 + ny * -0.13 + 2.5) * 57.29578) + 0.35 * sin((nx * 0.26 + ny * 0.22 + 0.8) * 57.29578)
+            local rz = gh + hop * 0.52
+            local rpitch = -sin(phase * 2) * 11
+            rabbits[i].z = rz
+            rabbits[i].pitch = rpitch
+            rabbits_hop[i].x = nx
+            rabbits_hop[i].y = ny
+            rabbits_hop[i].z = rz
+            rabbits_hop[i].angle = rabbits[i].angle
+            rabbits_hop[i].pitch = rpitch
+            # Swap between tucked idle model and stretched mid-leap hop model!
+            if hop > 0.34:
+                rabbits[i].visible = false
+                rabbits_hop[i].visible = true
+            else:
+                rabbits[i].visible = true
+                rabbits_hop[i].visible = false
+
+@Action/meadow/start_feast
+run:
+    status = "feast"
+    bow.visible = false
+    nocked_arrow.visible = false
+    crosshair = ""
+    camp_spit[0].visible = true
+    feast_props[0].visible = true
+    for d in range(3):
+        dancers[d].visible = true
+    title_heading = "CAMP FEAST!"
+    title_subtitle = "THE CHEF COOKED ALL 8 HIGHLAND RABBITS!"
+    title_goal = "DANCING & MUSIC BY THE CAMPFIRE! CELEBRATE THE HUNT!"
+    start_button = "PLAY AGAIN"
+    title_controls = "CLICK PLAY AGAIN OR PRESS R FOR ANOTHER HUNT"
+    message = "HIGHLAND FEAST IN PROGRESS! PRESS R TO HUNT AGAIN."
+    if !muted:
+        music.play "feast_dance"
+    sound.play "hunt_victory"
+
+@Action/meadow/tick
+params = [input]
+run:
+    tick_count += 1
+    # Flickering warm campfire point light & rising glowing embers!
+    lights[0].intensity = 1.15 + sin(tick_count * 11.0) * 0.20 + sin(tick_count * 23.0) * 0.12
+    for e in range(4):
+        local et = ((tick_count * 2.4 + e * 25.0) % 100.0) / 100.0
+        local ea = tick_count * 4.5 + e * 90.0
+        embers[e].x = camp[1].x + cos(ea) * (0.28 + et * 0.42)
+        embers[e].y = camp[1].y + sin(ea) * (0.28 + et * 0.42)
+        embers[e].z = camp[1].z + 0.55 + et * 2.8
+        embers[e].scale = 0.48 * (1.0 - et * 0.72)
+    if status == "title":
+        player.angle = player.angle + 0.14
+        call update_rabbits
+        call update_bow
+        stop when true
+    if status == "feast":
+        # Cinematic camp dinner orbit with dancing chef & merry villagers!
+        feast_angle = feast_angle + 0.45
+        local cx = 0.0
+        local cy = -13.0
+        local cam_x = cx + cos(feast_angle) * 9.5
+        local cam_y = cy + sin(feast_angle) * 9.5
+        local ch = 6.0 + 2.4 * sin((cam_x * 0.06 + cam_y * 0.04) * 57.29578) + 1.4 * sin((cam_x * -0.08 + cam_y * 0.10 + 1.2) * 57.29578) + 0.7 * sin((cam_x * 0.15 + cam_y * -0.13 + 2.5) * 57.29578) + 0.35 * sin((cam_x * 0.26 + cam_y * 0.22 + 0.8) * 57.29578)
+        player.x = cam_x
+        player.y = cam_y
+        player.height = ch + 3.4
+        player.angle = atan2(cy - cam_y, cx - cam_x)
+        player.pitch = -14
+        # Chef & 3 villagers bounce and spin around the campfire!
+        local chef_base = 6.0 + 2.4 * sin((camp[2].x * 0.06 + camp[2].y * 0.04) * 57.29578) + 1.4 * sin((camp[2].x * -0.08 + camp[2].y * 0.10 + 1.2) * 57.29578) + 0.7 * sin((camp[2].x * 0.15 + camp[2].y * -0.13 + 2.5) * 57.29578) + 0.35 * sin((camp[2].x * 0.26 + camp[2].y * 0.22 + 0.8) * 57.29578)
+        camp[2].z = chef_base + abs(sin(tick_count * 7.5)) * 0.35
+        camp[2].angle = camp[2].angle + 1.8
+        for d in range(3):
+            local orbit = feast_angle * 1.4 + d * 120
+            local dx = cx + cos(orbit) * 3.1
+            local dy = cy + sin(orbit) * 3.1
+            local dh = 6.0 + 2.4 * sin((dx * 0.06 + dy * 0.04) * 57.29578) + 1.4 * sin((dx * -0.08 + dy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((dx * 0.15 + dy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((dx * 0.26 + dy * 0.22 + 0.8) * 57.29578)
+            dancers[d].x = dx
+            dancers[d].y = dy
+            dancers[d].z = dh + abs(sin(tick_count * 9.0 + d * 60)) * 0.48
+            dancers[d].angle = orbit + 90 + sin(tick_count * 6) * 25
+        stop when true
+    stop when status != "playing"
+    # First-person look controls (yaw & pitch in degrees)
+    local turn = (input.turn_right ? 1 : 0) - (input.turn_left ? 1 : 0)
+    local look_v = (input.look_up ? 1 : 0) - (input.look_down ? 1 : 0)
+    player.angle = player.angle + turn * 2.2
+    player.pitch = clamp(player.pitch + look_v * 1.4, -45, 50)
+    # First-person WASD movement
+    local fwd = (input.forward ? 1 : 0) - (input.backward ? 1 : 0)
+    local strafe = (input.strafe_right ? 1 : 0) - (input.strafe_left ? 1 : 0)
+    local cy = cos(player.angle)
+    local sy = sin(player.angle)
+    local move_spd = 0.16
+    local mx = (cy * fwd - sy * strafe) * move_spd
+    local my = (sy * fwd + cy * strafe) * move_spd
+    player.x = clamp(player.x + mx, -42, 42)
+    player.y = clamp(player.y + my, -42, 42)
+    local ground_z = 6.0 + 2.4 * sin((player.x * 0.06 + player.y * 0.04) * 57.29578) + 1.4 * sin((player.x * -0.08 + player.y * 0.10 + 1.2) * 57.29578) + 0.7 * sin((player.x * 0.15 + player.y * -0.13 + 2.5) * 57.29578) + 0.35 * sin((player.x * 0.26 + player.y * 0.22 + 0.8) * 57.29578)
+    # First-person jumping over the rolling hills
+    if input.jump && grounded:
+        jump_vz = 0.24
+        grounded = false
+        sound.play "jump"
+    if !grounded:
+        jump_z = jump_z + jump_vz
+        jump_vz = jump_vz - 0.013
+        if jump_z <= 0:
+            jump_z = 0
+            jump_vz = 0
+            grounded = true
+    if grounded && (fwd != 0 || strafe != 0):
+        walk_phase = walk_phase + 11.0
+    local bob = (grounded && (fwd != 0 || strafe != 0)) ? sin(walk_phase) * 0.065 : 0
+    player.height = ground_z + 1.75 + jump_z + bob
+    # Chef waves cheerfully at camp!
+    camp[2].angle = atan2(player.y - camp[2].y, player.x - camp[2].x)
+    # Longbow draw & release
+    if input.shoot && flying_slot < 0 && arrows_left > 0:
+        if !was_drawing:
+            sound.play "bow_draw"
+        was_drawing = true
+        draw_charge = clamp(draw_charge + 0.035, 0, 1)
+        if draw_charge >= 0.95:
+            draw_text = "FULL DRAW"
+        else:
+            if draw_charge >= 0.5:
+                draw_text = "DRAWN"
+            else:
+                draw_text = "DRAWING..."
+    else:
+        if was_drawing && flying_slot < 0 && arrows_left > 0:
+            was_drawing = false
+            call fire_arrow
+        else:
+            was_drawing = false
+            draw_charge = 0
+            draw_text = arrows_left > 0 ? "READY" : "PICK UP ARROWS!"
+    # Update active flying arrow (sticks into bunnies, boulders/walls, or rolling hills!)
+    if flying_slot >= 0:
+        fly_life += 1
+        fly_x = fly_x + fly_vx
+        fly_y = fly_y + fly_vy
+        fly_z = fly_z + fly_vz
+        fly_vz = fly_vz - 0.011
+        local hspd = sqrt(fly_vx * fly_vx + fly_vy * fly_vy)
+        fly_pitch = -atan2(fly_vz, max(0.01, hspd))
+        arrows[flying_slot].x = fly_x
+        arrows[flying_slot].y = fly_y
+        arrows[flying_slot].z = fly_z
+        arrows[flying_slot].pitch = fly_pitch
+        local hit = false
+        # 1. Check hit against living rabbits -> cross-eye KO + arrow sticks in bunny!
+        for ri in range(8):
+            if rabbit_state[ri] == 0 && !hit:
+                local dx = fly_x - rabbits[ri].x
+                local dy = fly_y - rabbits[ri].y
+                local dz = fly_z - (rabbits[ri].z + 0.45)
+                if dx * dx + dy * dy + dz * dz <= 1.35:
+                    hit = true
+                    rabbit_state[ri] = 1
+                    rabbits[ri].visible = false
+                    rabbits_hop[ri].visible = false
+                    local rgh = 6.0 + 2.4 * sin((rabbits[ri].x * 0.06 + rabbits[ri].y * 0.04) * 57.29578) + 1.4 * sin((rabbits[ri].x * -0.08 + rabbits[ri].y * 0.10 + 1.2) * 57.29578) + 0.7 * sin((rabbits[ri].x * 0.15 + rabbits[ri].y * -0.13 + 2.5) * 57.29578) + 0.35 * sin((rabbits[ri].x * 0.26 + rabbits[ri].y * 0.22 + 0.8) * 57.29578)
+                    rabbits_ko[ri].x = rabbits[ri].x
+                    rabbits_ko[ri].y = rabbits[ri].y
+                    rabbits_ko[ri].z = rgh + 0.02
+                    rabbits_ko[ri].angle = rabbits[ri].angle
+                    rabbits_ko[ri].pitch = 0
+                    rabbits_ko[ri].visible = true
+                    arrow_state[flying_slot] = 3
+                    arrow_target[flying_slot] = ri
+                    arrows[flying_slot].x = rabbits[ri].x
+                    arrows[flying_slot].y = rabbits[ri].y
+                    arrows[flying_slot].z = rgh + 0.32
+                    flying_slot = -1
+                    local shot_dist = sqrt((rabbits[ri].x - player.x) * (rabbits[ri].x - player.x) + (rabbits[ri].y - player.y) * (rabbits[ri].y - player.y))
+                    score = score + 100 + floor(shot_dist * 5)
+                    message = "CLEAN SHOT! WALK OVER TO BAG THE BUNNY & RETRIEVE YOUR ARROW!"
+                    sound.play "rabbit_hit"
+        # 2. Check hit against trees (STICK!), boulders & watchtower (RICOCHET/BOUNCE!)
+        if !hit:
+            for si in range(15):
+                if !hit:
+                    local sdx = fly_x - scenery[si].x
+                    local sdy = fly_y - scenery[si].y
+                    local rad = scenery_radius[si]
+                    if sdx * sdx + sdy * sdy <= rad * rad && fly_z >= scenery[si].z && fly_z <= scenery[si].z + 10.0:
+                        if scenery_material[si] == 0:
+                            # Soft wood (oak/pine trunk): arrow sticks firmly in the tree!
+                            hit = true
+                            arrow_state[flying_slot] = 2
+                            flying_slot = -1
+                            message = "ARROW STUCK IN TREE! WALK UP TO RETRIEVE IT."
+                            sound.play "arrow_thud"
+                        else:
+                            # Hard stone (boulder or watchtower wall): arrow bounces/ricochets off!
+                            if fly_bounces < 2:
+                                fly_bounces += 1
+                                local dist_s = max(0.05, sqrt(sdx * sdx + sdy * sdy))
+                                local nx_s = sdx / dist_s
+                                local ny_s = sdy / dist_s
+                                local dot_s = fly_vx * nx_s + fly_vy * ny_s
+                                if dot_s < 0:
+                                    fly_vx = (fly_vx - 2.0 * dot_s * nx_s) * 0.42
+                                    fly_vy = (fly_vy - 2.0 * dot_s * ny_s) * 0.42
+                                else:
+                                    fly_vx = -fly_vx * 0.42
+                                    fly_vy = -fly_vy * 0.42
+                                fly_vz = max(0.08, abs(fly_vz) * 0.35 + 0.08)
+                                fly_x = scenery[si].x + nx_s * (rad + 0.18)
+                                fly_y = scenery[si].y + ny_s * (rad + 0.18)
+                                arrows[flying_slot].x = fly_x
+                                arrows[flying_slot].y = fly_y
+                                arrows[flying_slot].angle = atan2(fly_vy, fly_vx)
+                                hit = true
+                                message = "CLANG! ARROW RICOCHETED OFF STONE!"
+                                sound.play "arrow_ricochet"
+        # 2b. Check hit against Camp Tent (canvas -> STICK!)
+        if !hit:
+            local tdx = fly_x - camp[0].x
+            local tdy = fly_y - camp[0].y
+            if tdx * tdx + tdy * tdy <= 4.4 && fly_z >= camp[0].z && fly_z <= camp[0].z + 3.4:
+                hit = true
+                arrow_state[flying_slot] = 2
+                flying_slot = -1
+                message = "THWACK! ARROW STUCK IN THE CAMP TENT!"
+                sound.play "arrow_thud"
+        # 2c. Check hit against Ancient Stone Arch (landmarks[2] -> RICOCHET!)
+        if !hit && fly_bounces < 2:
+            local adx_s = fly_x - landmarks[2].x
+            local ady_s = fly_y - landmarks[2].y
+            if adx_s * adx_s + ady_s * ady_s <= 4.8 && fly_z >= landmarks[2].z && fly_z <= landmarks[2].z + 4.4:
+                fly_bounces += 1
+                fly_vx = -fly_vx * 0.45
+                fly_vy = -fly_vy * 0.45
+                fly_vz = max(0.08, abs(fly_vz) * 0.35 + 0.08)
+                arrows[flying_slot].angle = atan2(fly_vy, fly_vx)
+                hit = true
+                message = "CLANG! ARROW BOUNCED OFF THE STONE ARCH!"
+                sound.play "arrow_ricochet"
+        # 3. Check hit against rolling hills ground -> stick in ground!
+        if !hit:
+            local ag = 6.0 + 2.4 * sin((fly_x * 0.06 + fly_y * 0.04) * 57.29578) + 1.4 * sin((fly_x * -0.08 + fly_y * 0.10 + 1.2) * 57.29578) + 0.7 * sin((fly_x * 0.15 + fly_y * -0.13 + 2.5) * 57.29578) + 0.35 * sin((fly_x * 0.26 + fly_y * 0.22 + 0.8) * 57.29578)
+            if fly_z <= ag + 0.05:
+                arrows[flying_slot].z = ag + 0.05
+                arrow_state[flying_slot] = 2
+                flying_slot = -1
+                sound.play "arrow_thud"
+            else:
+                if fly_life > 160 || abs(fly_x) > 54 || abs(fly_y) > 54:
+                    arrow_state[flying_slot] = 0
+                    arrows[flying_slot].visible = false
+                    flying_slot = -1
+                    arrows_left += 1
+    # Pick up any stuck arrows when walking near them!
+    for a in range(12):
+        if arrow_state[a] == 2 || arrow_state[a] == 3:
+            local adx = arrows[a].x - player.x
+            local ady = arrows[a].y - player.y
+            if adx * adx + ady * ady <= 7.5:
+                arrow_state[a] = 0
+                arrow_target[a] = -1
+                arrows[a].visible = false
+                arrows_left += 1
+                sound.play "arrow_pickup"
+    # Walk over KO'd cross-eyed bunnies to bag them up!
+    for ri in range(8):
+        if rabbit_state[ri] == 1:
+            local bdx = rabbits[ri].x - player.x
+            local bdy = rabbits[ri].y - player.y
+            if bdx * bdx + bdy * bdy <= 8.5:
+                rabbit_state[ri] = 2
+                rabbits[ri].visible = false
+                rabbits_hop[ri].visible = false
+                rabbits_ko[ri].visible = false
+                rabbits_carried += 1
+                # Also reclaim any arrow stuck in this bunny
+                for a in range(12):
+                    if arrow_state[a] == 3 && arrow_target[a] == ri:
+                        arrow_state[a] = 0
+                        arrow_target[a] = -1
+                        arrows[a].visible = false
+                        arrows_left += 1
+                message = "BUNNY BAGGED! BRING IT TO THE CHEF AT CAMP (SOUTH BY THE FIRE)!"
+                sound.play "bag_rabbit"
+    # Return bagged bunnies to the Chef at Highland Camp (0, -13) to cook them!
+    if rabbits_carried > 0:
+        local cdx = player.x - camp[2].x
+        local cdy = player.y - camp[2].y
+        if cdx * cdx + cdy * cdy <= 32.0:
+            rabbits_cooked = rabbits_cooked + rabbits_carried
+            score = score + rabbits_carried * 150
+            rabbits_carried = 0
+            camp_spit[0].visible = true
+            if rabbits_cooked >= goal_rabbits:
+                call start_feast
+                stop when true
+            else:
+                message = "CHEF: SPLENDID CATCH! INTO THE STEW POT! GO HUNT MORE!"
+                sound.play "chef_cook"
+    call update_rabbits
+    call update_bow

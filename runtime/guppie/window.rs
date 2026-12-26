@@ -6,10 +6,10 @@ use std::{collections::BTreeMap, sync::Arc, time::Instant};
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
-    event::{ElementState, WindowEvent},
+    event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
-    window::{Window, WindowId},
+    window::{CursorGrabMode, Window, WindowId},
 };
 
 struct WindowHost<'a, G> {
@@ -31,6 +31,9 @@ struct WindowHost<'a, G> {
     index: u32,
     focused: bool,
     occluded: bool,
+    pointer_locked: bool,
+    cursor_pos: (f64, f64),
+    pending_mouse_delta: (f64, f64),
     state_dirty: bool,
     error: Option<anyhow::Error>,
     store: Option<persistence::Store>,
@@ -58,7 +61,19 @@ where
         Ok(())
     }
 
+    fn release_pointer(&mut self) {
+        if self.pointer_locked {
+            if let Some(window) = &self.window {
+                let _ = window.set_cursor_grab(CursorGrabMode::None);
+                window.set_cursor_visible(true);
+            }
+            self.pointer_locked = false;
+            self.pending_mouse_delta = (0.0, 0.0);
+        }
+    }
+
     fn suspend(&mut self) -> Result<()> {
+        self.release_pointer();
         self.game
             .suspend::<anyhow::Error>()
             .map_err(|e| anyhow::anyhow!("suspending game: {e:?}"))?;
@@ -91,10 +106,69 @@ where
                     self.window.as_ref().unwrap().request_redraw();
                 }
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                if let Some(window) = &self.window {
+                    let size = window.inner_size();
+                    if size.width > 0 && size.height > 0 {
+                        self.cursor_pos = (
+                            position.x / f64::from(size.width) * f64::from(self.config.window.width),
+                            position.y / f64::from(size.height) * f64::from(self.config.window.height),
+                        );
+                    }
+                }
+            }
+            WindowEvent::MouseInput { state, button: MouseButton::Left, .. }
+                if self.focused && !self.occluded =>
+            {
+                if state == ElementState::Pressed {
+                    if !self.pointer_locked {
+                        if self.game.has_action("ui_click") {
+                            let (ux, uy) = self.cursor_pos;
+                            self.game
+                                .command_with_args(
+                                    "ui_click",
+                                    &[
+                                        lifecycle::ActionArgument::Number(ux),
+                                        lifecycle::ActionArgument::Number(uy),
+                                    ],
+                                )
+                                .map_err(|e| anyhow::anyhow!("ui click: {e:?}"))?;
+                            self.state_dirty = true;
+                            self.save()?;
+                            dispatch_audio(&mut self.game, &self.audio)?;
+                        }
+                        if self.game.has_action("mouse_look") {
+                            if let Some(window) = &self.window {
+                                if window
+                                    .set_cursor_grab(CursorGrabMode::Locked)
+                                    .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
+                                    .is_ok()
+                                {
+                                    window.set_cursor_visible(false);
+                                    self.pointer_locked = true;
+                                }
+                            }
+                        }
+                    } else if self.game.has_key_binding("MouseLeft") {
+                        self.game
+                            .key_down::<anyhow::Error>("MouseLeft", false)
+                            .map_err(|e| anyhow::anyhow!("game input: {e:?}"))?;
+                        self.state_dirty = true;
+                        dispatch_audio(&mut self.game, &self.audio)?;
+                    }
+                } else if self.game.has_key_binding("MouseLeft") {
+                    self.game
+                        .key_up::<anyhow::Error>("MouseLeft")
+                        .map_err(|e| anyhow::anyhow!("game input: {e:?}"))?;
+                    self.state_dirty = true;
+                }
+            }
             WindowEvent::KeyboardInput { event, .. } if self.focused && !self.occluded => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     let name = format!("{code:?}");
-                    if code == KeyCode::Escape
+                    if code == KeyCode::Escape && event.state == ElementState::Pressed && self.pointer_locked {
+                        self.release_pointer();
+                    } else if code == KeyCode::Escape
                         && event.state == ElementState::Pressed
                         && !self.game.has_key_binding(&name)
                     {
@@ -164,6 +238,19 @@ where
                     }
                 };
                 let now = Instant::now();
+                if self.pending_mouse_delta != (0.0, 0.0) {
+                    let (dx, dy) = std::mem::replace(&mut self.pending_mouse_delta, (0.0, 0.0));
+                    self.game
+                        .command_with_args(
+                            "mouse_look",
+                            &[
+                                lifecycle::ActionArgument::Number(dx),
+                                lifecycle::ActionArgument::Number(dy),
+                            ],
+                        )
+                        .map_err(|e| anyhow::anyhow!("mouse look: {e:?}"))?;
+                    self.state_dirty = true;
+                }
                 let mut writes: Vec<(String, u64, Vec<u8>)> = Vec::new();
                 let steps = self.game
                     .frame(now.duration_since(self.start), |name, offset, bytes| {
@@ -321,6 +408,26 @@ where
         self.window = None;
     }
 
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        if let DeviceEvent::MouseMotion { delta: (dx, dy) } = event {
+            if self.focused
+                && !self.occluded
+                && self.pointer_locked
+                && self.game.has_action("mouse_look")
+                && dx.is_finite()
+                && dy.is_finite()
+            {
+                self.pending_mouse_delta.0 += dx;
+                self.pending_mouse_delta.1 += dy;
+            }
+        }
+    }
+
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         if self.window.as_ref().is_some_and(|window| window.id() == id) {
             if let Err(error) = self.event(event_loop, event) {
@@ -384,6 +491,9 @@ where
         index: 0,
         focused: false,
         occluded: false,
+        pointer_locked: false,
+        cursor_pos: (0.0, 0.0),
+        pending_mouse_delta: (0.0, 0.0),
         state_dirty: true,
         error: None,
         store,

@@ -2395,3 +2395,34 @@ way. Focus loss and occlusion clear held keys and suspend the update clock.
 
 The generated window has been launched on Apple Metal; complete interactive
 gameplay and other GPU/OS combinations still need validation.
+
+## True 3D game models in Guppie (`@GameModel`)
+
+`@GameModel/<name>` compiles smooth-shaded triangle meshes into a dedicated
+GPU-rasterized VectorMetal pipeline (`@Pipeline/GameModels`) shared by native
+`wgpu` and browser WebGPU hosts, depth-testing alongside `@Pipeline/Sky` and
+`@Pipeline/Models`.
+
+Three authoring modes are supported (up to 65,536 vertices/triangles per model):
+
+- **glTF 2.0 / GLB import (`source`)**: loads `.glb` or `.gltf` files with node
+  transforms, `POSITION`, `NORMAL`, `COLOR_0`, and PBR `baseColorFactor` /
+  `emissiveFactor`. Defaults to `y_up = true` (converting Y-up glTF to Vectrune's
+  Z-up coordinate system), with optional `scale`, `offset`, `rotate`, `color`
+  tint, `contact_shadow`, and `wind` (`0.0..=2.0`, height-weighted GPU vertex
+  sway for foliage and banners).
+- **Richer native meshes (`vertices:` + `triangles:`)**: supports `smooth = true`
+  area-weighted vertex normal averaging and optional per-vertex `colors`.
+- **Procedural rolling terrain (`terrain = { ... }`)**: compiles a smooth-shaded
+  heightfield mesh with analytic normals and height/slope vertex color blending
+  from sinusoidal hill `waves`.
+- **Shader lighting & atmosphere**: `@Shader/GameModels` evaluates world-space
+  procedural surface detail, sunlit hemisphere + rim/specular lighting, soft
+  ground `contact_shadow` discs, scene point `lights`, and atmospheric distance
+  fog on both native `wgpu` and WebGPU.
+
+Instances reference `@GameModel/<name>` by name in `things` with standard
+`x`, `y`, `z`, `angle`, `pitch`, `scale`, and `visible` properties. See
+`examples/games/guppie/highland_hunt/highland_hunt.rune`.
+Sources: `src/apps/guppie/game_models.rs`, `src/apps/guppie/native_models.rs`,
+`src/apps/guppie/native_3d.rs`, `runtime/guppie/web-3d.js`, `runtime/guppie/web.js`.

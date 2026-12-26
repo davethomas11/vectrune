@@ -1,0 +1,58 @@
+# Language-level logic tests for Highland Hunt
+import "logic.rune"
+
+@Page/meadow_test
+logic = meadow
+view:
+    p "Highland Hunt logic test"
+
+@Test/HighlandHunt/ClickStartWalkAndJump
+type = logic
+page = meadow_test
+run:
+    invoke initialize
+    assert state.status == "title"
+    assert state.start_button == "START HUNT"
+    invoke ui_click [260, 305]
+    assert state.status == "playing"
+    assert state.arrows_left == 12
+    invoke tick {"forward":true,"backward":false,"strafe_left":false,"strafe_right":false,"turn_left":false,"turn_right":false,"look_up":false,"look_down":false,"jump":true,"shoot":false}
+    assert state.player.x > 0
+    assert state.jump_z > 0
+    assert state.grounded == false
+    assert state.bow.x > state.player.x
+    invoke mouse_look [50, -25]
+    assert state.player.angle > 25
+    assert state.player.pitch > -4
+    assert state.bow.angle == state.player.angle
+
+@Test/HighlandHunt/DrawAndShootPersistentArrow
+type = logic
+page = meadow_test
+run:
+    invoke initialize
+    invoke start
+    invoke tick {"forward":false,"backward":false,"strafe_left":false,"strafe_right":false,"turn_left":false,"turn_right":false,"look_up":false,"look_down":false,"jump":false,"shoot":true}
+    invoke tick {"forward":false,"backward":false,"strafe_left":false,"strafe_right":false,"turn_left":false,"turn_right":false,"look_up":false,"look_down":false,"jump":false,"shoot":true}
+    assert state.draw_charge > 0
+    assert state.nocked_arrow.visible == true
+    invoke tick {"forward":false,"backward":false,"strafe_left":false,"strafe_right":false,"turn_left":false,"turn_right":false,"look_up":false,"look_down":false,"jump":false,"shoot":false}
+    assert state.arrows_left == 11
+    assert state.arrow_state[0] == 1
+    assert state.arrows[0].visible == true
+    assert state.nocked_arrow.visible == false
+
+@Test/HighlandHunt/FeastAndReset
+type = logic
+page = meadow_test
+run:
+    invoke initialize
+    invoke start
+    invoke start_feast
+    assert state.status == "feast"
+    assert state.feast_props[0].visible == true
+    assert state.dancers[0].visible == true
+    invoke reset
+    assert state.status == "title"
+    assert state.rabbits_cooked == 0
+    assert state.arrows_left == 12

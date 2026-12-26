@@ -103,7 +103,8 @@ pub(crate) fn logic_script_with_runtime(
     let mut logic = definitions
         .remove(name)
         .with_context(|| format!("missing @Logic/{name}"))?;
-    logic.aot_disabled = true;
+    logic.aot_disabled =
+        !metadata.model_reference_arrays.is_empty() || !metadata.implicit_numbers.is_empty();
     let guarded_arrays = metadata
         .dynamic_collections
         .union(&metadata.checked_arrays)
@@ -155,6 +156,7 @@ pub struct Interpreter {
     nested_record_sources: BTreeMap<String, String>,
     nullable_records: BTreeMap<String, BTreeMap<String, Type>>,
     host_records: BTreeSet<String>,
+    actions: BTreeSet<String>,
     implicit_model_states: BTreeSet<String>,
     implicit_collections: BTreeSet<String>,
     implicit_flat_records: BTreeSet<String>,
@@ -318,6 +320,12 @@ impl Interpreter {
             nested_record_sources: metadata.nested_record_sources.clone(),
             nullable_records: metadata.nullable_records.clone(),
             host_records: metadata.host_records.clone(),
+            actions: doc
+                .sections
+                .iter()
+                .filter(|s| s.path.len() == 3 && s.path[0] == "Action" && s.path[1] == name)
+                .map(|s| s.path[2].clone())
+                .collect(),
             implicit_model_states: metadata.implicit_model_states.clone(),
             implicit_collections: metadata
                 .implicit_model_collections
@@ -352,15 +360,15 @@ impl Interpreter {
     }
 
     fn refresh(&mut self) -> Result<()> {
-        let raw = self.eval_string("__RuneWeb.snapshot() + '\\n' + __RuneWeb.takeAudio()")?;
+        let raw = self.eval_string("__RuneWeb.guppieStateSnapshot()")?;
+        self.apply_snapshot(&raw)
+    }
+
+    fn apply_snapshot(&mut self, raw: &str) -> Result<()> {
         let (snapshot_raw, audio_raw) = raw
             .split_once('\n')
             .context("invalid interpreter snapshot payload")?;
-        let mut snapshot: Value = serde_json::from_str(snapshot_raw)?;
-        let state_owned = snapshot
-            .as_object_mut()
-            .and_then(|object| object.remove("state"))
-            .context("interpreter snapshot has no state")?;
+        let state_owned: Value = serde_json::from_str(snapshot_raw)?;
         let state = &state_owned;
         let omitted_record = |path: &str| -> Result<bool> {
             if !self.omitted_record_fields.contains(path) {
@@ -716,6 +724,10 @@ impl Interpreter {
         Ok(())
     }
 
+    pub fn has_action(&self, action: &str) -> bool {
+        self.actions.contains(action)
+    }
+
     pub fn invoke(&mut self, action: &str, args: &[Value]) -> Result<()> {
         if let Some(error) = &self.fault {
             anyhow::bail!("interpreter faulted: {error}");
@@ -723,8 +735,8 @@ impl Interpreter {
         let action = serde_json::to_string(action)?;
         let args = serde_json::to_string(args)?;
         let result = self
-            .eval_string(&format!("(__RuneWeb.invoke({action}, {args}), 'ok')"))
-            .and_then(|_| self.refresh());
+            .eval_string(&format!("__RuneWeb.guppieInvoke({action}, {args})"))
+            .and_then(|raw| self.apply_snapshot(&raw));
         if let Err(error) = &result {
             self.fault = Some(format!("{error:#}"));
         }

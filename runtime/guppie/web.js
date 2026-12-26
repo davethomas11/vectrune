@@ -394,6 +394,38 @@ async function start() {
     if (keys.has(event.code) && !stopped) worker.postMessage({ type: 'up', code: event.code });
   });
   window.addEventListener('pointerdown', () => { if (!stopped) unlockAudio(); });
+  canvas.addEventListener('click', event => {
+    if (stopped || !GAME.scene3d) return;
+    unlockAudio();
+    if (document.pointerLockElement !== canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const ux = ((event.clientX - rect.left) / rect.width) * (GAME.size?.[0] || 960);
+        const uy = ((event.clientY - rect.top) / rect.height) * (GAME.size?.[1] || 540);
+        worker.postMessage({ type: 'ui_click', x: ux, y: uy });
+      }
+      canvas.requestPointerLock?.();
+    }
+  });
+  window.addEventListener('mousemove', event => {
+    if (stopped || !GAME.scene3d) return;
+    if (document.pointerLockElement === canvas || (event.buttons & 1)) {
+      if (event.movementX || event.movementY) {
+        worker.postMessage({ type: 'mouse_look', dx: event.movementX, dy: event.movementY });
+      }
+    }
+  });
+  canvas.addEventListener('mousedown', event => {
+    if (stopped || event.button !== 0 || document.pointerLockElement !== canvas) return;
+    if (keys.has('MouseLeft')) {
+      unlockAudio();
+      worker.postMessage({ type: 'down', code: 'MouseLeft', repeat: false });
+    }
+  });
+  window.addEventListener('mouseup', event => {
+    if (stopped || event.button !== 0) return;
+    if (keys.has('MouseLeft')) worker.postMessage({ type: 'up', code: 'MouseLeft' });
+  });
   const suspend = () => {
     if (!stopped) {
       sharedInput?.clear();
@@ -454,6 +486,8 @@ async function start() {
       let written = false;
       // Owned by this GPU mount. A device or renderer switch invalidates all writes.
       let terrain = null;
+      let gameMeshesUploaded = false;
+      let sceneMeshVertCount = 0;
       let intervalStart = performance.now(), frames = 0, bytes = 0;
       let uiState = null, uiWidth = 0, uiHeight = 0;
       const unmount = await module.mount(canvas, {
@@ -468,6 +502,16 @@ async function start() {
           if (dirty || !written) {
             if (!config && GAME.scene3d) {
               const encoded = encodeScene3d(latest, GAME.scene3d);
+              if (GAME.scene3d.game_model_vertices_b64 && !gameMeshesUploaded) {
+                const gmIndex = GAME.buffers.indexOf('game_meshes');
+                if (gmIndex >= 0) {
+                  const bin = atob(GAME.scene3d.game_model_vertices_b64);
+                  const raw = new Uint8Array(bin.length);
+                  for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+                  device.queue.writeBuffer(storage[gmIndex], 1025 * 16, raw);
+                  gameMeshesUploaded = true;
+                }
+              }
               for (const [name, values] of encoded.writes) {
                 const index = GAME.buffers.indexOf(name);
                 if (index < 0) throw new Error(`Unknown Guppie buffer ${name}`);
@@ -482,6 +526,7 @@ async function start() {
                 if (values.length) device.queue.writeBuffer(storage[index], 0, values);
               }
               sceneDrawCount = encoded.count;
+              sceneMeshVertCount = encoded.meshTotalVerts || 0;
             } else {
               const writes = encodeWrites(latest, config?.bindings || GAME.bindings);
               for (const [name, offset, values] of writes) {
@@ -496,6 +541,7 @@ async function start() {
           }
           if (!config && GAME.scene3d) {
             setDrawCount('Models', sceneDrawCount * 36, 1);
+            if (GAME.scene3d.game_model_ranges) setDrawCount('GameModels', Math.max(3, sceneMeshVertCount), 1);
             if (GAME.scene3d.enhanced_lighting) setDrawCount('Emission', sceneDrawCount * 36, 1);
           }
           const bounds = canvas.getBoundingClientRect();

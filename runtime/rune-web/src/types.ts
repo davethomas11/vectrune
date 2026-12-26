@@ -304,6 +304,54 @@ export interface VoiceDefinition {
   effects?: { filter: VoiceFilter };
 }
 
+export type PcmStep =
+  | { op: 'harmonics'; weights: number[]; ratio: number; level: number; attack: number; cutoff?: number }
+  | { op: 'pluck'; brightness: number; damping: number; pick: number; level: number }
+  | { op: 'chiff'; freq: number; q: number; decay: number; level: number }
+  | { op: 'air'; freq: number; q: number; level: number; attack: number }
+  | { op: 'formant'; kind: 'peaking' | 'bandpass' | string; freq: number; q: number; gain: number }
+  | { op: 'body'; freq: number; q: number; mix: number }
+  | { op: 'filter'; kind: 'lowpass' | 'bandpass' | string; cutoff: number; q: number }
+  | { op: 'normalize'; peak: number };
+
+export type SampleSource =
+  | { kind: 'encoded'; format: string; data_base64: string }
+  | {
+      kind: 'procedural';
+      model: 'plucked_string' | 'wind_reed' | 'bagpipe' | 'bowed_string' | 'horn' | string;
+      duration: number;
+      brightness: number;
+      damping: number;
+      breath: number;
+      body: number;
+      drone: number;
+    }
+  | {
+      kind: 'pcm';
+      duration: number;
+      steps: PcmStep[];
+    };
+
+export interface SampledZone {
+  root_hz: number;
+  low_hz?: number;
+  high_hz?: number;
+  loop_start?: number;
+  loop_end?: number;
+  gain: number;
+  tuning: number;
+  source: SampleSource;
+}
+
+export interface SampledVoiceDefinition {
+  volume: number;
+  envelope: VoiceEnvelope;
+  filter?: VoiceFilter;
+  vibrato?: { rate: number; depth: number; delay: number; attack: number };
+  effects?: { filter: VoiceFilter };
+  zones: SampledZone[];
+}
+
 export interface MusicDefinition {
   music_type?: '8bit' | 'chiptune' | 'synth' | string;
   tempo?: number;
@@ -319,6 +367,7 @@ export interface MusicDefinition {
   arrangement?: Array<string | { section: string; repeat: number }>;
   instruments?: Record<string, string>;
   voices?: Record<string, VoiceDefinition>;
+  sampled_voices?: Record<string, SampledVoiceDefinition>;
   effects?: MusicEffectsConfig | null;
   master_effects?: MusicEffectsConfig | null;
   track_effects?: Record<string, TrackEffects> | null;

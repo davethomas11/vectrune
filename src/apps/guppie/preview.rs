@@ -93,6 +93,42 @@ impl lifecycle::Game for Game {
             .map_err(|e| format!("{e:#}"))
     }
 
+    fn has_action(&self, name: &str) -> bool {
+        self.interpreter.has_action(name)
+    }
+
+    fn command_with_args(
+        &mut self,
+        name: &str,
+        args: &[lifecycle::ActionArgument],
+    ) -> Result<(), String> {
+        let mut json_args = Vec::with_capacity(args.len());
+        for arg in args {
+            let v = match arg {
+                lifecycle::ActionArgument::Bool(b) => Value::Bool(*b),
+                lifecycle::ActionArgument::Number(n) => serde_json::json!(n),
+                lifecycle::ActionArgument::String(s) => Value::String(s.clone()),
+                lifecycle::ActionArgument::Record(map) => {
+                    let mut obj = serde_json::Map::new();
+                    for (k, val) in map {
+                        let jv = match val {
+                            lifecycle::ActionValue::Null => Value::Null,
+                            lifecycle::ActionValue::Bool(b) => Value::Bool(*b),
+                            lifecycle::ActionValue::Number(n) => serde_json::json!(n),
+                            lifecycle::ActionValue::String(s) => Value::String(s.clone()),
+                        };
+                        obj.insert(k.clone(), jv);
+                    }
+                    Value::Object(obj)
+                }
+            };
+            json_args.push(v);
+        }
+        self.interpreter
+            .invoke(name, &json_args)
+            .map_err(|e| format!("{e:#}"))
+    }
+
     fn drain_audio_events(&mut self) -> Vec<String> {
         self.interpreter.take_audio()
     }

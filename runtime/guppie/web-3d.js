@@ -18,9 +18,12 @@ function encodeScene3d(state, plan) {
     if (sky === undefined) throw new Error('Unknown sky map');
   } else if (world) sky = world.width;
   const objects = [];
+  const meshDraws = [];
+  let meshTotalVerts = 0;
   let parts = 0;
   const append = (item, path, fixed) => {
-    if (objects.length / 12 >= 1024) throw new Error('3D scene exceeds 1024 instances');
+    const objSlot = objects.length / 12;
+    if (objSlot >= 1024) throw new Error('3D scene exceeds 1024 instances');
     if (item === null || (item.visible === false && fixed !== true)) {
       objects.push(...Array(12).fill(0));
       return;
@@ -36,6 +39,13 @@ function encodeScene3d(state, plan) {
     if (dissolve < 0 || dissolve > 1) throw new Error(`Invalid ${path} dissolve`);
     parts += plan.model_parts[model];
     if (parts > 8192) throw new Error('3D scene exceeds 8192 model blocks');
+    if (item.visible !== false && plan.game_model_ranges && Object.hasOwn(plan.game_model_ranges, model)) {
+      const [vStart, vCount] = plan.game_model_ranges[model];
+      if (vCount > 0) {
+        meshTotalVerts += vCount;
+        meshDraws.push(objSlot, vStart, meshTotalVerts, 0);
+      }
+    }
     objects.push(...transform, item.visible === false ? 0 : 1, plan.model_ids[model],
       dissolve, plan.model_shadows[model] || 0, 0, 0);
   };
@@ -73,7 +83,14 @@ function encodeScene3d(state, plan) {
     writes.push(['lights', packed]);
   }
   if (plan.voxel_world) writes.push(['terrain_data', encodeVoxel3d(world, plan.texture_ids, count)]);
-  return { writes, count };
+  if (plan.game_model_ranges) {
+    const drawBuf = new Float32Array(4 + meshDraws.length);
+    drawBuf[0] = meshDraws.length / 4;
+    drawBuf[1] = meshTotalVerts;
+    drawBuf.set(meshDraws, 4);
+    writes.push(['game_meshes', drawBuf]);
+  }
+  return { writes, count, meshTotalVerts };
 }
 
 function encodeVoxel3d(world, textures, count) {

@@ -1381,7 +1381,7 @@ fn compile(
         for asset in doc.sections.iter().filter(|s| {
             s.path
                 .first()
-                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Mesh" | "Palette" | "Texture" | "Sprite" | "Map"))
+                .is_some_and(|kind| matches!(kind.as_str(), "Model" | "Mesh" | "GameModel" | "Palette" | "Texture" | "Sprite" | "Map"))
         }) {
             selected.insert(asset.path.clone());
         }
@@ -1464,7 +1464,7 @@ fn compile(
             || s.path.first().is_some_and(|kind| {
                 matches!(
                     kind.as_str(),
-                    "Sound" | "Music" | "Voice" | "AudioEffects" | "Kit" | "Percussion"
+                    "Sound" | "Music" | "Voice" | "SampledVoice" | "PCM" | "AudioEffects" | "Kit" | "Percussion"
                 )
             })
         {

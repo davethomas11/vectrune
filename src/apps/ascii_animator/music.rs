@@ -11,6 +11,9 @@ pub(super) fn compile(doc: &RuneDocument) -> Result<HashMap<String, MusicDefinit
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     let voices = crate::apps::rune_web::voices::parse_voice_sections(doc, &racks)
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let sampled_voices =
+        crate::apps::rune_web::sampled_voices::parse_sampled_voice_sections(doc, &racks)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     for section in doc
         .sections
         .iter()
@@ -90,6 +93,11 @@ pub(super) fn compile(doc: &RuneDocument) -> Result<HashMap<String, MusicDefinit
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
         crate::apps::rune_web::voices::resolve_music_voices(&mut definition, &voices)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        crate::apps::rune_web::sampled_voices::resolve_music_sampled_voices(
+            &mut definition,
+            &sampled_voices,
+        )
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
         ensure!(
             matches!(
                 definition.music_type.as_str(),

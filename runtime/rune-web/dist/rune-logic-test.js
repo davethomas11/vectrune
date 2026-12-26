@@ -1652,8 +1652,10 @@ var __RuneWeb = (() => {
     guppieFixedArrays: () => guppieFixedArrays,
     guppieImplicitNumbers: () => guppieImplicitNumbers,
     guppieImplicitScalars: () => guppieImplicitScalars,
+    guppieInvoke: () => guppieInvoke,
     guppieModelReferenceArrays: () => guppieModelReferenceArrays,
     guppieSoundAssets: () => guppieSoundAssets,
+    guppieStateSnapshot: () => guppieStateSnapshot,
     invoke: () => invoke,
     restoreGuppieState: () => restoreGuppieState,
     snapshot: () => snapshot,
@@ -2975,6 +2977,7 @@ var __RuneWeb = (() => {
     ln: Math.log,
     sin: (x) => Math.sin(x * Math.PI / 180),
     cos: (x) => Math.cos(x * Math.PI / 180),
+    atan2: (y, x) => Math.atan2(y, x) * 180 / Math.PI,
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
     range: (start, end, step = 1) => {
       if (end === void 0) {
@@ -15242,6 +15245,7 @@ self.onmessage = (message) => handler.onmessage(message);
       watcherDefinitions: config.watcherDefinitions || [],
       helperDefinitions: config.helperDefinitions,
       actionDefinitions: config.actionDefinitions,
+      compiledActions: config.compiledActions,
       i18nData: config.i18nData,
       // Match the game hosts: snapshot only bindings referenced by each expression.
       app,
@@ -15284,6 +15288,15 @@ self.onmessage = (message) => handler.onmessage(message);
   function takeAudio() {
     flush();
     return JSON.stringify(mock.audio.splice(0));
+  }
+  function guppieStateSnapshot() {
+    flush();
+    const rawState = app.state && app.state.__raw || app.state;
+    return JSON.stringify(rawState) + "\n" + JSON.stringify(mock.audio.splice(0));
+  }
+  function guppieInvoke(name2, args) {
+    invoke(name2, args);
+    return guppieStateSnapshot();
   }
   function guppieCollections(names, genericNames = [], sharedNames = [], implicitNames = []) {
     guardGuppieCollections(app.state.__raw, names, genericNames, sharedNames, implicitNames);

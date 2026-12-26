@@ -26,8 +26,27 @@ var __RuneNativeAudio = (() => {
     pump: () => pump
   });
   var nextNode = 1;
+  var nextBufferId = 1;
   var host = () => globalThis;
   var send = (command) => host().__runeAudioSend(JSON.stringify(command));
+  function float32ToBase64(data) {
+    const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const chunks = [];
+    for (let offset = 0; offset < bytes.length; offset += 3072) {
+      const end = Math.min(bytes.length, offset + 3072);
+      let chunk = "";
+      for (let i = offset; i < end; i += 3) {
+        const a = bytes[i];
+        const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+        const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+        const n = a << 16 | b << 8 | c;
+        chunk += chars[n >> 18 & 63] + chars[n >> 12 & 63] + (i + 1 < bytes.length ? chars[n >> 6 & 63] : "=") + (i + 2 < bytes.length ? chars[n & 63] : "=");
+      }
+      chunks.push(chunk);
+    }
+    return chunks.join("");
+  }
   var Param = class {
     constructor(initial, changed = () => {
     }, pitch = false) {
@@ -150,6 +169,11 @@ var __RuneNativeAudio = (() => {
       }, true);
       this.detune = new Param(0, () => {
       }, true);
+      this.playbackRate = new Param(1);
+      this.loop = false;
+      this.loopStart = 0;
+      this.loopEnd = 0;
+      this.buffer = null;
       this.startTime = 0;
     }
     start(time = host().__runeAudioNow()) {
@@ -190,6 +214,30 @@ var __RuneNativeAudio = (() => {
       }
       if (!routed || !reachesOutput) return;
       for (const gain of gainNodes) gain.published = true;
+      let sample;
+      if (this.__nativeBufferId !== void 0) {
+        sample = {
+          buffer_id: this.__nativeBufferId,
+          playback_rate: this.playbackRate.value,
+          loop_enabled: this.loop,
+          loop_start: this.loopStart,
+          loop_end: this.loopEnd
+        };
+      } else if (this.buffer && this.buffer.__id !== void 0 && this.buffer.__data && this.buffer.__data.length > 0) {
+        if (!this.buffer.__uploaded && typeof host().__runeAudioUploadBuffer === "function") {
+          host().__runeAudioUploadBuffer(this.buffer.__id, this.buffer.__rate ?? host().__runeAudioRate, float32ToBase64(this.buffer.__data));
+          this.buffer.__uploaded = true;
+        }
+        if (this.buffer.__uploaded) {
+          sample = {
+            buffer_id: this.buffer.__id,
+            playback_rate: this.playbackRate.value,
+            loop_enabled: this.loop,
+            loop_start: this.loopStart,
+            loop_end: this.loopEnd
+          };
+        }
+      }
       send({
         kind: "voice",
         wave: this.noise ? "noise" : this.type,
@@ -201,7 +249,8 @@ var __RuneNativeAudio = (() => {
         routes: gains.map((g) => g.id),
         gains,
         filters,
-        seed: this.id
+        seed: this.id,
+        sample
       });
     }
   };
@@ -229,10 +278,11 @@ var __RuneNativeAudio = (() => {
     createBiquadFilter() {
       return new Filter();
     }
-    createBuffer(channels, length) {
+    createBuffer(channels, length, sampleRate = this.sampleRate) {
       if (channels < 1 || channels > 2 || length < 1 || length > this.sampleRate * 60) throw new Error("Invalid native synth buffer");
       const data = [new Float32Array(length), new Float32Array(length)];
-      return { getChannelData: (c = 0) => data[c] || data[0] };
+      const id = nextBufferId++;
+      return { __id: id, __rate: sampleRate, __uploaded: false, __data: data[0], getChannelData: (c = 0) => data[c] || data[0] };
     }
   };
   var nextTimer = 1;

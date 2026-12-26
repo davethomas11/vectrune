@@ -893,6 +893,7 @@ var __RuneVect = (() => {
     ln: Math.log,
     sin: (x) => Math.sin(x * Math.PI / 180),
     cos: (x) => Math.cos(x * Math.PI / 180),
+    atan2: (y, x) => Math.atan2(y, x) * 180 / Math.PI,
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)),
     range: (start, end, step = 1) => {
       if (end === void 0) {

@@ -20,6 +20,88 @@ mod output;
 pub use output::Output;
 
 const MAX_VOICES: usize = 128;
+
+fn decode_base64_inline(input: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u8 = 0;
+    for b in input.bytes() {
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' | b' ' | b'\n' | b'\r' | b'\t' => continue,
+            _ => return Err("Invalid base64 character".into()),
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    Ok(out)
+}
+
+fn decode_encoded_inline(format: &str, data_base64: &str) -> Result<(u32, Vec<f32>), String> {
+    let bytes = decode_base64_inline(data_base64)?;
+    if format != "wav" {
+        return Err(format!(
+            "Standalone native audio currently supports inline WAV and @PCM samples (got {format})"
+        ));
+    }
+    if bytes.len() < 44 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return Err("Invalid WAV header".into());
+    }
+    let mut offset = 12usize;
+    let (mut fmt, mut ch, mut rate, mut bits) = (0u16, 0u16, 0u32, 0u16);
+    let mut data: Option<&[u8]> = None;
+    while offset + 8 <= bytes.len() {
+        let id = &bytes[offset..offset + 4];
+        let size = u32::from_le_bytes([
+            bytes[offset + 4],
+            bytes[offset + 5],
+            bytes[offset + 6],
+            bytes[offset + 7],
+        ]) as usize;
+        let start = offset + 8;
+        let end = start.saturating_add(size).min(bytes.len());
+        let payload = &bytes[start..end];
+        if id == b"fmt " && payload.len() >= 16 {
+            fmt = u16::from_le_bytes([payload[0], payload[1]]);
+            ch = u16::from_le_bytes([payload[2], payload[3]]);
+            rate = u32::from_le_bytes([payload[4], payload[5], payload[6], payload[7]]);
+            bits = u16::from_le_bytes([payload[14], payload[15]]);
+        } else if id == b"data" {
+            data = Some(payload);
+        }
+        offset = start + size + (size & 1);
+    }
+    let data = data.ok_or_else(|| "WAV missing data chunk".to_string())?;
+    if ch == 0 || rate < 8000 || bits == 0 {
+        return Err("Unsupported WAV format".into());
+    }
+    let bps = (bits / 8) as usize;
+    let frame_bytes = bps * ch as usize;
+    let frames = data.len() / frame_bytes;
+    let mut out = Vec::with_capacity(frames);
+    for f in 0..frames {
+        let mut sum = 0.0_f32;
+        for c in 0..ch as usize {
+            let i = f * frame_bytes + c * bps;
+            sum += match (fmt, bits) {
+                (1, 8) => (data[i] as f32 - 128.0) / 128.0,
+                (1, 16) => i16::from_le_bytes([data[i], data[i + 1]]) as f32 / 32768.0,
+                (3, 32) => f32::from_le_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]),
+                _ => return Err(format!("Unsupported WAV fmt={fmt} bits={bits}")),
+            };
+        }
+        out.push((sum / ch as f32).clamp(-1.0, 1.0));
+    }
+    Ok((rate, out))
+}
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Ramp {
@@ -160,6 +242,21 @@ struct PitchModulation {
     rate: f64,
     depth: Envelope,
 }
+#[derive(Debug, Clone, Deserialize)]
+struct SamplePlayback {
+    buffer_id: u64,
+    #[serde(default = "default_playback_rate")]
+    playback_rate: f64,
+    #[serde(default)]
+    loop_enabled: bool,
+    #[serde(default)]
+    loop_start: f64,
+    #[serde(default)]
+    loop_end: f64,
+}
+fn default_playback_rate() -> f64 {
+    1.0
+}
 #[derive(Debug, Deserialize)]
 struct VoiceSpec {
     wave: Wave,
@@ -175,16 +272,121 @@ struct VoiceSpec {
     gains: Vec<Gain>,
     filters: Vec<Filter>,
     seed: u32,
+    #[serde(default)]
+    sample: Option<SamplePlayback>,
 }
+#[derive(Debug, Clone, Default, Deserialize)]
+struct ReverbSpec {
+    #[serde(default = "default_reverb_decay")]
+    decay: f64,
+    #[serde(default = "default_reverb_wet")]
+    wet: f64,
+    #[serde(default)]
+    pre_delay: f64,
+}
+fn default_reverb_decay() -> f64 {
+    1.5
+}
+fn default_reverb_wet() -> f64 {
+    0.2
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct DelaySpec {
+    #[serde(default = "default_delay_time")]
+    time: f64,
+    #[serde(default = "default_delay_feedback")]
+    feedback: f64,
+    #[serde(default = "default_delay_wet")]
+    wet: f64,
+    #[serde(default = "default_delay_damping")]
+    damping: f64,
+}
+fn default_delay_time() -> f64 {
+    0.25
+}
+fn default_delay_feedback() -> f64 {
+    0.35
+}
+fn default_delay_wet() -> f64 {
+    0.25
+}
+fn default_delay_damping() -> f64 {
+    3500.0
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct ChorusSpec {
+    #[serde(default = "default_chorus_rate")]
+    rate: f64,
+    #[serde(default = "default_chorus_depth")]
+    depth: f64,
+    #[serde(default = "default_chorus_delay")]
+    delay: f64,
+    #[serde(default = "default_chorus_wet")]
+    wet: f64,
+}
+fn default_chorus_rate() -> f64 {
+    1.2
+}
+fn default_chorus_depth() -> f64 {
+    0.003
+}
+fn default_chorus_delay() -> f64 {
+    0.018
+}
+fn default_chorus_wet() -> f64 {
+    0.25
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct CrushSpec {
+    #[serde(default = "default_crush_bits")]
+    bits: f64,
+    #[serde(default)]
+    drive: f64,
+}
+fn default_crush_bits() -> f64 {
+    16.0
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct EffectsSpec {
+    #[serde(default)]
+    reverb: Option<ReverbSpec>,
+    #[serde(default)]
+    delay: Option<DelaySpec>,
+    #[serde(default)]
+    chorus: Option<ChorusSpec>,
+    #[serde(default)]
+    crush: Option<CrushSpec>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Command {
     Voice(VoiceSpec),
-    Gain { gain: Gain },
+    Gain {
+        gain: Gain,
+    },
+    #[serde(skip)]
+    Buffer {
+        id: u64,
+        sample_rate: f64,
+        samples: Arc<Vec<f32>>,
+    },
+    #[serde(skip)]
+    Effects(EffectsSpec),
 }
 impl Command {
     fn valid(&self) -> bool {
         match self {
+            Self::Effects(_) => true,
+            Self::Buffer {
+                sample_rate,
+                samples,
+                ..
+            } => sample_rate.is_finite() && *sample_rate >= 8000.0 && !samples.is_empty(),
             Self::Gain { gain } => gain.envelope.valid(),
             Self::Voice(v) => {
                 v.start.is_finite()
@@ -193,6 +395,14 @@ impl Command {
                     && v.end > v.start
                     && v.end - v.start <= 60.0
                     && v.frequency.valid()
+                    && v.sample.as_ref().is_none_or(|s| {
+                        s.playback_rate.is_finite()
+                            && (0.05..=16.0).contains(&s.playback_rate)
+                            && s.loop_start.is_finite()
+                            && s.loop_start >= 0.0
+                            && s.loop_end.is_finite()
+                            && s.loop_end >= 0.0
+                    })
                     && v.gains.len() <= 10
                     && v.routes.len() <= 10
                     && v.filters.len() <= 6
@@ -320,6 +530,7 @@ impl Bridge {
             modulations: vec![],
             fm: None,
             seed: route as u32,
+            sample: None,
         });
         if sender.push(command).is_err() {
             self.stats.dropped.fetch_add(1, Ordering::Relaxed);
@@ -374,6 +585,86 @@ impl Bridge {
                                     "Native audio queue is full",
                                 ));
                             }
+                            Ok(())
+                        },
+                    )?,
+                )?;
+                let bridge_upload = self.clone();
+                ctx.globals().set(
+                    "__runeAudioUploadBuffer",
+                    rquickjs::Function::new(
+                        ctx.clone(),
+                        move |id: u64, sample_rate: f64, pcm_f32_le_b64: String| -> rquickjs::Result<()> {
+                            let Some(sender) = &bridge_upload.sender else {
+                                return Ok(());
+                            };
+                            let bytes = decode_base64_inline(&pcm_f32_le_b64).map_err(|e| {
+                                rquickjs::Error::new_from_js_message("PCM", "native audio", e)
+                            })?;
+                            if bytes.len() % 4 != 0 || bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 {
+                                return Err(rquickjs::Error::new_from_js_message(
+                                    "PCM",
+                                    "native audio",
+                                    "Invalid PCM buffer byte length",
+                                ));
+                            }
+                            let samples: Vec<f32> = bytes
+                                .chunks_exact(4)
+                                .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                                .collect();
+                            let cmd = Command::Buffer {
+                                id,
+                                sample_rate,
+                                samples: Arc::new(samples),
+                            };
+                            if !cmd.valid() || sender.push(cmd).is_err() {
+                                bridge_upload.stats.dropped.fetch_add(1, Ordering::Relaxed);
+                            }
+                            Ok(())
+                        },
+                    )?,
+                )?;
+                let bridge_decode = self.clone();
+                ctx.globals().set(
+                    "__runeAudioDecodeSample",
+                    rquickjs::Function::new(
+                        ctx.clone(),
+                        move |id: u64, format: String, data_base64: String| -> rquickjs::Result<f64> {
+                            let (sample_rate, samples) =
+                                decode_encoded_inline(&format, &data_base64).map_err(|e| {
+                                    rquickjs::Error::new_from_js_message(
+                                        "Sample",
+                                        "native audio",
+                                        e,
+                                    )
+                                })?;
+                            let duration = samples.len() as f64 / sample_rate as f64;
+                            if let Some(sender) = &bridge_decode.sender {
+                                let cmd = Command::Buffer {
+                                    id,
+                                    sample_rate: sample_rate as f64,
+                                    samples: Arc::new(samples),
+                                };
+                                if sender.push(cmd).is_err() {
+                                    bridge_decode.stats.dropped.fetch_add(1, Ordering::Relaxed);
+                                }
+                            }
+                            Ok(duration)
+                        },
+                    )?,
+                )?;
+                let bridge_fx = self.clone();
+                ctx.globals().set(
+                    "__runeAudioEffects",
+                    rquickjs::Function::new(
+                        ctx.clone(),
+                        move |json_str: String| -> rquickjs::Result<()> {
+                            let Some(sender) = &bridge_fx.sender else {
+                                return Ok(());
+                            };
+                            let spec: EffectsSpec =
+                                serde_json::from_str(&json_str).unwrap_or_default();
+                            let _ = sender.push(Command::Effects(spec));
                             Ok(())
                         },
                     )?,
@@ -451,7 +742,12 @@ fn triangle(phase: f64) -> f64 {
     }
 }
 impl Voice {
-    fn sample(&mut self, time: f64, rate: f64) -> f64 {
+    fn sample(
+        &mut self,
+        time: f64,
+        rate: f64,
+        buffers: &HashMap<u64, (f64, Arc<Vec<f32>>)>,
+    ) -> f64 {
         if !self.spec.modulations.is_empty() && self.filter_tick % 8 == 0 {
             let cents: f64 = self
                 .spec
@@ -467,35 +763,80 @@ impl Voice {
                 .sum();
             self.pitch_scale = 2.0_f64.powf(cents / 1200.0);
         }
-        let mut frequency = self.spec.frequency.at(time);
-        if let Some(fm) = &self.spec.fm {
-            let phase = (time - fm.start).max(0.0) * fm.rate * std::f64::consts::TAU;
-            frequency += phase.sin() * fm.depth.at(time);
-        }
-        let min_delta = if self.spec.fm.is_some() {
-            -0.49
+        let mut value = if let Some(sample) = &self.spec.sample {
+            if let Some((buf_rate, data)) = buffers.get(&sample.buffer_id) {
+                let len = data.len();
+                let mut pos = self.phase;
+                let step = sample.playback_rate * self.pitch_scale * (*buf_rate / rate);
+                let interp = |p: f64| -> f64 {
+                    if p < 0.0 || p >= len as f64 {
+                        return 0.0;
+                    }
+                    let i0 = p.floor() as usize;
+                    let frac = p - i0 as f64;
+                    let i1 = (i0 + 1).min(len - 1);
+                    let s0 = data[i0] as f64;
+                    let s1 = data[i1] as f64;
+                    s0 + (s1 - s0) * frac
+                };
+                let out = if len == 0 {
+                    0.0
+                } else if sample.loop_enabled && sample.loop_end > sample.loop_start {
+                    let ls = (sample.loop_start * *buf_rate).clamp(0.0, (len - 1) as f64);
+                    let le = (sample.loop_end * *buf_rate).clamp(ls + 1.0, len as f64);
+                    let span = (le - ls).max(1.0);
+                    if pos >= le {
+                        pos = ls + (pos - ls) % span;
+                    }
+                    let xfade = (span * 0.12).min(256.0).min(ls);
+                    let primary = interp(pos);
+                    if xfade > 2.0 && pos >= le - xfade {
+                        let t = ((pos - (le - xfade)) / xfade).clamp(0.0, 1.0);
+                        let wrap_pos = ls - xfade + (pos - (le - xfade));
+                        primary * (1.0 - t) + interp(wrap_pos) * t
+                    } else {
+                        primary
+                    }
+                } else {
+                    interp(pos)
+                };
+                self.phase = pos + step;
+                out
+            } else {
+                0.0
+            }
         } else {
-            0.000001
-        };
-        let delta = (frequency * self.pitch_scale / rate).clamp(min_delta, 0.49);
-        let p = self.phase;
-        let mut value = match self.spec.wave {
-            Wave::Sine => (p * std::f64::consts::TAU).sin(),
-            Wave::Triangle => triangle(p),
-            Wave::Sawtooth => 2.0 * p - 1.0 - blep(p, delta.abs()),
-            Wave::Square => {
-                (if p < 0.5 { 1.0 } else { -1.0 }) + blep(p, delta.abs())
-                    - blep((p + 0.5) % 1.0, delta.abs())
+            let mut frequency = self.spec.frequency.at(time);
+            if let Some(fm) = &self.spec.fm {
+                let phase = (time - fm.start).max(0.0) * fm.rate * std::f64::consts::TAU;
+                frequency += phase.sin() * fm.depth.at(time);
             }
-            Wave::Noise => {
-                self.noise ^= self.noise << 13;
-                self.noise ^= self.noise >> 17;
-                self.noise ^= self.noise << 5;
-                self.noise as f64 / u32::MAX as f64 * 2.0 - 1.0
-            }
+            let min_delta = if self.spec.fm.is_some() {
+                -0.49
+            } else {
+                0.000001
+            };
+            let delta = (frequency * self.pitch_scale / rate).clamp(min_delta, 0.49);
+            let p = self.phase;
+            let raw = match self.spec.wave {
+                Wave::Sine => (p * std::f64::consts::TAU).sin(),
+                Wave::Triangle => triangle(p),
+                Wave::Sawtooth => 2.0 * p - 1.0 - blep(p, delta.abs()),
+                Wave::Square => {
+                    (if p < 0.5 { 1.0 } else { -1.0 }) + blep(p, delta.abs())
+                        - blep((p + 0.5) % 1.0, delta.abs())
+                }
+                Wave::Noise => {
+                    self.noise ^= self.noise << 13;
+                    self.noise ^= self.noise >> 17;
+                    self.noise ^= self.noise << 5;
+                    self.noise as f64 / u32::MAX as f64 * 2.0 - 1.0
+                }
+            };
+            let next = p + delta;
+            self.phase = if next < 0.0 { next + 1.0 } else { next % 1.0 };
+            raw
         };
-        let next = p + delta;
-        self.phase = if next < 0.0 { next + 1.0 } else { next % 1.0 };
         for (index, filter) in self.spec.filters.iter().enumerate() {
             if self.filter_tick == 0 {
                 let cutoff = filter.frequency.at(time)
@@ -512,12 +853,215 @@ impl Voice {
     }
 }
 
+struct CombFilter {
+    buf: Vec<f32>,
+    idx: usize,
+    lp: f32,
+}
+impl CombFilter {
+    fn new(len: usize) -> Self {
+        Self {
+            buf: vec![0.0; len.max(1)],
+            idx: 0,
+            lp: 0.0,
+        }
+    }
+    fn process(&mut self, input: f32, feedback: f32, damp: f32) -> f32 {
+        let out = self.buf[self.idx];
+        self.lp = out * (1.0 - damp) + self.lp * damp;
+        self.buf[self.idx] = input + self.lp * feedback;
+        self.idx = (self.idx + 1) % self.buf.len();
+        out
+    }
+    fn clear(&mut self) {
+        self.buf.fill(0.0);
+        self.lp = 0.0;
+    }
+}
+
+struct AllpassFilter {
+    buf: Vec<f32>,
+    idx: usize,
+}
+impl AllpassFilter {
+    fn new(len: usize) -> Self {
+        Self {
+            buf: vec![0.0; len.max(1)],
+            idx: 0,
+        }
+    }
+    fn process(&mut self, input: f32) -> f32 {
+        let delayed = self.buf[self.idx];
+        let out = -input + delayed;
+        self.buf[self.idx] = input + delayed * 0.5;
+        self.idx = (self.idx + 1) % self.buf.len();
+        out
+    }
+    fn clear(&mut self) {
+        self.buf.fill(0.0);
+    }
+}
+
+struct MasterEffects {
+    rate: f64,
+    spec: EffectsSpec,
+    // Schroeder/Freeverb hall reverb
+    combs: [CombFilter; 4],
+    allpasses: [AllpassFilter; 2],
+    // Feedback delay line
+    delay_buf: Vec<f32>,
+    delay_idx: usize,
+    delay_lp: f32,
+    // Chorus modulated delay line
+    chorus_buf: Vec<f32>,
+    chorus_idx: usize,
+    chorus_phase: f64,
+    // One-pole DC blocker on master bus
+    dc_x1: f64,
+    dc_y1: f64,
+}
+impl MasterEffects {
+    fn new(rate: u32) -> Self {
+        let scale = rate as f64 / 44100.0;
+        let len = |n: usize| ((n as f64 * scale).round() as usize).max(16);
+        Self {
+            rate: rate as f64,
+            spec: EffectsSpec::default(),
+            combs: [
+                CombFilter::new(len(1557)),
+                CombFilter::new(len(1617)),
+                CombFilter::new(len(1491)),
+                CombFilter::new(len(1422)),
+            ],
+            allpasses: [AllpassFilter::new(len(225)), AllpassFilter::new(len(556))],
+            delay_buf: vec![0.0; (rate as usize * 4).max(4096)],
+            delay_idx: 0,
+            delay_lp: 0.0,
+            chorus_buf: vec![0.0; 4096],
+            chorus_idx: 0,
+            chorus_phase: 0.0,
+            dc_x1: 0.0,
+            dc_y1: 0.0,
+        }
+    }
+    fn set(&mut self, spec: EffectsSpec) {
+        let empty = spec.reverb.is_none()
+            && spec.delay.is_none()
+            && spec.chorus.is_none()
+            && spec.crush.is_none();
+        if empty {
+            for c in &mut self.combs {
+                c.clear();
+            }
+            for a in &mut self.allpasses {
+                a.clear();
+            }
+            self.delay_buf.fill(0.0);
+            self.delay_lp = 0.0;
+            self.chorus_buf.fill(0.0);
+            self.dc_x1 = 0.0;
+            self.dc_y1 = 0.0;
+        }
+        self.spec = spec;
+    }
+    fn process(&mut self, mut x: f64) -> f64 {
+        if self.spec.reverb.is_none()
+            && self.spec.delay.is_none()
+            && self.spec.chorus.is_none()
+            && self.spec.crush.is_none()
+        {
+            return x;
+        }
+        // 1. Optional bitcrush / soft drive insert
+        if let Some(crush) = &self.spec.crush {
+            let drive = crush.drive.clamp(0.0, 4.0);
+            if drive > 0.001 {
+                x = (x * (1.0 + drive * 5.0)).tanh() / (1.0 + drive * 1.5).tanh();
+            }
+            let bits = crush.bits.clamp(2.0, 16.0);
+            if bits < 15.5 {
+                let steps = 2.0_f64.powf(bits - 1.0);
+                x = (x * steps).round() / steps;
+            }
+        }
+        let dry = x;
+        let mut wet_sum = 0.0;
+
+        // 2. Optional chorus send
+        if let Some(chorus) = &self.spec.chorus {
+            let wet = chorus.wet.clamp(0.0, 1.0);
+            if wet > 0.001 {
+                let len = self.chorus_buf.len();
+                self.chorus_buf[self.chorus_idx] = dry as f32;
+                let base_d = chorus.delay.clamp(0.003, 0.05) * self.rate;
+                let depth = chorus.depth.clamp(0.0, 0.015) * self.rate;
+                let rate = chorus.rate.clamp(0.05, 8.0);
+                self.chorus_phase = (self.chorus_phase + rate / self.rate) % 1.0;
+                let mod_d = (base_d + (self.chorus_phase * std::f64::consts::TAU).sin() * depth)
+                    .clamp(1.0, (len - 2) as f64);
+                let read_pos = (self.chorus_idx as f64 + len as f64 - mod_d) % len as f64;
+                let i0 = read_pos.floor() as usize % len;
+                let i1 = (i0 + 1) % len;
+                let frac = read_pos - read_pos.floor();
+                let s = self.chorus_buf[i0] as f64 * (1.0 - frac) + self.chorus_buf[i1] as f64 * frac;
+                self.chorus_idx = (self.chorus_idx + 1) % len;
+                wet_sum += s * wet;
+            }
+        }
+
+        // 3. Optional feedback delay send
+        if let Some(delay) = &self.spec.delay {
+            let wet = delay.wet.clamp(0.0, 1.0);
+            if wet > 0.001 {
+                let len = self.delay_buf.len();
+                let d_samples = ((delay.time.clamp(0.01, 3.9) * self.rate).round() as usize)
+                    .clamp(1, len - 1);
+                let read_idx = (self.delay_idx + len - d_samples) % len;
+                let delayed = self.delay_buf[read_idx];
+                let damp = (1.0 - (delay.damping.clamp(300.0, 16000.0) / self.rate * 3.0).clamp(0.05, 0.95)) as f32;
+                self.delay_lp = delayed * (1.0 - damp) + self.delay_lp * damp;
+                let fb = delay.feedback.clamp(0.0, 0.88) as f32;
+                self.delay_buf[self.delay_idx] = (dry as f32) + self.delay_lp * fb;
+                self.delay_idx = (self.delay_idx + 1) % len;
+                wet_sum += delayed as f64 * wet;
+            }
+        }
+
+        // 4. Optional Schroeder/Freeverb hall reverb send
+        if let Some(reverb) = &self.spec.reverb {
+            let wet = reverb.wet.clamp(0.0, 1.0);
+            if wet > 0.001 {
+                let decay = reverb.decay.clamp(0.15, 8.0);
+                let fb = (0.001_f64.powf(0.036 / decay)).clamp(0.45, 0.84) as f32;
+                let inp = dry as f32 * 0.18;
+                let mut acc = 0.0_f32;
+                for comb in &mut self.combs {
+                    acc += comb.process(inp, fb, 0.42);
+                }
+                for ap in &mut self.allpasses {
+                    acc = ap.process(acc);
+                }
+                wet_sum += acc as f64 * wet;
+            }
+        }
+
+        let combined = dry + wet_sum;
+        // One-pole DC blocker prevents low-frequency offset buildup across sustained drones
+        let dc_out = combined - self.dc_x1 + 0.996 * self.dc_y1;
+        self.dc_x1 = combined;
+        self.dc_y1 = if dc_out.abs() > 1e-12 { dc_out } else { 0.0 };
+        self.dc_y1
+    }
+}
+
 pub struct Mixer {
     rate: u32,
     frame: u64,
     receiver: Arc<ArrayQueue<Command>>,
     voices: Vec<Voice>,
     gains: HashMap<u64, Gain>,
+    buffers: HashMap<u64, (f64, Arc<Vec<f32>>)>,
+    effects: MasterEffects,
     bridge: Bridge,
 }
 impl Mixer {
@@ -538,6 +1082,8 @@ impl Mixer {
                 receiver,
                 voices: Vec::with_capacity(MAX_VOICES),
                 gains: HashMap::with_capacity(2048),
+                buffers: HashMap::new(),
+                effects: MasterEffects::new(rate),
                 bridge: bridge.clone(),
             },
             bridge,
@@ -551,6 +1097,18 @@ impl Mixer {
                 break;
             };
             match command {
+                Command::Effects(spec) => {
+                    self.effects.set(spec);
+                }
+                Command::Buffer {
+                    id,
+                    sample_rate,
+                    samples,
+                } => {
+                    if self.buffers.len() < 256 || self.buffers.contains_key(&id) {
+                        self.buffers.insert(id, (sample_rate, samples));
+                    }
+                }
                 Command::Gain { gain } => {
                     self.gains.insert(gain.id, gain);
                 }
@@ -597,11 +1155,22 @@ impl Mixer {
                         .unwrap_or(0.0)
                 })
                 .product::<f64>();
-            mixed += voice.sample(time, self.rate as f64) * gain;
+            let fade_in = ((time - voice.spec.start) / 0.002).clamp(0.0, 1.0);
+            let fade_out = ((voice.spec.end - time) / 0.004).clamp(0.0, 1.0);
+            mixed += voice.sample(time, self.rate as f64, &self.buffers) * gain * fade_in * fade_out;
         }
         self.frame += 1;
-        let sample = if mixed.is_finite() {
-            mixed.clamp(-1.0, 1.0) as f32
+        let processed = self.effects.process(mixed);
+        let sample = if processed.is_finite() {
+            // Soft-knee master limiter: linear up to 0.72, smooth tanh compression above
+            let abs = processed.abs();
+            let limited = if abs <= 0.72 {
+                processed
+            } else {
+                let over = (abs - 0.72) / 0.26;
+                processed.signum() * (0.72 + 0.26 * over.tanh())
+            };
+            limited.clamp(-0.98, 0.98) as f32
         } else {
             0.0
         };
@@ -985,5 +1554,67 @@ mod tests {
         );
         assert_eq!(output.bridge.stats.dropped.load(Ordering::Relaxed), 0);
         println!("Native device emitted {nonzero} nonzero PCM frames; peak {peak:.3}");
+    }
+
+    #[test]
+    fn highland_hunt_sampled_voices_render_native_pcm_without_drops() {
+        let doc = load_rune_document_from_path(Path::new(
+            "examples/games/guppie/highland_hunt/highland_hunt.rune",
+        ))
+        .unwrap();
+        let (sounds, music) =
+            crate::apps::rune_web::parser::parse_audio_definitions(&doc).unwrap();
+        let assets = serde_json::json!({ "sounds": sounds, "music": music }).to_string();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        runtime.set_memory_limit(64 * 1024 * 1024);
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        let (mut mixer, bridge) = Mixer::new(48000);
+        bridge
+            .install(
+                &context,
+                include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
+            )
+            .unwrap();
+        context.with(|ctx| {
+            ctx.eval::<(), _>(include_str!(
+                "../../../runtime/rune-web/dist/rune-guppie-audio.js"
+            ))
+            .unwrap();
+            ctx.eval::<(), _>(format!("__RuneGuppieAudio.install({assets})"))
+                .unwrap();
+            ctx.eval::<(), _>("__RuneGuppieAudio.unlockAudio()")
+                .unwrap();
+            ctx.eval::<(), _>("__RuneGuppieAudio.playMusic('highland_theme')")
+                .unwrap();
+        });
+        let samples = advance(&context, &mut mixer, 0.8);
+        let r = rms(&samples);
+        let peak = samples.iter().fold(0.0_f32, |a, &b| a.max(b.abs()));
+        let dropped = bridge.stats.dropped.load(Ordering::Relaxed);
+        eprintln!(
+            "HIGHLAND AUDIO: buffers={} voices={} rms={r:.4} peak={peak:.4} dropped={dropped}",
+            mixer.buffers.len(),
+            mixer.voices.len()
+        );
+        for v in &mixer.voices {
+            eprintln!(
+                "  voice wave={:?} sample={:?} freq0={:.1} start={:.3} end={:.3}",
+                v.spec.wave,
+                v.spec
+                    .sample
+                    .as_ref()
+                    .map(|s| (s.buffer_id, s.playback_rate, s.loop_enabled)),
+                v.spec.frequency.initial,
+                v.spec.start,
+                v.spec.end
+            );
+        }
+        assert!(
+            mixer.buffers.len() >= 2,
+            "expected uploaded sampled voice buffers, got {}",
+            mixer.buffers.len()
+        );
+        assert_eq!(dropped, 0, "expected zero dropped audio commands");
+        assert!(r > 0.005, "expected audible PCM, got rms={r}");
     }
 }

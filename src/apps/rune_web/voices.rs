@@ -113,7 +113,7 @@ pub struct VoiceEffects {
 fn error(message: impl Into<String>) -> ParseError {
     ParseError(message.into())
 }
-fn bounded(value: f64, low: f64, high: f64, label: &str) -> Result<(), ParseError> {
+pub(super) fn bounded(value: f64, low: f64, high: f64, label: &str) -> Result<(), ParseError> {
     if value.is_finite() && (low..=high).contains(&value) {
         Ok(())
     } else {
@@ -122,7 +122,7 @@ fn bounded(value: f64, low: f64, high: f64, label: &str) -> Result<(), ParseErro
         )))
     }
 }
-fn envelope_valid(env: &VoiceEnvelope) -> Result<(), ParseError> {
+pub(super) fn envelope_valid(env: &VoiceEnvelope) -> Result<(), ParseError> {
     for (name, value) in [
         ("attack", env.attack),
         ("decay", env.decay),
@@ -132,7 +132,7 @@ fn envelope_valid(env: &VoiceEnvelope) -> Result<(), ParseError> {
     }
     bounded(env.sustain, 0.0, 1.0, "sustain")
 }
-fn filter_valid(filter: &VoiceFilter) -> Result<(), ParseError> {
+pub(super) fn filter_valid(filter: &VoiceFilter) -> Result<(), ParseError> {
     if !matches!(
         filter.kind.as_str(),
         "lowpass" | "highpass" | "bandpass" | "notch"
@@ -152,7 +152,7 @@ fn filter_valid(filter: &VoiceFilter) -> Result<(), ParseError> {
     }
     Ok(())
 }
-fn json<T: serde::de::DeserializeOwned>(value: &Value, label: &str) -> Result<T, ParseError> {
+pub(super) fn json<T: serde::de::DeserializeOwned>(value: &Value, label: &str) -> Result<T, ParseError> {
     let value = value
         .as_str()
         .and_then(|s| serde_json::from_str(s).ok())
@@ -239,7 +239,7 @@ fn layer(line: &str) -> Result<VoiceLayer, ParseError> {
     }
     Ok(result)
 }
-fn voice_effects(value: &Value, racks: &AudioEffects) -> Result<VoiceEffects, ParseError> {
+pub(super) fn voice_effects(value: &Value, racks: &AudioEffects) -> Result<VoiceEffects, ParseError> {
     let effects = match music_json(value) {
         serde_json::Value::Object(effects) => effects,
         serde_json::Value::String(name) => racks

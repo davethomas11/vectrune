@@ -5,11 +5,34 @@ type Event = { time: number; value: number; ramp: 'set' | 'linear' | 'exponentia
 type Bridge = typeof globalThis & {
   __runeAudioNow: () => number;
   __runeAudioSend: (command: string) => void;
+  __runeAudioUploadBuffer?: (id: number, sampleRate: number, pcmBase64: string) => void;
   __runeAudioRate: number;
 };
 let nextNode = 1;
+let nextBufferId = 1;
 const host = () => globalThis as Bridge;
 const send = (command: unknown) => host().__runeAudioSend(JSON.stringify(command));
+
+function float32ToBase64(data: Float32Array): string {
+  const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 3072) {
+    const end = Math.min(bytes.length, offset + 3072);
+    let chunk = '';
+    for (let i = offset; i < end; i += 3) {
+      const a = bytes[i];
+      const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+      const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      const n = (a << 16) | (b << 8) | c;
+      chunk += chars[(n >> 18) & 63] + chars[(n >> 12) & 63] +
+        (i + 1 < bytes.length ? chars[(n >> 6) & 63] : '=') +
+        (i + 2 < bytes.length ? chars[n & 63] : '=');
+    }
+    chunks.push(chunk);
+  }
+  return chunks.join('');
+}
 
 class Param {
   events: Event[] = [];
@@ -95,7 +118,12 @@ class Filter extends Node {
 class Source extends Node {
   type = 'sine'; frequency = new Param(440, () => {}, true);
   detune = new Param(0,() => {},true);
-  buffer: unknown;
+  playbackRate = new Param(1);
+  loop = false;
+  loopStart = 0;
+  loopEnd = 0;
+  buffer: { __id?: number; __rate?: number; __uploaded?: boolean; __data?: Float32Array; getChannelData: (c?: number) => Float32Array } | null = null;
+  __nativeBufferId?: number;
   private startTime = 0;
   constructor(private noise = false) { super(); }
   start(time = host().__runeAudioNow()): void {
@@ -133,10 +161,34 @@ class Source extends Node {
     }
     if (!routed || !reachesOutput) return;
     for (const gain of gainNodes) gain.published = true;
+    let sample: { buffer_id: number; playback_rate: number; loop_enabled: boolean; loop_start: number; loop_end: number } | undefined;
+    if (this.__nativeBufferId !== undefined) {
+      sample = {
+        buffer_id: this.__nativeBufferId,
+        playback_rate: this.playbackRate.value,
+        loop_enabled: this.loop,
+        loop_start: this.loopStart,
+        loop_end: this.loopEnd,
+      };
+    } else if (this.buffer && this.buffer.__id !== undefined && this.buffer.__data && this.buffer.__data.length > 0) {
+      if (!this.buffer.__uploaded && typeof host().__runeAudioUploadBuffer === 'function') {
+        host().__runeAudioUploadBuffer!(this.buffer.__id, this.buffer.__rate ?? host().__runeAudioRate, float32ToBase64(this.buffer.__data));
+        this.buffer.__uploaded = true;
+      }
+      if (this.buffer.__uploaded) {
+        sample = {
+          buffer_id: this.buffer.__id,
+          playback_rate: this.playbackRate.value,
+          loop_enabled: this.loop,
+          loop_start: this.loopStart,
+          loop_end: this.loopEnd,
+        };
+      }
+    }
     send({kind:'voice',wave:this.noise ? 'noise' : this.type,start:this.startTime,end,
       frequency:this.frequency.snapshot(),modulations:this.detune.modulations,
       fm:this.frequency.modulations[0],
-      routes:gains.map(g => g.id),gains,filters,seed:this.id});
+      routes:gains.map(g => g.id),gains,filters,seed:this.id,sample});
   }
 }
 class AudioContext {
@@ -148,10 +200,11 @@ class AudioContext {
   createOscillator(): Source { return new Source(); }
   createBufferSource(): Source { return new Source(true); }
   createBiquadFilter(): Filter { return new Filter(); }
-  createBuffer(channels: number,length: number) {
+  createBuffer(channels: number,length: number, sampleRate = this.sampleRate) {
     if (channels < 1 || channels > 2 || length < 1 || length > this.sampleRate * 60) throw new Error('Invalid native synth buffer');
     const data = [new Float32Array(length), new Float32Array(length)];
-    return { getChannelData: (c = 0) => data[c] || data[0] };
+    const id = nextBufferId++;
+    return { __id: id, __rate: sampleRate, __uploaded: false, __data: data[0], getChannelData: (c = 0) => data[c] || data[0] };
   }
 }
 

@@ -22,6 +22,7 @@ export function boot(options: RuneWebConfig): void {
     watcherDefinitions: config.watcherDefinitions || [],
     helperDefinitions: config.helperDefinitions,
     actionDefinitions: config.actionDefinitions,
+    compiledActions: config.compiledActions,
     i18nData: config.i18nData,
     // Match the game hosts: snapshot only bindings referenced by each expression.
     app, history: new StateHistory(), isRendering: false, compactScopes: true, memorySubscriptions: {},
@@ -62,6 +63,17 @@ export function restoreGuppieState(name: string, value: unknown): void {
 export function takeAudio(): string {
   flush();
   return JSON.stringify(mock.audio.splice(0));
+}
+
+export function guppieStateSnapshot(): string {
+  flush();
+  const rawState = (app.state && (app.state as Record<string, unknown>).__raw) || app.state;
+  return JSON.stringify(rawState) + '\n' + JSON.stringify(mock.audio.splice(0));
+}
+
+export function guppieInvoke(name: string, args: unknown[]): string {
+  invoke(name, args);
+  return guppieStateSnapshot();
 }
 
 export function guppieCollections(names: string[], genericNames: string[] = [], sharedNames: string[] = [], implicitNames: string[] = []): void {

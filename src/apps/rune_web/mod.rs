@@ -23,6 +23,7 @@ mod modular;
 pub mod optimizer;
 pub mod parser;
 mod percussion;
+pub mod sampled_voices;
 pub(crate) mod shared_runtime;
 #[cfg(not(target_arch = "wasm32"))]
 mod staticmesh;

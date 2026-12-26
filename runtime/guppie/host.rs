@@ -84,6 +84,10 @@ impl<G: Game + Snapshot> Host<G> {
         self.lifecycle.has_binding(code)
     }
 
+    pub fn has_action(&self, name: &str) -> bool {
+        self.game.has_action(name)
+    }
+
     pub fn render_requirements(&self) -> (Vec<(&'static str, u32)>, Vec<(&'static str, u32, u32)>) {
         (self.game.storage_requirements(), self.game.draw_counts())
     }

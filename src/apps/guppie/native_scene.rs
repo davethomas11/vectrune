@@ -30,6 +30,9 @@ pub fn supported_key(code: &str) -> bool {
             | "Backspace"
             | "ShiftLeft"
             | "ShiftRight"
+            | "MouseLeft"
+            | "MouseRight"
+            | "MouseMiddle"
     ) || code
         .strip_prefix("Key")
         .is_some_and(|s| s.len() == 1 && s.as_bytes()[0].is_ascii_uppercase())
@@ -339,13 +342,26 @@ pub fn compile(doc: &RuneDocument, scene: &Section, logic: &CompiledLogic) -> Re
         ""
     };
     let persistence_methods = persistence.map_or_else(String::new, |p| format!("impl State {{ {} }}", p.methods));
+    let has_action_match = logic
+        .actions
+        .keys()
+        .map(|name| format!("{name:?}"))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let has_action_fn = if has_action_match.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "    fn has_action(&self, name: &str) -> bool {{ matches!(name, {has_action_match}) }}\n"
+        )
+    };
     let source = format!(
         r#"
 impl lifecycle::Game for State {{
     type Error = String;
     fn initialize(&mut self) -> Result<(), Self::Error> {{ self.a_initialize(); {check} }}
     fn tick(&mut self, input: &std::collections::BTreeMap<String, bool>) -> Result<(), Self::Error> {{ self.a_{tick_action}(input); {check} }}
-    fn command(&mut self, name: &str) -> Result<(), Self::Error> {{
+{has_action_fn}    fn command(&mut self, name: &str) -> Result<(), Self::Error> {{
         match name {{
             {dispatch}
             _ => Err(format!("unknown game command {{name}}")),

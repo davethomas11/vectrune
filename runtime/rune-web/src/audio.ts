@@ -9,7 +9,8 @@ import { MusicClock } from './music_clock';
 import { filterLfoDivision, filterLfoRate } from './filter_lfo';
 import { compileMusicArrangement, type MusicArrangement } from './music_arrangement';
 import { playModeledVoice, validateVoice } from './voice_synth';
-import type { MusicEffectsConfig, TrackEffects, VoiceDefinition } from './types';
+import { playSampledVoice, prewarmSampledVoices, validateSampledVoice } from './sampled_voice';
+import type { MusicEffectsConfig, SampledVoiceDefinition, TrackEffects, VoiceDefinition } from './types';
 
 let audioCtx: AudioContext | null = null;
 let stepIndex = 0;
@@ -67,6 +68,7 @@ function audioOutput(ctx: AudioContext): GainNode {
 const registeredSounds: Record<string, SoundDefinition> = {};
 const registeredMusic: Record<string, MusicDefinition> = {};
 const registeredVoices = new Map<string, VoiceDefinition>();
+const registeredSampledVoices = new Map<string, SampledVoiceDefinition>();
 const arrangements = new Map<string, MusicArrangement>();
 
 export function registerSounds(definitions?: Record<string, SoundDefinition>): void {
@@ -99,13 +101,20 @@ export function registerMusic(definitions?: Record<string, MusicDefinition>): vo
     for (const voice of Object.values(val.voices ?? {})) {
       validateVoice(voice);
     }
+    for (const voice of Object.values(val.sampled_voices ?? {})) {
+      validateSampledVoice(voice);
+    }
     for (const instrument of Object.values(val.instruments ?? {})) {
       if (instrument.startsWith('voice:') && !Object.prototype.hasOwnProperty.call(val.voices ?? {}, instrument.slice(6).toLowerCase()))
         throw new Error(`Unknown music voice: ${instrument}`);
+      if (instrument.startsWith('sample:') && !Object.prototype.hasOwnProperty.call(val.sampled_voices ?? {}, instrument.slice(7).toLowerCase()))
+        throw new Error(`Unknown sampled voice: ${instrument}`);
     }
     const arrangement = compileMusicArrangement(val, parseTrackPattern);
     for (const [voiceName, voice] of Object.entries(val.voices ?? {}))
       registeredVoices.set(voiceName.toLowerCase(), voice);
+    for (const [voiceName, voice] of Object.entries(val.sampled_voices ?? {}))
+      registeredSampledVoices.set(voiceName.toLowerCase(), voice);
     if (arrangement) arrangements.set(name, arrangement);
     else arrangements.delete(name);
     registeredMusic[name] = arrangement ? { ...val, bars: arrangement.bars } : val;
@@ -562,6 +571,9 @@ export function playMusic(trackName: string, startBeat = 0, fadeSeconds = 0): vo
   if (!ctx) return;
 
   const key = String(trackName || '').trim().toLowerCase();
+  if (registeredMusic[key]?.sampled_voices) {
+    prewarmSampledVoices(ctx, registeredMusic[key].sampled_voices);
+  }
   const def = registeredMusic[key];
   if (!def) {
     return;
@@ -909,7 +921,18 @@ export function buildMusicEffectsBus(
     channelGains[channel] = gain;
   }
 
+  const nativeFx = (globalThis as any).__runeAudioEffects;
+  if (typeof nativeFx === 'function' && (reverbConfig || delayConfig || chorusConfig || crushConfig)) {
+    nativeFx(JSON.stringify({
+      reverb: reverbConfig ?? null,
+      delay: delayConfig ?? null,
+      chorus: chorusConfig ?? null,
+      crush: crushConfig ?? null,
+    }));
+  }
+
   const cleanup = () => {
+    if (typeof nativeFx === 'function') nativeFx('{}');
     for (const lfo of lfoNodes) {
       try { lfo.stop(); } catch {}
       try { lfo.disconnect(); } catch {}
@@ -1239,6 +1262,10 @@ function scheduleTrackNote(
     const voice = voiceOverride ?? registeredMusic[activeMusicTrackName]?.voices?.[instrumentOverride.slice(6).toLowerCase()]
       ?? registeredVoices.get(instrumentOverride.slice(6).toLowerCase());
     if (voice) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + voice.envelope.release + .005);
+  } else if (instrumentOverride?.startsWith('sample:') && activeMusicTrackName) {
+    const sampled = registeredMusic[activeMusicTrackName]?.sampled_voices?.[instrumentOverride.slice(7).toLowerCase()]
+      ?? registeredSampledVoices.get(instrumentOverride.slice(7).toLowerCase());
+    if (sampled) modeledVoiceTailEnd = Math.max(modeledVoiceTailEnd, time + durationSec + sampled.envelope.release + .02);
   }
 }
 
@@ -1312,6 +1339,14 @@ function playTrackNote(
         ?? registeredVoices.get(name);
       if (!voice) throw new Error(`Unknown music voice: ${name}`);
       playModeledVoice(ctx, voice, freq, time, durationSec, destination, chordGainMultiplier, bpm);
+      continue;
+    }
+    if (inst.startsWith('sample:')) {
+      const name = inst.slice(7).toLowerCase();
+      const sampled = (activeMusicTrackName ? registeredMusic[activeMusicTrackName]?.sampled_voices?.[name] : undefined)
+        ?? registeredSampledVoices.get(name);
+      if (!sampled) throw new Error(`Unknown sampled voice: ${name}`);
+      playSampledVoice(ctx, sampled, freq, time, durationSec, destination, chordGainMultiplier, bpm);
       continue;
     }
     const osc = ctx.createOscillator();

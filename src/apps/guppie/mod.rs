@@ -1,4 +1,5 @@
 //! Experimental native Guppie compiler components.
+pub mod game_models;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod interpreter;
 pub mod native_3d;

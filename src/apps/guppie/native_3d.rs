@@ -37,6 +37,14 @@ pub struct Plan {
     glass: bool,
     sky: Option<(usize, BTreeMap<String, usize>, bool)>,
     enhanced_lighting: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    game_model_ranges: BTreeMap<String, [u32; 2]>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    game_model_vertices_b64: String,
+    #[serde(skip)]
+    game_model_vertex_bytes: Vec<u8>,
+    #[serde(skip)]
+    game_meshes_uploaded: std::cell::Cell<bool>,
 }
 
 #[derive(serde::Serialize)]
@@ -508,6 +516,21 @@ impl Plan {
         }
         let mut total_parts = 0usize;
         let mut slot = 0usize;
+        let mut mesh_draws: Vec<[f32; 4]> = Vec::new();
+        let mut mesh_total_verts: u32 = 0;
+        let mut push_mesh_draw = |model_name: &str, obj_slot: usize| {
+            if let Some(&[v_start, v_count]) = self.game_model_ranges.get(model_name) {
+                if v_count > 0 {
+                    mesh_total_verts = mesh_total_verts.saturating_add(v_count);
+                    mesh_draws.push([
+                        obj_slot as f32,
+                        v_start as f32,
+                        mesh_total_verts as f32,
+                        0.0,
+                    ]);
+                }
+            }
+        };
         for &(kind, index) in &self.order {
             if kind == 2 {
                 let path = &self.singles[index];
@@ -529,6 +552,7 @@ impl Plan {
                     let id = self.model_ids.get(model)
                         .with_context(|| format!("unknown model {model}"))?;
                     total_parts += self.model_parts[model];
+                    push_mesh_draw(model, slot);
                     object(item, path, *id, self.model_shadows.get(model).copied().unwrap_or(0.0))?
                 } else {
                     bytes([0.0; 12])
@@ -554,12 +578,16 @@ impl Plan {
                         .get(model)
                         .with_context(|| format!("unknown model {model}"))?;
                     let shadow = self.model_shadows.get(model).copied().unwrap_or(0.0);
+                    let visible = item.get("visible").and_then(Json::as_bool).unwrap_or(true);
                     total_parts += self.model_parts[model];
                     ensure!(slot < 1024, "3D scene supports at most 1024 instances");
                     ensure!(
                         total_parts <= 8192,
                         "3D scene supports at most 8192 model blocks"
                     );
+                    if visible {
+                        push_mesh_draw(model, slot);
+                    }
                     writes.push((
                         "objects".to_owned(),
                         slot as u64 * 48,
@@ -576,6 +604,10 @@ impl Plan {
                 "{}.model cannot change in this profile",
                 instance.path
             );
+            let visible = item.get("visible").and_then(Json::as_bool).unwrap_or(true);
+            if visible {
+                push_mesh_draw(&instance.model, slot);
+            }
             writes.push((
                 "objects".to_owned(),
                 slot as u64 * 48,
@@ -598,6 +630,26 @@ impl Plan {
             );
         }
         writes[0].2[28..32].copy_from_slice(&(slot as f32).to_ne_bytes());
+        if !self.game_model_ranges.is_empty() {
+            let mut draw_bytes = Vec::with_capacity((1 + mesh_draws.len()) * 16);
+            for v in [mesh_draws.len() as f32, mesh_total_verts as f32, 0.0, 0.0] {
+                draw_bytes.extend_from_slice(&v.to_ne_bytes());
+            }
+            for entry in &mesh_draws {
+                for v in entry {
+                    draw_bytes.extend_from_slice(&v.to_ne_bytes());
+                }
+            }
+            writes.push(("game_meshes".to_owned(), 0, draw_bytes));
+            if !self.game_model_vertex_bytes.is_empty() && !self.game_meshes_uploaded.get() {
+                self.game_meshes_uploaded.set(true);
+                writes.push((
+                    "game_meshes".to_owned(),
+                    1025 * 16,
+                    self.game_model_vertex_bytes.clone(),
+                ));
+            }
+        }
         if self.voxel_world.is_some() {
             terrain_records[1][1] = slot as u32;
             writes.extend(
@@ -644,6 +696,20 @@ impl Plan {
         }
         if self.sky.is_some() {
             draws.push(("Sky", 6, 1));
+        }
+        if !self.game_model_ranges.is_empty() {
+            let total_verts = writes
+                .iter()
+                .find(|(name, offset, _)| name == "game_meshes" && *offset == 0)
+                .and_then(|(_, _, data)| {
+                    if data.len() >= 8 {
+                        Some(f32::from_ne_bytes([data[4], data[5], data[6], data[7]]) as u32)
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(0);
+            draws.push(("GameModels", total_verts.max(3), 1));
         }
         (storage, draws)
     }
@@ -760,6 +826,13 @@ fn register_model(
             ));
             *count += 1;
         }
+    }
+    if start == *count {
+        bounds.push_str(&format!(
+            "    case {id}u: {{ origin = vec3f(0.0); extent = vec3f(0.0); start = {start}u; end = {start}u; }}\n"
+        ));
+        ids.insert(name.to_owned(), id);
+        return Ok(id);
     }
     for axis in 0..3 {
         if max[axis] == min[axis] {
@@ -914,6 +987,50 @@ pub fn compile(
     let skies = compiled_models.skies;
     let models = compiled_models.models;
     let meshes = compiled_models.meshes;
+    let game_models = compiled_models.game_models;
+    let mut game_model_ranges: BTreeMap<String, [u32; 2]> = BTreeMap::new();
+    let mut game_model_vertex_bytes: Vec<u8> = Vec::new();
+    let mut game_model_total_verts: u32 = 0;
+    for (name, gm) in &game_models {
+        let start = game_model_total_verts;
+        let count = gm.vertices.len() as u32;
+        game_model_ranges.insert(name.clone(), [start, count]);
+        game_model_total_verts += count;
+        let (min_z, max_z) = if gm.wind > 0.0 {
+            let mut lo = f32::INFINITY;
+            let mut hi = f32::NEG_INFINITY;
+            for v in &gm.vertices {
+                lo = lo.min(v.pos[2]);
+                hi = hi.max(v.pos[2]);
+            }
+            (lo, hi)
+        } else {
+            (0.0, 1.0)
+        };
+        let span_z = (max_z - min_z).max(0.01);
+        for v in &gm.vertices {
+            let wind_w = if gm.wind > 0.0 {
+                let h = ((v.pos[2] - min_z) / span_z).clamp(0.0, 1.0);
+                gm.wind * h * h.sqrt()
+            } else {
+                0.0
+            };
+            for f in [
+                v.pos[0], v.pos[1], v.pos[2], v.emissive,
+                v.normal[0], v.normal[1], v.normal[2], wind_w,
+                v.color[0], v.color[1], v.color[2], 0.0,
+            ] {
+                game_model_vertex_bytes.extend_from_slice(&f.to_ne_bytes());
+            }
+        }
+    }
+    let has_game_models = !game_model_ranges.is_empty();
+    let game_model_vertices_b64 = if has_game_models {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(&game_model_vertex_bytes)
+    } else {
+        String::new()
+    };
     let part_count = |name: &str, model: &BlockModel| {
         model.blocks.len() + meshes.get(name).map_or(0, Vec::len)
     };
@@ -1101,7 +1218,7 @@ pub fn compile(
         "3D scene requires 1..=1024 instances"
     );
     ensure!(
-        block_count > 0 && block_count <= 8192,
+        (block_count > 0 || has_game_models) && block_count <= 8192,
         "3D scene supports 1..=8192 model blocks"
     );
     let glass_cases = model_ids
@@ -1202,6 +1319,24 @@ for index in 0..guppie_point_lights::LIMIT {{
         .collect::<String>();
     validation.push_str(&format!("let mut instance_count: usize = {slot_count}; let mut part_count: usize = {total_blocks};\n"));
     writes.push_str("let mut offset = 0_u64;\n");
+    if has_game_models {
+        writes.push_str("let mut mesh_draws: Vec<[f32; 4]> = Vec::new();\nlet mut mesh_total_verts: u32 = 0;\n");
+    }
+    let gm_push_host = if has_game_models {
+        "if let Some((vs, vc)) = guppie_game_model_range(model_name.as_str()) { mesh_total_verts = mesh_total_verts.saturating_add(vc); mesh_draws.push([(offset / 48) as f32, vs as f32, mesh_total_verts as f32, 0.0]); }"
+    } else {
+        ""
+    };
+    let gm_push_single = if has_game_models {
+        "if let Some((vs, vc)) = guppie_game_model_range(model_name) { mesh_total_verts = mesh_total_verts.saturating_add(vc); mesh_draws.push([(offset / 48) as f32, vs as f32, mesh_total_verts as f32, 0.0]); }"
+    } else {
+        ""
+    };
+    let gm_push_dyn = if has_game_models {
+        "if item.f_visible { if let Some((vs, vc)) = guppie_game_model_range(item.f_model.as_str()) { mesh_total_verts = mesh_total_verts.saturating_add(vc); mesh_draws.push([(offset / 48) as f32, vs as f32, mesh_total_verts as f32, 0.0]); } }"
+    } else {
+        ""
+    };
     for &(kind, index) in &order {
         if kind == 2 {
             let (path, values, model) = &singles[index];
@@ -1219,6 +1354,7 @@ if let Some((model, values, dissolve)) = guppie_scene_host_model(&self.f_{path})
 if let Some((model_name, values, dissolve)) = guppie_scene_host_model(&self.f_{path}).map_err(host::SnapshotError::Invalid)? {{
     let model = match model_name.as_str() {{ {match_ids} _ => return Err(host::SnapshotError::Invalid(format!("unknown model {{}}", model_name))) }};
     let shadow = match model_name.as_str() {{ {match_shadows} _ => 0.0 }};
+    {gm_push_host}
     write("objects", offset, &[values[0], values[1], values[2], values[3], values[4], values[5], 1.0, model, dissolve, shadow, 0.0, 0.0])?;
 }} else {{
     write("objects", offset, &[0.0; 12])?;
@@ -1243,6 +1379,7 @@ if {visible} {{
     let model_name = {model};
     let model = match model_name {{ {match_ids} _ => return Err(host::SnapshotError::Invalid(format!("unknown model {{}}", model_name))) }};
     let shadow = match model_name {{ {match_shadows} _ => 0.0 }};
+    {gm_push_single}
     write("objects", offset, &[{x}, {y}, {z}, {angle}, {pitch}, {scale}, 1.0, model, {dissolve}, shadow, 0.0, 0.0])?;
 }} else {{
     write("objects", offset, &[0.0; 12])?;
@@ -1277,6 +1414,7 @@ for item in &self.f_{path} {{
     {borrow}
     let model = match item.f_model.as_str() {{ {match_ids} _ => return Err(host::SnapshotError::Invalid(format!("unknown model {{}}", item.f_model))) }};
                     let shadow = match item.f_model.as_str() {{ {match_shadows} _ => 0.0 }};
+                    {gm_push_dyn}
                     write("objects", offset, &[item.f_x, item.f_y, item.f_z, item.f_angle, item.f_pitch, item.f_scale, if item.f_visible {{ 1.0 }} else {{ 0.0 }}, model, item.f_dissolve, shadow, 0.0, 0.0])?;
     offset += 48;
 }}
@@ -1298,6 +1436,12 @@ for item in &self.f_{path} {{
             values[7], format!("invalid {base} dissolve")
         ));
         let shadow = model_shadows.get(model).copied().unwrap_or(0.0);
+        if has_game_models && game_model_ranges.contains_key(model) {
+            writes.push_str(&format!(
+                "if {} {{ if let Some((vs, vc)) = guppie_game_model_range({model:?}) {{ mesh_total_verts = mesh_total_verts.saturating_add(vc); mesh_draws.push([(offset / 48) as f32, vs as f32, mesh_total_verts as f32, 0.0]); }} }}\n",
+                values[6]
+            ));
+        }
         writes.push_str(&format!(
             "write(\"objects\", {}, &[{}, {}, {}, {}, {}, {}, if {} {{ 1.0 }} else {{ 0.0 }}, {}_f64, {}, {}_f64, 0.0, 0.0])?;\n",
             "offset", values[0], values[1], values[2], values[3], values[4], values[5], values[6], model_id, values[7], shadow
@@ -1323,7 +1467,6 @@ for item in &self.f_{path} {{
                 ),
                 format!(
                     r#"
-drop(write);
 let mut terrain_records = if let Some(world) = self.f_{path}.as_ref() {{
     world.borrow().render_buffer(&{texture_id_map}).map_err(host::SnapshotError::Invalid)?
 }} else {{
@@ -1347,6 +1490,78 @@ for (index, record) in terrain_records.into_iter().enumerate() {{
     };
     let glass_draw_counts = if has_glass { ", (\"Glass\", 6, 1)" } else { "" };
     let sky_draw_counts = if sky_binding.is_some() { ", (\"Sky\", 6, 1)" } else { "" };
+    let game_model_draw_counts = if has_game_models {
+        ", (\"GameModels\", GUPPIE_GAME_MESH_TOTAL_VERTS.load(std::sync::atomic::Ordering::Relaxed).max(3), 1)"
+    } else {
+        ""
+    };
+    let game_model_helper = if has_game_models {
+        let range_arms = game_model_ranges
+            .iter()
+            .map(|(name, [start, count])| format!("{name:?} => Some(({start}u32, {count}u32)),"))
+            .collect::<String>();
+        format!(
+            r#"
+static GUPPIE_GAME_MESH_TOTAL_VERTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(3);
+static GUPPIE_GAME_MESHES_UPLOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static GUPPIE_GAME_MESH_VERTICES_B64: &str = {b64:?};
+fn guppie_game_model_range(name: &str) -> Option<(u32, u32)> {{
+    match name {{
+        {range_arms}
+        _ => None,
+    }}
+}}
+fn guppie_decode_game_mesh_vertices() -> Vec<u8> {{
+    let mut out = Vec::with_capacity(GUPPIE_GAME_MESH_VERTICES_B64.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u8 = 0;
+    for b in GUPPIE_GAME_MESH_VERTICES_B64.bytes() {{
+        let val = match b {{
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        }};
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {{
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }}
+    }}
+    out
+}}
+"#,
+            b64 = game_model_vertices_b64,
+        )
+    } else {
+        String::new()
+    };
+    let game_model_writes = if has_game_models {
+        r#"
+GUPPIE_GAME_MESH_TOTAL_VERTS.store(mesh_total_verts, std::sync::atomic::Ordering::Relaxed);
+let mut draw_bytes = Vec::with_capacity((1 + mesh_draws.len()) * 16);
+for v in [mesh_draws.len() as f32, mesh_total_verts as f32, 0.0, 0.0] {
+    draw_bytes.extend_from_slice(&v.to_ne_bytes());
+}
+for entry in &mesh_draws {
+    for v in entry {
+        draw_bytes.extend_from_slice(&v.to_ne_bytes());
+    }
+}
+upload("game_meshes", 0, &draw_bytes).map_err(host::SnapshotError::Upload)?;
+if !GUPPIE_GAME_MESHES_UPLOADED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+    let vbytes = guppie_decode_game_mesh_vertices();
+    if !vbytes.is_empty() {
+        upload("game_meshes", 1025 * 16, &vbytes).map_err(host::SnapshotError::Upload)?;
+    }
+}
+"#
+    } else {
+        ""
+    };
     let host_model_helper = if singles.iter().any(|(path, _, _)| logic.host_records.contains(path)) {
         r#"
 fn guppie_scene_host_model(record: &Option<shared_record::SharedRecord>) -> Result<Option<(String, [f64; 6], f64)>, String> {
@@ -1375,10 +1590,11 @@ fn guppie_scene_host_model(record: &Option<shared_record::SharedRecord>) -> Resu
         r#"
 {light_module}
 {host_model_helper}
+{game_model_helper}
 impl host::Snapshot for State {{
     fn validate(&self) -> Result<(), String> {{ {terrain_validation} {validation} Ok(()) }}
     fn draw_counts(&self) -> Vec<(&'static str, u32, u32)> {{
-        vec![("Models", ({slot_count} {dynamic_count}) as u32 * 36, 1){emission_draw_counts}{terrain_draw_counts}{glass_draw_counts}{sky_draw_counts}]
+        vec![("Models", ({slot_count} {dynamic_count}) as u32 * 36, 1){game_model_draw_counts}{emission_draw_counts}{terrain_draw_counts}{glass_draw_counts}{sky_draw_counts}]
     }}
     fn storage_requirements(&self) -> Vec<(&'static str, u32)> {{
         vec![("objects", ({slot_count} {dynamic_count}) as u32), {terrain_requirement}]
@@ -1393,6 +1609,8 @@ impl host::Snapshot for State {{
             upload(name, offset, &bytes[..values.len() * 4]).map_err(host::SnapshotError::Upload)
         }};
         {writes}
+        drop(write);
+        {game_model_writes}
         {terrain_writes}
         Ok(())
     }}
@@ -1693,6 +1911,196 @@ vertices = 6
         String::new()
     };
     let glass_draw = if has_glass { "    draw Glass\n" } else { "" };
+    let game_mesh_vec4_count = 1025usize + (game_model_total_verts as usize) * 3;
+    let game_model_buffer = if has_game_models {
+        format!(
+            "@Buffer/game_meshes\ncount = {game_mesh_vec4_count}\nfields:\n    data = vec4f\n"
+        )
+    } else {
+        String::new()
+    };
+    let game_model_pipeline = if has_game_models {
+        format!(
+            r#"@Shader/GameModels
+code:
+    struct GameOut {{
+        @builtin(position) position: vec4f,
+        @location(0) world_normal: vec3f,
+        @location(1) color: vec3f,
+        @location(2) emissive: f32,
+        @location(3) dist: f32,
+        @location(4) world_pos: vec3f,
+    }}
+    fn gm_hash(p: vec2f) -> f32 {{
+        let h = dot(p, vec2f(127.1, 311.7));
+        return fract(sin(h) * 43758.5453);
+    }}
+    fn gm_noise(p: vec2f) -> f32 {{
+        let i = floor(p);
+        let f = fract(p);
+        let u = f * f * (vec2f(3.0) - 2.0 * f);
+        let a = gm_hash(i);
+        let b = gm_hash(i + vec2f(1.0, 0.0));
+        let c = gm_hash(i + vec2f(0.0, 1.0));
+        let d = gm_hash(i + vec2f(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    }}
+    @vertex
+    fn gm_vs(@builtin(vertex_index) vid: u32) -> GameOut {{
+        var out: GameOut;
+        let header = game_meshes[0u].data;
+        let count = u32(header.x);
+        let total = u32(header.y);
+        if count == 0u || vid >= total {{
+            out.position = vec4f(2.0, 2.0, 2.0, 1.0);
+            return out;
+        }}
+        var lo = 1u;
+        var hi = count;
+        for (var step = 0u; step < 11u; step++) {{
+            if lo >= hi {{ break; }}
+            let mid = (lo + hi) / 2u;
+            if vid < u32(game_meshes[mid].data.z) {{
+                hi = mid;
+            }} else {{
+                lo = mid + 1u;
+            }}
+        }}
+        let entry = game_meshes[lo].data;
+        let prev_end = select(0u, u32(game_meshes[lo - 1u].data.z), lo > 1u);
+        let obj = objects[u32(entry.x)];
+        let v_idx = 1025u + (u32(entry.y) + (vid - prev_end)) * 3u;
+        let pos_em = game_meshes[v_idx].data;
+        let norm_p = game_meshes[v_idx + 1u].data;
+        let col_p = game_meshes[v_idx + 2u].data;
+        let local = pos_em.xyz * obj.settings.y;
+        let tilt = radians(obj.settings.x);
+        let ct = cos(tilt); let st = sin(tilt);
+        let lx = local.x * ct + local.z * st;
+        let lz = -local.x * st + local.z * ct;
+        let yaw = radians(obj.position.w);
+        let cy = cos(yaw); let sy = sin(yaw);
+        var world = vec3f(
+            obj.position.x + lx * cy - local.y * sy,
+            obj.position.y + lx * sy + local.y * cy,
+            obj.position.z + lz
+        );
+        let wind_w = norm_p.w;
+        if wind_w > 0.001 {{
+            let phase = frame.time * 1.85 + world.x * 0.24 + world.y * 0.19;
+            let gust = sin(phase) * 0.65 + sin(phase * 2.13 + 1.1) * 0.35;
+            world.x += gust * wind_w * 0.24;
+            world.y += cos(phase * 0.85) * wind_w * 0.14;
+        }}
+        let nx1 = norm_p.x * ct + norm_p.z * st;
+        let nz1 = -norm_p.x * st + norm_p.z * ct;
+        let wn = normalize(vec3f(nx1 * cy - norm_p.y * sy, nx1 * sy + norm_p.y * cy, nz1));
+        let eye = camera[0].position;
+        let a = radians(eye.w);
+        let p = radians(camera[0].settings.x);
+        let delta = world - eye.xyz;
+        let forward = delta.x * cos(a) + delta.y * sin(a);
+        let side = -delta.x * sin(a) + delta.y * cos(a);
+        let distance = forward * cos(p) + delta.z * sin(p);
+        let up = delta.z * cos(p) - forward * sin(p);
+        let aspect_scale = frame.resolution.x * {base_height:?} / (frame.resolution.y * {base_width:?});
+        out.position = vec4f(side / ({fov_scale:?} * aspect_scale), up * 2.0, (distance - 0.001) * 1.000000001, distance);
+        if obj.settings.z == 0.0 {{ out.position = vec4f(2.0, 2.0, 2.0, 1.0); }}
+        out.world_normal = wn;
+        out.color = col_p.xyz;
+        out.emissive = pos_em.w;
+        out.dist = max(distance, 0.0);
+        out.world_pos = world;
+        return out;
+    }}
+    @fragment
+    fn gm_fs(input: GameOut) -> @location(0) vec4f {{
+        let n = normalize(input.world_normal);
+        let eye = camera[0].position.xyz;
+        let view_dir = normalize(eye - input.world_pos);
+        let sun = normalize(vec3f(0.48, 0.36, 0.80));
+        // Subtle world-space procedural micro-texture (grass blades on tops, grain on sides)
+        let n_coarse = gm_noise(input.world_pos.xy * 0.38);
+        let n_fine = gm_noise(input.world_pos.xy * 2.9 + vec2f(input.world_pos.z * 1.4, -input.world_pos.z * 0.9));
+        let detail = mix((n_fine - 0.5) * 0.14, (n_coarse - 0.5) * 0.12 + (n_fine - 0.5) * 0.10, smoothstep(0.45, 0.82, n.z));
+        let detail_fade = 1.0 - smoothstep(18.0, 62.0, input.dist);
+        let base_col = clamp(input.color * (1.0 + detail * detail_fade), vec3f(0.0), vec3f(1.0));
+        // Warm sunlit diffuse + hemisphere ambient + subtle sheen + sunlit rim
+        let ndl = max(dot(n, sun), 0.0);
+        let wrap = max((dot(n, sun) + 0.25) / 1.25, 0.0);
+        let hemi = mix(vec3f(0.28, 0.27, 0.25), vec3f(0.64, 0.76, 0.90), clamp(n.z * 0.5 + 0.5, 0.0, 1.0));
+        let half_vec = normalize(sun + view_dir);
+        let spec = pow(max(dot(n, half_vec), 0.0), 28.0) * 0.14 * ndl;
+        let fresnel = pow(1.0 - max(dot(n, view_dir), 0.0), 3.0);
+        let rim = fresnel * max(dot(sun, -view_dir) * 0.45 + 0.55, 0.0) * vec3f(0.22, 0.19, 0.12) * smoothstep(-0.1, 0.6, n.z);
+        var lit = base_col * (hemi * 0.60 + vec3f(1.08, 0.99, 0.84) * (ndl * 0.64 + wrap * 0.16)) + vec3f(spec) + rim;
+        // Soft ground contact shadows from objects with contact_shadow > 0
+        if n.z > 0.42 && input.dist < 58.0 {{
+            let obj_count = min(u32(camera[0].settings.w), 128u);
+            var shadow = 0.0;
+            for (var oi = 0u; oi < obj_count; oi++) {{
+                let inst = objects[oi];
+                let rad = inst.effects.y * inst.settings.y;
+                if inst.settings.z > 0.0 && rad > 0.01 {{
+                    let dz = inst.position.z - input.world_pos.z;
+                    if dz >= -0.35 && dz <= 2.8 {{
+                        let dxy = (input.world_pos.xy - inst.position.xy) / vec2f(rad * 1.15, rad * 0.95);
+                        let d2 = dot(dxy, dxy);
+                        if d2 < 1.0 {{
+                            let fade = (1.0 - d2) * (1.0 - clamp(max(dz, 0.0) / 2.8, 0.0, 1.0));
+                            shadow = max(shadow, fade * 0.42);
+                        }}
+                    }}
+                }}
+            }}
+            lit = lit * (1.0 - shadow);
+        }}
+{gm_point_lights}
+        var srgb = clamp(select(lit, input.color * (1.0 + input.emissive * 0.35), input.emissive > 0.5), vec3f(0.0), vec3f(1.0));
+        // Sunlit highland aerial perspective fog
+        let fog = 1.0 - exp(-max(input.dist - 22.0, 0.0) * 0.0095);
+        let sun_align = pow(max(dot(-view_dir, sun), 0.0), 4.0);
+        let haze = mix(vec3f(0.72, 0.82, 0.91), vec3f(0.95, 0.90, 0.78), sun_align * 0.45);
+        srgb = mix(srgb, haze, clamp(fog * 0.74, 0.0, 0.78));
+        let linear = select(pow((srgb + vec3f(0.055)) / 1.055, vec3f(2.4)), srgb / 12.92, srgb <= vec3f(0.04045));
+        return vec4f(linear, 1.0);
+    }}
+@Pipeline/GameModels
+shader = GameModels
+vertex = gm_vs
+fragment = gm_fs
+depth = less
+vertices = 3
+"#,
+            base_width = size[0],
+            base_height = size[1],
+            fov_scale = fov_scale,
+            gm_point_lights = if lights.is_some() {
+                r#"        for (var li = 0u; li < 8u; li++) {
+            let light = lights[li];
+            let r2 = light.position.w * light.position.w;
+            if light.color.w > 0.0 && r2 > 0.0 {
+                let to_l = light.position.xyz - input.world_pos;
+                let d2 = dot(to_l, to_l);
+                if d2 < r2 {
+                    let att = 1.0 - d2 / r2;
+                    let ndl_p = max(dot(n, normalize(to_l)) * 0.65 + 0.35, 0.0);
+                    lit = lit + base_col * (light.color.rgb / 255.0) * light.color.w * att * att * ndl_p * 1.45;
+                }
+            }
+        }"#
+            } else {
+                ""
+            },
+        )
+    } else {
+        String::new()
+    };
+    let game_model_draw = if has_game_models {
+        "    draw GameModels\n"
+    } else {
+        ""
+    };
     let mut shader = format!(
         r#"
 @App
@@ -1713,6 +2121,7 @@ fields:
     effects = vec4f
 {light_buffer}
 {terrain_buffer}
+{game_model_buffer}
 @Shader/Models
 code:
 {haze_color}
@@ -1920,12 +2329,14 @@ code:
 shader = Models
 depth = less
 vertices = {vertices}
+{game_model_pipeline}
 {terrain_pipeline}
 {glass_pipeline}
 {sky_pipeline}
 @Pass/frame
 run:
 {sky_draw}
+{game_model_draw}
     draw Models
 {terrain_draw}
 {enhanced_pre_draw}
@@ -2030,6 +2441,10 @@ vertices = 6
         glass: has_glass,
         sky: sky_binding,
         enhanced_lighting,
+        game_model_ranges,
+        game_model_vertices_b64,
+        game_model_vertex_bytes,
+        game_meshes_uploaded: std::cell::Cell::new(false),
     };
     Ok(Scene3d {
         shader,

@@ -1,5 +1,6 @@
 //! Validate the model subset and compile it through Pixel 3D's asset compiler.
 
+use super::game_models::{compile_game_model, GameModelMesh};
 use crate::{
     apps::pixel3d::{self, model::BlockModel, raster::Sky},
     rune_ast::RuneDocument,
@@ -10,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct CompiledModels {
     pub models: BTreeMap<String, BlockModel>,
     pub meshes: BTreeMap<String, Vec<MeshTriangle>>,
+    pub game_models: BTreeMap<String, GameModelMesh>,
     pub contact_shadows: BTreeMap<String, f64>,
     pub glass: BTreeMap<String, [f64; 2]>,
     pub skies: BTreeMap<String, Option<Sky>>,
@@ -152,7 +154,7 @@ pub fn compile(doc: &RuneDocument) -> Result<CompiledModels> {
     for declaration in &doc.declarations {
         if matches!(
             declaration.path.first().map(String::as_str),
-            Some("Model" | "Mesh" | "Palette" | "Sprite" | "Map")
+            Some("Model" | "Mesh" | "GameModel" | "Palette" | "Sprite" | "Map")
         ) {
             ensure!(
                 names.insert(declaration.path.clone()),
@@ -169,6 +171,15 @@ pub fn compile(doc: &RuneDocument) -> Result<CompiledModels> {
         .filter(|s| s.path.first().is_some_and(|s| s == "Mesh"))
     {
         mesh_assets.insert(section.path[1..].join("/"), compile_mesh(section)?);
+    }
+    let mut game_models = BTreeMap::new();
+    for section in doc
+        .sections
+        .iter()
+        .filter(|s| s.path.first().is_some_and(|s| s == "GameModel"))
+    {
+        let name = section.path[1..].join("/");
+        game_models.insert(name, compile_game_model(section)?);
     }
     let mut model_meshes = BTreeMap::new();
     let mut mesh_only = BTreeMap::new();
@@ -323,9 +334,16 @@ pub fn compile(doc: &RuneDocument) -> Result<CompiledModels> {
             contact_shadows.insert(name, radius);
         }
     }
+    for (name, gm) in &game_models {
+        compiled_models.insert(name.clone(), BlockModel { blocks: Vec::new() });
+        if let Some(radius) = gm.contact_shadow {
+            contact_shadows.insert(name.clone(), radius);
+        }
+    }
     Ok(CompiledModels {
         models: compiled_models,
         meshes: model_meshes,
+        game_models,
         contact_shadows,
         glass,
         skies,

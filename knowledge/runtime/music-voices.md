@@ -148,9 +148,9 @@ harmony = E3:2 B3:2
 channel value overrides the channel list. Use values from 0–1 for delay,
 reverb, and chorus sends. For the filter and bitcrush/drive inserts, 0
 bypasses the insert and a positive value enables it. The channel's dry
-signal remains routed through its enabled inserts. Browser playback
-supports the full rack. Native PCM supports filter routing, including
-the filter LFO.
+signal remains routed through its enabled inserts. Browser playback supports the full rack. Native PCM supports filter routing
+(including the filter LFO) as well as master hall reverb, damped delay, chorus,
+and bitcrush/drive effects.
 
 #### Process the combined song
 
@@ -391,7 +391,64 @@ dungeons use glass/choir and guardians horn/quicker strings. These are example
 presets using existing voice primitives, not new language syntax. See
 the [adventure guide](../examples/evergreen.md).
 
-Sources: `src/apps/rune_web/voices.rs`, `src/apps/ascii_animator/music.rs`,
-`runtime/rune-web/src/voice_synth.ts`, `runtime/rune-web/src/audio.ts`,
+Sources: `src/apps/rune_web/voices.rs`, `src/apps/rune_web/sampled_voices.rs`, `src/apps/ascii_animator/music.rs`,
+`runtime/rune-web/src/voice_synth.ts`, `runtime/rune-web/src/sampled_voice.ts`, `runtime/rune-web/src/audio.ts`,
 `runtime/rune-web/src/pixel/native_audio.ts`, `src/apps/pixel/native_audio.rs`.
 Regressions: `tests/music_voices.rs`, `runtime/rune-web/tests/voice_synth.test.ts`.
+
+## Sampled & physical-modeling voices (`@SampledVoice`)
+
+`@SampledVoice/<name>` defines a sampler instrument for `@Music` and `@AsciiMusic`.
+Select it in `instruments` with `"sample:<name>"`. Both browser Web Audio and native
+PCM hosts support pitch-shifted playback, optional loop regions (`loop_start` / `loop_end`),
+ADSR envelopes, filters, vibrato, and filter LFOs.
+
+A `@SampledVoice` supports three source modes:
+
+1. **Compressed MP3 or WAV file (`source`)**:
+   ```rune
+   @SampledVoice/lute_sample
+   source = "./samples/lute_d4.mp3"
+   root = "D4"
+   volume = 0.32
+   envelope = {"attack":0.005,"decay":0.14,"sustain":0.8,"release":0.25}
+   ```
+   MP3 files stay compressed in web payloads (decoded via `AudioContext.decodeAudioData`)
+   and decode in Rust via Symphonia on native hosts. WAV files support 8/16/24-bit PCM and
+   32-bit float.
+
+2. **Multi-sample keyzones (`zones:`)**:
+   ```rune
+   @SampledVoice/grand_lute
+   volume = 0.32
+   zones:
+       zone source="./samples/lute_c3.mp3" root=C3 low=C2 high=F#3
+       zone source="./samples/lute_c4.mp3" root=C4 low=G3 high=C6
+   ```
+
+3. **Declarative `@PCM/<name>` synthesis recipes (`pcm`)**:
+   Author custom acoustic PCM buffers directly in `.rune` using portable DSP steps
+   (`harmonics`, `pluck`, `chiff`, `air`, `formant`, `body`, `filter`, `normalize`) and
+   reference them from `@SampledVoice` with `pcm = "<name>"`:
+   ```rune
+   @PCM/medieval_lute
+   root = "D4"
+   duration = 1.5
+   steps:
+       pluck brightness=0.68 damping=0.24 pick=0.22 level=1.0
+       body freq=210 q=2.2 mix=0.38
+       body freq=460 q=2.5 mix=0.24
+       filter lowpass cutoff=4800 q=0.7
+       normalize peak=0.85
+
+   @SampledVoice/lute
+   pcm = "medieval_lute"
+   volume = 0.34
+   ```
+   See `examples/games/guppie/highland_hunt/music.rune` for complete `@PCM` recipes for
+   highland bagpipes, Celtic flute, medieval lute, fiddle, and hunting horn.
+
+4. **Built-in physical-modeling presets (`model`)**:
+   Shorthand presets (`plucked_string`, `wind_reed`, `bagpipe`, `bowed_string`, `horn`)
+   configurable with `root`, `duration`, `brightness`, `damping`, `breath`, `body`,
+   `drone`, `loop_start`, and `loop_end`.

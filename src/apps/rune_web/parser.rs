@@ -840,6 +840,7 @@ pub fn parse_audio_definitions(
     let mut music = HashMap::new();
     let audio_effects = parse_audio_effects(doc)?;
     let voices = super::voices::parse_voice_sections(doc, &audio_effects)?;
+    let sampled_voices = super::sampled_voices::parse_sampled_voice_sections(doc, &audio_effects)?;
     let percussion = super::percussion::parse_percussion(doc, &voices)?;
     for section in &doc.sections {
         if !section.path.is_empty() && section.path[0].eq_ignore_ascii_case("Music") {
@@ -853,6 +854,7 @@ pub fn parse_audio_definitions(
             let mut definition = parse_music_section(section, &audio_effects)?;
             percussion.apply(section, &mut definition)?;
             super::voices::resolve_music_voices(&mut definition, &voices)?;
+            super::sampled_voices::resolve_music_sampled_voices(&mut definition, &sampled_voices)?;
             music.insert(music_name, definition);
         }
     }
@@ -1424,6 +1426,7 @@ pub(crate) fn parse_music_section(
                 | "strings"
                 | "bell"
         ) && !instrument.starts_with("voice:")
+            && !instrument.starts_with("sample:")
         {
             return Err(ParseError(format!(
                 "Unknown music instrument: {instrument}"
@@ -1509,6 +1512,7 @@ pub(crate) fn parse_music_section(
         arrangement,
         instruments,
         voices: HashMap::new(),
+        sampled_voices: HashMap::new(),
         effects,
         master_effects,
         track_effects,

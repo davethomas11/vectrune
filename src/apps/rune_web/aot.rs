@@ -68,7 +68,9 @@ const CORE_FUNCS: &[&str] = &[
     "pow",
     "sin",
     "cos",
+    "atan2",
     "clamp",
+    "range",
     "len",
     "keys",
     "values",
@@ -192,7 +194,15 @@ impl<'a> ActionCompiler<'a> {
             match step {
                 ActionStep::Statement(raw) => {
                     let s = raw.trim();
-                    if let Some((lhs, _)) = split_assignment(s) {
+                    if let Some(rest) = s.strip_prefix("local ").or_else(|| s.strip_prefix("let ")) {
+                        if let Some((lhs, "=", _)) = split_assignment(rest) {
+                            let lhs = lhs.trim();
+                            if !is_safe_js_local(lhs) || lhs == "__proto__" {
+                                return None;
+                            }
+                            self.locals.insert(lhs.to_string());
+                        }
+                    } else if let Some((lhs, _, _)) = split_assignment(s) {
                         let lhs = lhs.trim();
                         if is_valid_ident(lhs)
                             && !self.is_bound_local(lhs)
@@ -325,6 +335,17 @@ impl<'a> ActionCompiler<'a> {
         if s == "music.stop" || s == "music.stop()" {
             return Some("R.mStop();".into());
         }
+        if let Some(rest) = s
+            .strip_prefix("music.play(")
+            .and_then(|r| r.strip_suffix(')'))
+        {
+            let parts = split_top_level_commas(rest)?;
+            if parts.len() == 1 {
+                let arg = self.compile_expr(parts[0].trim())?;
+                return Some(format!("R.mPlay({arg});"));
+            }
+            return None;
+        }
         if let Some(rest) = s.strip_prefix("music.play ") {
             let arg = self.compile_expr(rest.trim())?;
             return Some(format!("R.mPlay({arg});"));
@@ -362,11 +383,42 @@ impl<'a> ActionCompiler<'a> {
             return Some(format!("R.call(\"{name}\",{args_js});"));
         }
 
-        // Assignment: lhs = rhs
-        if let Some((lhs, rhs)) = split_assignment(s) {
+        // Local declaration: local/let name = rhs
+        if let Some(rest) = s.strip_prefix("local ").or_else(|| s.strip_prefix("let ")) {
+            if let Some((lhs, "=", rhs)) = split_assignment(rest) {
+                let name = lhs.trim();
+                if is_safe_js_local(name) {
+                    let rhs_js = self.compile_expr(rhs.trim())?;
+                    return Some(format!("var {name}={rhs_js};"));
+                }
+            }
+            return None;
+        }
+
+        // Assignment: lhs = rhs (or +=, -=, *=, /=)
+        if let Some((lhs, op, rhs)) = split_assignment(s) {
             let target_js = self.compile_assign_target(lhs.trim())?;
             let rhs_js = self.compile_expr(rhs.trim())?;
-            return Some(format!("{target_js}={rhs_js};"));
+            return Some(format!("{target_js}{op}{rhs_js};"));
+        }
+
+        // Direct action call: action_name(args...)
+        if let Some((name, rest)) = s.split_once('(') {
+            let name = name.trim();
+            if self.action_names.contains(name) && rest.ends_with(')') {
+                let args_str = rest[..rest.len() - 1].trim();
+                let args_js = if args_str.is_empty() {
+                    "[]".to_string()
+                } else {
+                    let parts = split_top_level_commas(args_str)?;
+                    let mut compiled = Vec::with_capacity(parts.len());
+                    for p in parts {
+                        compiled.push(self.compile_expr(p.trim())?);
+                    }
+                    format!("[{}]", compiled.join(","))
+                };
+                return Some(format!("R.call(\"{name}\",{args_js});"));
+            }
         }
 
         // Expression statement (e.g. `enemies.push({...})`, `trail.pop()`)
@@ -470,7 +522,7 @@ fn compile_action(
     Some(format!("function(S,L,R){{{prologue}{body}R.v();}}"))
 }
 
-fn split_assignment(s: &str) -> Option<(&str, &str)> {
+fn split_assignment(s: &str) -> Option<(&str, &str, &str)> {
     let bytes = s.as_bytes();
     let mut depth = 0i32;
     let mut in_str: Option<u8> = None;
@@ -495,8 +547,11 @@ fn split_assignment(s: &str) -> Option<(&str, &str)> {
             b'=' if depth == 0 => {
                 let prev = if i > 0 { bytes[i - 1] } else { 0 };
                 let next = if i + 1 < bytes.len() { bytes[i + 1] } else { 0 };
+                if matches!(prev, b'+' | b'-' | b'*' | b'/') && next != b'=' {
+                    return Some((&s[..i - 1], &s[i - 1..=i], &s[i + 1..]));
+                }
                 if !matches!(prev, b'=' | b'!' | b'<' | b'>') && next != b'=' {
-                    return Some((&s[..i], &s[i + 1..]));
+                    return Some((&s[..i], "=", &s[i + 1..]));
                 }
             }
             _ => {}
