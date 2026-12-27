@@ -404,7 +404,17 @@ run:
     invoke hive_interact "Search the explorer's satchel"
     invoke finish_dialogue
     assert state.cave_satchel_found == true
+    assert state.weapon_name == "Worn Ferry Blade"
+    invoke toggle_pause
+    invoke tick_pause {}
+    invoke tick_pause {"right": true}
+    invoke tick_pause {}
+    invoke tick_pause {"down": true}
+    invoke tick_pause {}
+    invoke tick_pause {"down": true}
+    invoke confirm
     assert state.weapon_name == "Amber-Edged Blade"
+    invoke toggle_pause
     invoke hive_enter_area ["hive_vault",204,false]
     assert state.region == "hive_vault"
     invoke hive_begin_battle "cave_goliath"
@@ -787,8 +797,29 @@ run:
     invoke interact_key
     invoke finish_dialogue
     assert state.found_charm == true
+    assert state.charm_name == "None"
+    invoke toggle_pause
+    invoke tick_pause {}
+    invoke tick_pause {"right": true}
+    invoke tick_pause {}
+    invoke tick_pause {"right": true}
+    invoke tick_pause {}
+    invoke tick_pause {"down": true}
+    assert state.pause_focus == "list"
+    invoke tick_pause {}
+    invoke tick_pause {"left": true}
+    assert state.pause_focus == "members"
+    assert state.pause_tab == 2
+    invoke tick_pause {}
+    invoke tick_pause {"right": true}
+    assert state.pause_focus == "list"
+    assert state.pause_tab == 2
+    invoke tick_pause {}
+    invoke tick_pause {"down": true}
+    invoke confirm
     assert state.charm_name == "Brass Wick Charm"
     assert state.def == 4
+    invoke toggle_pause
     invoke travel_ticks [120,{"left":true}]
     invoke travel_ticks [20,{"down":true}]
     assert state.mode == "transition"
@@ -2078,3 +2109,58 @@ run:
     invoke use_save_spot
     assert state.pyrope_hp == state.pyrope_max_hp
     assert state.fallen_potions == 0
+
+@Test/Eldoria/PauseUnequipShopSellHiveBazaarAndElaraPalaceReunion
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke grant_gold 200
+    invoke open_reedbank_outfitter_shop
+    assert state.mode == "shop"
+    assert state.shop_mode == "buy"
+    invoke shop_buy_selected
+    invoke close_shop
+    invoke rpg_equip_weapon [0, "riverbank_dirk"]
+    assert state.rowan_weapon_id == "riverbank_dirk"
+    assert state.weapon_name == "Riverbank Dirk"
+    assert state.atk == 9
+    invoke rpg_equip_weapon [0, "riverbank_dirk"]
+    assert state.rowan_weapon_id == ""
+    assert state.weapon_name == "Unarmed"
+    assert state.atk == 7
+    invoke open_reedbank_outfitter_shop
+    invoke shop_set_mode "sell"
+    assert state.shop_mode == "sell"
+    assert state.shop_sell_items.length >= 1
+    invoke shop_sell_selected
+    assert state.gold > 200
+    invoke close_shop
+    invoke prepare_hive_chapter_test
+    invoke confirm
+    invoke finish_dialogue
+    invoke hive_enter_area ["hive_threshold", 310, false]
+    invoke finish_dialogue
+    assert state.nearby == "Shop at Bee Lion Bazaar"
+    invoke confirm
+    assert state.mode == "shop"
+    assert state.shop_title == "HIVE AMBER BAZAAR"
+    invoke close_shop
+    invoke enter_chapter_echoes
+    invoke finish_dialogue
+    invoke echoes_open_provisions_shop
+    assert state.shop_keeper == "Brynna"
+    assert state.shop_title == "BRYNNA'S DEEP PROVISIONS"
+    invoke close_shop
+    invoke echoes_after_dialogue "echoes_chapter_end"
+    assert state.elara_joined == false
+    assert state.elara_at_hive_palace == true
+    invoke return_to_hive_palace
+    assert partitions.hive.status == "loaded"
+    assert state.region == "hive_nest"
+    invoke inspect_actor_sprite "elara"
+    assert state.actor_sprite_found == true
+    invoke inspect_actor_sprite "young_bee_lion"
+    assert state.actor_sprite_found == true
+    invoke hive_interact "Speak with Elara & the Youngling"
+    assert state.mode == "dialogue"

@@ -570,7 +570,7 @@ action draw_dialogue:
         subject = "bram"
     else if line[0] == "LOREKEEPER DORI" && partition.loaded("echoes"):
         subject = "dori"
-    else if line[0] == "MAREN" && partition.loaded("echoes"):
+    else if line[0] == "BRYNNA" && partition.loaded("echoes"):
         subject = "maren"
     else if line[0] == "THRAIN" && partition.loaded("echoes"):
         subject = "thrain"

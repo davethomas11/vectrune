@@ -9,7 +9,7 @@ state:
     ]
     echoes_bram_lines = [
         ["GATEKEEPER BRAM", "By the hearth! A surface warlock, a fire-drake, a forest", "guardian, AND the Bee Lion Queen all on one bridge?"],
-        ["GATEKEEPER BRAM", "Step east into Khazad-Deep! Maren sells provisions, Thrain", "forges weapons for every hand, and Helga fits subterranean armor."],
+        ["GATEKEEPER BRAM", "Step east into Khazad-Deep! Brynna sells provisions, Thrain", "forges weapons for every hand, and Helga fits subterranean armor."],
         ["ROWAN", "Thank you, Bram. We'll outfit the whole company before we", "head out into the deeper cities."]
     ]
     echoes_dori_lines = [

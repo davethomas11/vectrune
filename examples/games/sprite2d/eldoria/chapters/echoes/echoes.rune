@@ -148,7 +148,7 @@ action echoes_open_provisions_shop:
         {"kind":"fallen_potion","id":"fallen_potion","name":"Potion of Fallen Comrade","price":95,"tag":"Shrine · Revive","desc":"Revives a knocked-out ally — usable only at a Shrine of Light."},
         {"kind":"charm","id":"hearthstone_signet","name":"Hearthstone Signet","price":120,"tag":"Charm · +4 DEF +12 HP","desc":"Dwarven ember ring equippable by any party member."}
     ]
-    call open_shop "provisions", "MAREN'S DEEP PROVISIONS", "Maren", "Stock up before walking the Sunken Crossroads!", items
+    call open_shop "provisions", "BRYNNA'S DEEP PROVISIONS", "Brynna", "Stock up before walking the Sunken Crossroads!", items
 
 action echoes_open_weapons_shop:
     let items = [
@@ -264,7 +264,9 @@ action echoes_check_enemy_contact:
 
 action echoes_update_nearby:
     if region == "echoes_khazad_gate":
-        if abs(player.x - 620) < 76:
+        if player.x <= 136:
+            nearby = "Return west to the Bee Lion Palace"
+        else if abs(player.x - 620) < 76:
             nearby = "Speak with Gatekeeper Bram"
         else if player.x >= 836:
             nearby = "Enter Khazad-Deep (Dwarf City)"
@@ -272,9 +274,9 @@ action echoes_update_nearby:
         if player.x <= 136:
             nearby = "Return west to the Viaduct"
         else if abs(player.x - 320) < 58:
-            nearby = "Rest & Save at the Dwarven Hearth"
+            nearby = "Pray & Save at the Shrine of Light"
         else if abs(player.x - 620) < 82:
-            nearby = "Browse Maren's Provisions Shop"
+            nearby = "Browse Brynna's Provisions Shop"
         else if abs(player.x - 1020) < 86:
             if echoes_tunnel_seen && !echoes_drill_quest_started:
                 nearby = "Ask Thrain about the Collapsed Tunnel"
@@ -369,6 +371,9 @@ action echoes_update_nearby:
             nearby = "Challenge the Crystal Colossus"
 
 action echoes_interact(interaction):
+    if interaction == "Return west to the Bee Lion Palace":
+        call return_to_hive_palace
+        stop
     if interaction == "Speak with Gatekeeper Bram":
         call speak_with echoes_bram_lines, "field", 620
         stop
@@ -387,7 +392,7 @@ action echoes_interact(interaction):
         call rpg_full_heal_party
         call use_save_spot
         stop
-    if interaction == "Browse Maren's Provisions Shop":
+    if interaction == "Browse Brynna's Provisions Shop":
         call echoes_open_provisions_shop
         stop
     if interaction == "Browse Thrain's Weaponsmith":
@@ -559,6 +564,8 @@ action echoes_after_dialogue(beat):
         stop
     if beat == "echoes_chapter_end":
         echoes_chapter_complete = true
+        elara_joined = false
+        elara_at_hive_palace = true
         mode = "echoes_end"
         call refresh_stage
         stop

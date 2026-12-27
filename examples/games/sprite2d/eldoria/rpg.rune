@@ -124,19 +124,25 @@ state:
     # Pause sub-selection state
     pause_member = 0
     pause_equip_idx = 0
+    pause_focus = "tabs"
+    pause_save_action = 0
     pause_notice = ""
     # Shop overlay state
     shop_kind = ""
     shop_title = ""
     shop_keeper = ""
     shop_greeting = ""
+    shop_mode = "buy"
     shop_items = []
+    shop_sell_items = []
     shop_selected = 0
     shop_notice = ""
     shop_dir_held = false
     # Story relic from Chapter 2
     has_soul_compass = false
     has_lumina_fuel = false
+    elara_at_hive_palace = false
+    hive_return_to_palace = false
     # Post-battle Victory Screen state (shared across all chapters)
     victory_xp = 0
     victory_gold = 0
@@ -255,6 +261,8 @@ action rpg_reset_party:
     pause_equip_idx = 0
     pause_notice = ""
     has_soul_compass = false
+    elara_at_hive_palace = false
+    hive_return_to_palace = false
     call rpg_recalc_all_stats
     hp = max_hp
     pyrope_hp = pyrope_max_hp
@@ -271,11 +279,11 @@ action rpg_sync_rowan_bases:
 
 action rpg_recalc_all_stats:
     # Rowan
-    let rw = weapon_catalog[rowan_weapon_id]
-    let ra = armor_catalog[rowan_armor_id]
+    let rw = rowan_weapon_id != "" ? weapon_catalog[rowan_weapon_id] : null
+    let ra = rowan_armor_id != "" ? armor_catalog[rowan_armor_id] : null
     let rc = rowan_charm_id != "" ? charm_catalog[rowan_charm_id] : null
-    weapon_name = rw != null ? rw.name : "Worn Ferry Blade"
-    armor_name = ra != null ? ra.name : "Teal Travel Tunic"
+    weapon_name = rw != null ? rw.name : "Unarmed"
+    armor_name = ra != null ? ra.name : "No Armor"
     charm_name = rc != null ? rc.name : "None"
     let r_hp_bonus = (ra != null ? ra.hp : 0) + (rc != null ? rc.hp : 0)
     max_hp = rowan_base_max_hp + r_hp_bonus
@@ -285,8 +293,8 @@ action rpg_recalc_all_stats:
     def = rowan_base_def + (ra != null ? ra.def : 0) + (rc != null ? rc.def : 0)
     agi = rowan_base_agi + (rc != null && rc.agi != null ? rc.agi : 0)
     # Pyrope
-    let pw = weapon_catalog[pyrope_weapon_id]
-    let pa = armor_catalog[pyrope_armor_id]
+    let pw = pyrope_weapon_id != "" ? weapon_catalog[pyrope_weapon_id] : null
+    let pa = pyrope_armor_id != "" ? armor_catalog[pyrope_armor_id] : null
     let pc = pyrope_charm_id != "" ? charm_catalog[pyrope_charm_id] : null
     pyrope_max_hp = pyrope_base_max_hp + (pa != null ? pa.hp : 0) + (pc != null ? pc.hp : 0)
     pyrope_hp = clamp(pyrope_hp, 0, pyrope_max_hp)
@@ -295,8 +303,8 @@ action rpg_recalc_all_stats:
     pyrope_def = pyrope_base_def + (pa != null ? pa.def : 0) + (pc != null ? pc.def : 0)
     pyrope_agi = pyrope_base_agi + (pc != null && pc.agi != null ? pc.agi : 0)
     # Elara
-    let ew = weapon_catalog[elara_weapon_id]
-    let ea = armor_catalog[elara_armor_id]
+    let ew = elara_weapon_id != "" ? weapon_catalog[elara_weapon_id] : null
+    let ea = elara_armor_id != "" ? armor_catalog[elara_armor_id] : null
     let ec = elara_charm_id != "" ? charm_catalog[elara_charm_id] : null
     elara_max_hp = elara_base_max_hp + (ea != null ? ea.hp : 0) + (ec != null ? ec.hp : 0)
     elara_hp = clamp(elara_hp, 0, elara_max_hp)
@@ -305,8 +313,8 @@ action rpg_recalc_all_stats:
     elara_def = elara_base_def + (ea != null ? ea.def : 0) + (ec != null ? ec.def : 0)
     elara_agi = elara_base_agi + (ec != null && ec.agi != null ? ec.agi : 0)
     # Goldinela
-    let gw = weapon_catalog[goldinela_weapon_id]
-    let ga = armor_catalog[goldinela_armor_id]
+    let gw = goldinela_weapon_id != "" ? weapon_catalog[goldinela_weapon_id] : null
+    let ga = goldinela_armor_id != "" ? armor_catalog[goldinela_armor_id] : null
     let gc = goldinela_charm_id != "" ? charm_catalog[goldinela_charm_id] : null
     goldinela_max_hp = goldinela_base_max_hp + (ga != null ? ga.hp : 0) + (gc != null ? gc.hp : 0)
     goldinela_hp = clamp(goldinela_hp, 0, goldinela_max_hp)
@@ -394,19 +402,91 @@ action rpg_add_charm(item_id):
     if !exists && charm_catalog[item_id] != null:
         owned_charms.push(item_id)
 
+action rpg_unequip_weapon(member_idx):
+    if member_idx == 0:
+        rowan_weapon_id = ""
+        pause_notice = "Rowan unequipped their weapon."
+    else if member_idx == 1 && bound_pyrope:
+        pyrope_weapon_id = ""
+        pause_notice = "Pyrope unequipped his weapon."
+    else if member_idx == 2 && elara_joined:
+        elara_weapon_id = ""
+        pause_notice = "Elara unequipped her staff."
+    else if member_idx == 3 && goldinela_joined && !goldinela_fallen:
+        goldinela_weapon_id = ""
+        pause_notice = "Goldinela unequipped her lance."
+    else:
+        stop
+    call rpg_recalc_all_stats
+    sound.play "eldoria_book"
+    call refresh_stage
+
+action rpg_unequip_armor(member_idx):
+    if member_idx == 0:
+        rowan_armor_id = ""
+        pause_notice = "Rowan unequipped their armor."
+    else if member_idx == 1 && bound_pyrope:
+        pyrope_armor_id = ""
+        pause_notice = "Pyrope unequipped his armor."
+    else if member_idx == 2 && elara_joined:
+        elara_armor_id = ""
+        pause_notice = "Elara unequipped her armor."
+    else if member_idx == 3 && goldinela_joined && !goldinela_fallen:
+        goldinela_armor_id = ""
+        pause_notice = "Goldinela unequipped her armor."
+    else:
+        stop
+    call rpg_recalc_all_stats
+    sound.play "eldoria_book"
+    call refresh_stage
+
+action rpg_unequip_charm(member_idx):
+    if member_idx == 0:
+        rowan_charm_id = ""
+        pause_notice = "Rowan unequipped their charm."
+    else if member_idx == 1 && bound_pyrope:
+        pyrope_charm_id = ""
+        pause_notice = "Pyrope unequipped his charm."
+    else if member_idx == 2 && elara_joined:
+        elara_charm_id = ""
+        pause_notice = "Elara unequipped her charm."
+    else if member_idx == 3 && goldinela_joined && !goldinela_fallen:
+        goldinela_charm_id = ""
+        pause_notice = "Goldinela unequipped her charm."
+    else:
+        stop
+    call rpg_recalc_all_stats
+    sound.play "eldoria_book"
+    call refresh_stage
+
 action rpg_equip_weapon(member_idx, item_id):
+    if item_id == "":
+        call rpg_unequip_weapon member_idx
+        stop
     let item = weapon_catalog[item_id]
     stop when item == null
     if member_idx == 0 && item.owner == "rowan":
+        if rowan_weapon_id == item_id:
+            call rpg_unequip_weapon 0
+            stop
         rowan_weapon_id = item_id
         pause_notice = "Rowan equipped "+item.name+"!"
     else if member_idx == 1 && bound_pyrope && item.owner == "pyrope":
+        if pyrope_weapon_id == item_id:
+            call rpg_unequip_weapon 1
+            stop
         pyrope_weapon_id = item_id
         pause_notice = "Pyrope equipped "+item.name+"!"
     else if member_idx == 2 && elara_joined && item.owner == "elara":
+        if elara_weapon_id == item_id:
+            call rpg_unequip_weapon 2
+            stop
         elara_weapon_id = item_id
         pause_notice = "Elara equipped "+item.name+"!"
     else if member_idx == 3 && goldinela_joined && !goldinela_fallen && item.owner == "goldinela":
+        if goldinela_weapon_id == item_id:
+            call rpg_unequip_weapon 3
+            stop
         goldinela_weapon_id = item_id
         pause_notice = "Goldinela equipped "+item.name+"!"
     else:
@@ -416,9 +496,15 @@ action rpg_equip_weapon(member_idx, item_id):
     call refresh_stage
 
 action rpg_equip_armor(member_idx, item_id):
+    if item_id == "":
+        call rpg_unequip_armor member_idx
+        stop
     let item = armor_catalog[item_id]
     stop when item == null
     if member_idx == 0 && item.owner == "rowan":
+        if rowan_armor_id == item_id:
+            call rpg_unequip_armor 0
+            stop
         let old_max = max_hp
         rowan_armor_id = item_id
         call rpg_recalc_all_stats
@@ -426,6 +512,9 @@ action rpg_equip_armor(member_idx, item_id):
             hp = min(max_hp, hp + (max_hp - old_max))
         pause_notice = "Rowan equipped "+item.name+"!"
     else if member_idx == 1 && bound_pyrope && item.owner == "pyrope":
+        if pyrope_armor_id == item_id:
+            call rpg_unequip_armor 1
+            stop
         let old_max = pyrope_max_hp
         pyrope_armor_id = item_id
         call rpg_recalc_all_stats
@@ -433,6 +522,9 @@ action rpg_equip_armor(member_idx, item_id):
             pyrope_hp = min(pyrope_max_hp, pyrope_hp + (pyrope_max_hp - old_max))
         pause_notice = "Pyrope equipped "+item.name+"!"
     else if member_idx == 2 && elara_joined && item.owner == "elara":
+        if elara_armor_id == item_id:
+            call rpg_unequip_armor 2
+            stop
         let old_max = elara_max_hp
         elara_armor_id = item_id
         call rpg_recalc_all_stats
@@ -440,6 +532,9 @@ action rpg_equip_armor(member_idx, item_id):
             elara_hp = min(elara_max_hp, elara_hp + (elara_max_hp - old_max))
         pause_notice = "Elara equipped "+item.name+"!"
     else if member_idx == 3 && goldinela_joined && !goldinela_fallen && item.owner == "goldinela":
+        if goldinela_armor_id == item_id:
+            call rpg_unequip_armor 3
+            stop
         let old_max = goldinela_max_hp
         goldinela_armor_id = item_id
         call rpg_recalc_all_stats
@@ -452,8 +547,14 @@ action rpg_equip_armor(member_idx, item_id):
     call refresh_stage
 
 action rpg_equip_charm(member_idx, item_id):
+    if item_id == "":
+        call rpg_unequip_charm member_idx
+        stop
     let item = charm_catalog[item_id]
     stop when item == null
+    if (member_idx == 0 && rowan_charm_id == item_id) || (member_idx == 1 && pyrope_charm_id == item_id) || (member_idx == 2 && elara_charm_id == item_id) || (member_idx == 3 && goldinela_charm_id == item_id):
+        call rpg_unequip_charm member_idx
+        stop
     # Unequip from any other party member who holds this unique charm
     if rowan_charm_id == item_id:
         rowan_charm_id = ""
@@ -550,6 +651,7 @@ action open_shop(kind, title, keeper, greeting, items):
     shop_title = title
     shop_keeper = keeper
     shop_greeting = greeting
+    shop_mode = "buy"
     shop_items = items
     shop_selected = 0
     shop_notice = ""
@@ -558,7 +660,46 @@ action open_shop(kind, title, keeper, greeting, items):
     moving = false
     walk_blend = 0
     goal_x = -1
+    call shop_rebuild_sell_list
     call refresh_stage
+
+action shop_set_mode(next_mode):
+    shop_mode = next_mode == "sell" ? "sell" : "buy"
+    shop_selected = 0
+    shop_notice = ""
+    if shop_mode == "sell":
+        call shop_rebuild_sell_list
+    call refresh_stage
+
+action shop_rebuild_sell_list:
+    shop_sell_items = []
+    if potions > 0:
+        shop_sell_items.push({"kind":"potion","id":"potion","name":"Healing Potion (×"+potions+")","price":12,"tag":"Provision","desc":"Sell 1 Healing Potion from your satchel."})
+    if camp_supplies > 0:
+        shop_sell_items.push({"kind":"camp_supplies","id":"camp_supplies","name":"Camping Supplies (×"+camp_supplies+")","price":17,"tag":"Shrine Rest","desc":"Sell 1 Camping Supplies kit."})
+    if hi_potions > 0:
+        shop_sell_items.push({"kind":"hi_potion","id":"hi_potion","name":"Dwarven Tonic (×"+hi_potions+")","price":30,"tag":"Provision","desc":"Sell 1 Dwarven Tonic."})
+    if focus_salves > 0:
+        shop_sell_items.push({"kind":"focus_salve","id":"focus_salve","name":"Aether Dew (×"+focus_salves+")","price":22,"tag":"Provision","desc":"Sell 1 Aether Dew."})
+    if fallen_potions > 0:
+        shop_sell_items.push({"kind":"fallen_potion","id":"fallen_potion","name":"Potion of Fallen Comrade (×"+fallen_potions+")","price":45,"tag":"Shrine Revive","desc":"Sell 1 Potion of Fallen Comrade."})
+    for wid in owned_weapons:
+        let w = weapon_catalog[wid]
+        let is_eq = wid == rowan_weapon_id || wid == pyrope_weapon_id || wid == elara_weapon_id || wid == goldinela_weapon_id
+        if w != null && w.price > 0 && !is_eq:
+            shop_sell_items.push({"kind":"weapon","id":wid,"name":w.name,"price":floor(w.price / 2),"tag":"Weapon (Unequipped)","desc":"Sell unequipped weapon for half its value."})
+    for aid in owned_armors:
+        let a = armor_catalog[aid]
+        let is_eq = aid == rowan_armor_id || aid == pyrope_armor_id || aid == elara_armor_id || aid == goldinela_armor_id
+        if a != null && a.price > 0 && !is_eq:
+            shop_sell_items.push({"kind":"armor","id":aid,"name":a.name,"price":floor(a.price / 2),"tag":"Armor (Unequipped)","desc":"Sell unequipped armor for half its value."})
+    for cid in owned_charms:
+        let c = charm_catalog[cid]
+        let is_eq = cid == rowan_charm_id || cid == pyrope_charm_id || cid == elara_charm_id || cid == goldinela_charm_id
+        if c != null && c.price > 0 && !is_eq:
+            shop_sell_items.push({"kind":"charm","id":cid,"name":c.name,"price":floor(c.price / 2),"tag":"Charm (Unequipped)","desc":"Sell unequipped charm for half its value."})
+    if shop_selected >= shop_sell_items.length:
+        shop_selected = max(0, shop_sell_items.length - 1)
 
 action close_shop:
     mode = "field"
@@ -566,18 +707,70 @@ action close_shop:
     call refresh_stage
 
 action tick_shop(input):
-    let up = input.up || input.left
-    let dn = input.down || input.right
-    if !shop_dir_held && shop_items.length > 0:
-        if dn:
-            shop_selected = (shop_selected + 1) % shop_items.length
-            shop_notice = ""
-        else if up:
-            shop_selected = (shop_selected + shop_items.length - 1) % shop_items.length
-            shop_notice = ""
-    shop_dir_held = up || dn
+    let up = input.up == true
+    let dn = input.down == true
+    let lt = input.left == true
+    let rt = input.right == true
+    if !shop_dir_held:
+        if lt && shop_mode != "buy":
+            call shop_set_mode "buy"
+        else if rt && shop_mode != "sell":
+            call shop_set_mode "sell"
+        else:
+            let cur_list = shop_mode == "sell" ? shop_sell_items : shop_items
+            if cur_list.length > 0:
+                if dn:
+                    shop_selected = (shop_selected + 1) % cur_list.length
+                    shop_notice = ""
+                else if up:
+                    shop_selected = (shop_selected + cur_list.length - 1) % cur_list.length
+                    shop_notice = ""
+    shop_dir_held = up || dn || lt || rt
+
+action shop_sell_selected:
+    stop when mode != "shop" || shop_mode != "sell" || shop_selected < 0 || shop_selected >= shop_sell_items.length
+    let entry = shop_sell_items[shop_selected]
+    let gain = entry.price
+    if entry.kind == "potion" && potions > 0:
+        potions -= 1
+    else if entry.kind == "camp_supplies" && camp_supplies > 0:
+        camp_supplies -= 1
+    else if entry.kind == "hi_potion" && hi_potions > 0:
+        hi_potions -= 1
+    else if entry.kind == "focus_salve" && focus_salves > 0:
+        focus_salves -= 1
+    else if entry.kind == "fallen_potion" && fallen_potions > 0:
+        fallen_potions -= 1
+    else if entry.kind == "weapon":
+        let next_w = []
+        for w in owned_weapons:
+            if w != entry.id:
+                next_w.push(w)
+        owned_weapons = next_w
+    else if entry.kind == "armor":
+        let next_a = []
+        for a in owned_armors:
+            if a != entry.id:
+                next_a.push(a)
+        owned_armors = next_a
+    else if entry.kind == "charm":
+        let next_c = []
+        for c in owned_charms:
+            if c != entry.id:
+                next_c.push(c)
+        owned_charms = next_c
+    else:
+        stop
+    gold += gain
+    shop_notice = "Sold "+entry.name+" for +"+gain+" G!"
+    sound.play "eldoria_bloom_chime"
+    call shop_rebuild_sell_list
+    call refresh_stage
 
 action shop_buy_selected:
+    if shop_mode == "sell":
+        call shop_sell_selected
+        stop
     stop when mode != "shop" || shop_selected < 0 || shop_selected >= shop_items.length
     let entry = shop_items[shop_selected]
     let price = entry.price
@@ -655,8 +848,18 @@ action onShopClick(x, y):
     if x >= 764 && x <= 902 && y >= 48 && y <= 84:
         call close_shop
         stop
-    for i in range(0, shop_items.length):
-        let ry = 166 + i * 54
+    # BUY / SELL mode tabs
+    if y >= 112 && y <= 142:
+        if x >= 592 && x <= 738:
+            call shop_set_mode "buy"
+            stop
+        if x >= 748 && x <= 894:
+            call shop_set_mode "sell"
+            stop
+    let cur_list = shop_mode == "sell" ? shop_sell_items : shop_items
+    let max_rows = min(5, cur_list.length)
+    for i in range(0, max_rows):
+        let ry = 170 + i * 54
         if y >= ry && y <= ry + 48 && x >= 74 && x <= 886:
             shop_selected = i
             if x >= 744 && x <= 874:
@@ -669,7 +872,7 @@ action onShopClick(x, y):
 action draw_shop_screen:
     hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0a0d19","alpha":0.8})
     call panel 46,34,868,472
-    let keeper_spr = shop_keeper == "Maren" ? "portrait/maren" : shop_keeper == "Thrain" ? "portrait/thrain" : shop_keeper == "Helga" ? "portrait/helga" : ""
+    let keeper_spr = shop_keeper == "Brynna" ? "portrait/maren" : shop_keeper == "Thrain" ? "portrait/thrain" : shop_keeper == "Helga" ? "portrait/helga" : shop_keeper == "Hive Quartermaster" ? "portrait/bee_lion_sentry" : ""
     let title_x = keeper_spr != "" ? 158 : 72
     if keeper_spr != "":
         hud.push({"kind":"rect","x":68,"y":46,"w":76,"h":80,"r":5,"fill":"#22293e","stroke":"#d99b66","width":1.4})
@@ -682,39 +885,51 @@ action draw_shop_screen:
     # Close button
     hud.push({"kind":"rect","x":764,"y":48,"w":138,"h":34,"r":4,"fill":"#283044","stroke":"#c9a271","width":1.4})
     call centered 833,66,"LEAVE [P]",13,"#fae2b4"
+    # BUY / SELL mode tabs
+    let is_buy = shop_mode != "sell"
+    hud.push({"kind":"rect","x":592,"y":112,"w":146,"h":28,"r":4,"fill":is_buy ? "#3b3248" : "#1c2234","stroke":is_buy ? "#f2c683" : "#525068","width":is_buy ? 1.6 : 1})
+    call centered 665,127,"BUY",12,is_buy ? "#ffe8a6" : "#a8aec2"
+    hud.push({"kind":"rect","x":748,"y":112,"w":146,"h":28,"r":4,"fill":!is_buy ? "#3b3248" : "#1c2234","stroke":!is_buy ? "#f2c683" : "#525068","width":!is_buy ? 1.6 : 1})
+    call centered 821,127,"SELL",12,!is_buy ? "#ffe8a6" : "#a8aec2"
     # Column headers
-    call text_label 84,146,"ITEM",12,"#b8b4c8"
-    call text_label 362,146,"EFFECT / OWNER",12,"#b8b4c8"
-    call text_label 674,146,"PRICE",12,"#b8b4c8"
-    for i in range(0, shop_items.length):
-        let entry = shop_items[i]
-        let ry = 166 + i * 54
+    call text_label 84,154,"ITEM",12,"#b8b4c8"
+    call text_label 362,154,is_buy ? "EFFECT / OWNER" : "CATEGORY",12,"#b8b4c8"
+    call text_label 674,154,is_buy ? "PRICE" : "SELL VALUE",12,"#b8b4c8"
+    let cur_list = is_buy ? shop_items : shop_sell_items
+    if cur_list.length == 0:
+        call centered 480,266,"No sellable items or unequipped gear in your satchel.",14,"#9da4ba"
+        call centered 480,294,"Unequip weapons/armor in Pause first if you wish to sell them.",12,"#7f879e"
+    let max_rows = min(5, cur_list.length)
+    for i in range(0, max_rows):
+        let entry = cur_list[i]
+        let ry = 170 + i * 54
         let active = shop_selected == i
         let owned = false
-        if entry.kind == "weapon":
-            for w in owned_weapons:
-                if w == entry.id:
-                    owned = true
-        else if entry.kind == "armor":
-            for a in owned_armors:
-                if a == entry.id:
-                    owned = true
-        else if entry.kind == "charm":
-            for c in owned_charms:
-                if c == entry.id:
-                    owned = true
+        if is_buy:
+            if entry.kind == "weapon":
+                for w in owned_weapons:
+                    if w == entry.id:
+                        owned = true
+            else if entry.kind == "armor":
+                for a in owned_armors:
+                    if a == entry.id:
+                        owned = true
+            else if entry.kind == "charm":
+                for c in owned_charms:
+                    if c == entry.id:
+                        owned = true
         hud.push({"kind":"rect","x":74,"y":ry,"w":812,"h":46,"r":4,
             "fill":active ? "#2d2a42" : "#1a2033","stroke":active ? "#f2c683" : "#4c4a60","width":active ? 1.8 : 1})
         call text_label 90,ry+18,entry.name,13,owned ? "#a5c4b0" : "#fff1d4"
         call text_label 354,ry+18,entry.tag,11,"#d7c8a6"
         call text_label 90,ry+37,entry.desc,10,"#b9becf"
-        call text_label 674,ry+28,entry.price+" G",14,gold >= entry.price ? "#ffe08c" : "#d9887a"
-        let btn_col = owned ? "#243330" : (gold >= entry.price ? "#2e3d4c" : "#222432")
-        let btn_stroke = owned ? "#79b89c" : (gold >= entry.price ? "#8ad6e6" : "#56586b")
+        call text_label 674,ry+28,(is_buy ? "" : "+")+entry.price+" G",14,(is_buy ? gold >= entry.price : true) ? "#ffe08c" : "#d9887a"
+        let btn_col = !is_buy ? "#3a2e3e" : (owned ? "#243330" : (gold >= entry.price ? "#2e3d4c" : "#222432"))
+        let btn_stroke = !is_buy ? "#f2c683" : (owned ? "#79b89c" : (gold >= entry.price ? "#8ad6e6" : "#56586b"))
         hud.push({"kind":"rect","x":744,"y":ry+7,"w":128,"h":32,"r":4,"fill":btn_col,"stroke":btn_stroke,"width":1.3})
-        call centered 808,ry+24,owned ? "OWNED" : "BUY",13,owned ? "#9ee0be" : (gold >= entry.price ? "#e6faff" : "#808496")
+        call centered 808,ry+24,!is_buy ? "SELL" : (owned ? "OWNED" : "BUY"),13,!is_buy ? "#ffe8a6" : (owned ? "#9ee0be" : (gold >= entry.price ? "#e6faff" : "#808496"))
     # Footer notice & instructions
-    let foot = shop_notice != "" ? shop_notice : "↑ / ↓ browse  ·  ENTER or click BUY  ·  P / LEAVE exits shop"
+    let foot = shop_notice != "" ? shop_notice : "← / → BUY / SELL  ·  ↑ / ↓ browse  ·  ENTER act  ·  P exits"
     call text_label 74,486,foot,12,shop_notice != "" ? "#a6f0c4" : "#b6b6c9"
 
 # ─────────────────────────────────────────────────────────────────────────────

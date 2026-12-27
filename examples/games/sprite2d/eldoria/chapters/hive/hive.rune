@@ -43,10 +43,36 @@ action on_hive_loaded(part_name):
     location_names.hive_caves = "Chapter 1 · Sunken Amber Caves"
     location_names.hive_deep_caves = "Chapter 1 · Whispering Chasm"
     location_names.hive_vault = "Chapter 1 · Resonant Grotto"
-    location_names.hive_threshold = "Chapter 1 · Threshold of the Hive"
-    location_names.hive_nest = "Chapter 1 · Nest of the Bee Lions"
+    location_names.hive_threshold = "Chapter 1 · Bee Lion Town"
+    location_names.hive_nest = "Chapter 1 · Bee Lion Palace"
     location_names.hive_heart = "Chapter 1 · Heart of the Hive"
     location_names.hive_village = "Chapter 1 · Village of the Sun"
+    if hive_return_to_palace || elara_at_hive_palace:
+        hive_return_to_palace = false
+        hive_door_opened = true
+        hive_sentry_spoken = true
+        hive_parley_won = true
+        region = "hive_nest"
+        region_width = 960
+        mode = "field"
+        loading_partition = ""
+        player.x = 240
+        player.y = 354
+        player.flip_x = false
+        companion.x = 178
+        companion.y = 368
+        companion.flip_x = false
+        companion_paws = []
+        companion_blend = 0
+        facing = "side"
+        goal_x = -1
+        moving = false
+        walk_blend = 0
+        drawn_region = ""
+        call play_theme "eldoria_hive", 0.9
+        call update_camera true
+        call refresh_stage
+        stop
     region = "hive_caves"
     region_width = 1920
     mode = "field"
@@ -232,18 +258,22 @@ action hive_update_nearby:
     else if region == "hive_threshold":
         if player.x <= 140:
             nearby = "Return to the Sunken Amber Caves"
+        else if abs(player.x - 310) < 62:
+            nearby = "Shop at Bee Lion Bazaar"
         else if abs(player.x - 455) < 72:
             nearby = "Inspect the amber honeycomb cells"
         else if abs(player.x - 742) < 82:
             nearby = "Parley with the Bee Lion Sentry"
         else if player.x >= 840 && hive_sentry_spoken:
-            nearby = "Cross east to the Nest of the Bee Lions"
+            nearby = "Cross east to the Bee Lion Palace"
     else if region == "hive_nest":
         if player.x <= 132:
-            nearby = "Return west to the Hive Threshold"
-        else if !hive_parley_won && abs(player.x - 680) < 120:
+            nearby = "Return west to Bee Lion Town"
+        else if elara_at_hive_palace && abs(player.x - 610) < 96:
+            nearby = "Speak with Elara & the Youngling"
+        else if !elara_at_hive_palace && !hive_parley_won && abs(player.x - 680) < 120:
             nearby = "Face Queen Goldinela"
-        else if hive_parley_won && abs(player.x - 680) < 92:
+        else if !elara_at_hive_palace && hive_parley_won && abs(player.x - 680) < 92:
             nearby = "Speak with Queen Goldinela"
         else if hive_parley_won && player.x >= 836:
             nearby = "Enter the Heart of the Hive"
@@ -270,7 +300,22 @@ action hive_update_nearby:
         else if hive_chapter_complete && player.x >= 836:
             nearby = "Descend east to Chapter 2: Khazad-Deep"
 
+action hive_open_bazaar_shop:
+    call open_shop "provisions", "HIVE AMBER BAZAAR", "Hive Quartermaster", "Stock up on nectar tonics and camping gear before the Queen's Palace!", [
+        {"kind":"potion","id":"potion","name":"Healing Potion","price":25,"tag":"Provision · +25 HP","desc":"Sweet amber-herb draught restoring 25 HP."},
+        {"kind":"camp_supplies","id":"camp_supplies","name":"Camping Supplies","price":35,"tag":"Shrine · Full Rest","desc":"Use at a Shrine of Light to restore all living allies' HP & Focus."},
+        {"kind":"hi_potion","id":"hi_potion","name":"Dwarven Tonic","price":65,"tag":"Provision · +65 HP","desc":"Strong subterranean brew restoring 65 HP to one ally."},
+        {"kind":"focus_salve","id":"focus_salve","name":"Aether Dew","price":50,"tag":"Provision · Focus","desc":"Restores party Focus & Ember in battle."},
+        {"kind":"fallen_potion","id":"fallen_potion","name":"Potion of Fallen Comrade","price":95,"tag":"Shrine · Revive","desc":"Revives a knocked-out ally — usable only at a Shrine of Light."}
+    ]
+
 action hive_interact(interaction):
+    if interaction == "Shop at Bee Lion Bazaar":
+        call hive_open_bazaar_shop
+        stop
+    if interaction == "Speak with Elara & the Youngling":
+        call open_dialogue hive_elara_palace_reunion_lines, "field"
+        stop
     if interaction == "Return to the Shadowed Glen":
         call leave_hive_to_glen
         stop
@@ -334,8 +379,6 @@ action hive_interact(interaction):
     if interaction == "Search the explorer's satchel":
         cave_satchel_found = true
         call rpg_add_weapon "amber_edged_blade"
-        rowan_weapon_id = "amber_edged_blade"
-        call rpg_recalc_all_stats
         call grant_xp 180
         call grant_gold 80
         sound.play "eldoria_book"
@@ -658,12 +701,18 @@ action hive_draw_actors:
         if !cave_goliath_cleared:
             actors.push({"sprite":"cave_goliath","x":560,"y":354 + bob * 0.35,"scale":1.08,"flip_x":player.x > 560})
     else if region == "hive_threshold":
+        actors.push({"sprite":"bee_lion_guard","x":310,"y":342 + bob * 0.7,"scale":0.96,"flip_x":player.x < 310})
         actors.push({"sprite":"bee_lion_sentry","x":760,"y":338 + bob,"scale":1.04,"flip_x":true})
     else if region == "hive_nest":
-        actors.push({"sprite":"queen_goldinela","x":696,"y":350 + bob * 0.8,"scale":1.16,"flip_x":true})
-        if !hive_parley_won:
-            actors.push({"sprite":"bee_lion_guard","x":564,"y":336 - bob,"scale":0.98,"flip_x":true})
-            actors.push({"sprite":"bee_lion_sentry","x":792,"y":366 + bob * 0.6,"scale":0.92,"flip_x":true})
+        if elara_at_hive_palace:
+            actors.push({"sprite":"shadow","x":580,"y":346,"sx":0.95,"sy":0.58,"alpha":0.48})
+            actors.push({"sprite":"elara","x":580,"y":346 + bob * 0.35,"scale":1.24,"flip_x":player.x < 580})
+            actors.push({"sprite":"young_bee_lion","x":656,"y":364 + abs(sin(clock * 7)) * -4,"scale":0.98,"flip_x":player.x < 656})
+        else:
+            actors.push({"sprite":"queen_goldinela","x":696,"y":350 + bob * 0.8,"scale":1.16,"flip_x":true})
+            if !hive_parley_won:
+                actors.push({"sprite":"bee_lion_guard","x":564,"y":336 - bob,"scale":0.98,"flip_x":true})
+                actors.push({"sprite":"bee_lion_sentry","x":792,"y":366 + bob * 0.6,"scale":0.92,"flip_x":true})
     else if region == "hive_heart":
         if !hive_starheart_used:
             actors.push({"sprite":"starheart_crystal","x":540,"y":280 + sin(clock * 5) * 6,"scale":0.96})

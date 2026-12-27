@@ -161,7 +161,7 @@ action confirm:
     if mode == "title":
         call start
     else if mode == "pause":
-        call toggle_pause
+        call pause_confirm
     else if mode == "shop":
         call shop_buy_selected
     else if mode == "victory_screen":
@@ -199,6 +199,8 @@ action confirm:
         call refresh_stage
 
 action enter_chapter_hive:
+    if partition.loaded("echoes"):
+        partition.unload "echoes"
     loading_partition = "hive"
     loading_error = ""
     mode = "loading"
@@ -207,6 +209,10 @@ action enter_chapter_hive:
     goal_x = -1
     call refresh_stage
     partition.load("hive", "on_hive_loaded", "on_partition_error")
+
+action return_to_hive_palace:
+    hive_return_to_palace = true
+    call enter_chapter_hive
 
 action enter_chapter_echoes:
     if partition.loaded("hive"):
@@ -864,8 +870,6 @@ action interact:
     else if interaction == "Open the lamp-tender's lockbox":
         found_charm = true
         call rpg_add_charm "brass_wick_charm"
-        rowan_charm_id = "brass_wick_charm"
-        call rpg_recalc_all_stats
         sound.play "eldoria_book"
         call open_dialogue charm_found_lines, "field"
     else if interaction == "Inspect the empty lockbox":

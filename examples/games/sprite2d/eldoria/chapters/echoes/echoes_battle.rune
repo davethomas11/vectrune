@@ -289,7 +289,7 @@ action echoes_execute_cmd(cmd):
                 damage_number = "+FOC"
                 battle_note = "Aether Dew restores the entire party's Focus & Ember!"
             else:
-                call duel_note "No provisions left! Visit Maren in Khazad-Deep."
+                call duel_note "No provisions left! Visit Brynna in Khazad-Deep."
                 stop
             hero_move = "heal"
             echoes_party_move = "rowan_item"
@@ -390,7 +390,8 @@ action echoes_execute_cmd(cmd):
         echoes_goldinela_guard = false
         if cmd == "royal_stinger":
             echoes_party_move = "goldinela_stinger"
-            battle_note = "Queen Goldinela dives with "+weapon_catalog[goldinela_weapon_id].name+"!"
+            let gw_name = goldinela_weapon_id != "" && weapon_catalog[goldinela_weapon_id] != null ? weapon_catalog[goldinela_weapon_id].name : "her royal stinger"
+            battle_note = "Queen Goldinela dives with "+gw_name+"!"
         else if cmd == "hive_rally":
             if goldinela_focus < 1:
                 call duel_note "Hive Rally needs 1 Focus. Wing Guard restores Focus."

@@ -1,6 +1,11 @@
 #!RUNE
 @Logic/eldoria
 state:
+    hive_elara_palace_reunion_lines = [
+        ["ELARA", "Rowan! Pyrope! You came back to the Bee Lion Palace."],
+        ["YOUNG BEE LION", "Chirp-roar! Elara has been teaching me how to keep the Queen's golden lanterns bright!"],
+        ["ELARA", "Goldinela gave everything so this hive and our company could endure.", "I'll watch over the youngling until they are ready to lead. Keep the Soul Compass close, Rowan."]
+    ]
     hive_arrival_lines = [
         ["", "Warm air thick with honey and ozone rushes past the Stone Door.", "Mammoth hexagonal cells of amber hang over a sea of golden mist."],
         ["ROWAN", "It's an entire kingdom down here...", "Suspended by silken cables over the mist."],
@@ -124,7 +129,8 @@ state:
     ]
     cave_satchel_lines = [
         ["", "Tucked beside an amber outcrop lies a weathered leather", "satchel—inside gleams a balanced blade edged in amber quartz."],
-        ["ROWAN", "An Amber-Edged Blade! Whoever mapped these caverns", "left it behind. Its weight feels right in my hand."]
+        ["ROWAN", "An Amber-Edged Blade! Whoever mapped these caverns", "left it behind. Its weight feels right in my hand."],
+        ["", "Found Amber-Edged Blade (+4 ATK, +1 MAG)!", "Open the Pause menu (P / I) → WEAPONS to equip it."]
     ]
     cave_satchel_empty_lines = [
         ["", "The explorer's satchel is empty now, save for a few", "sketches of hexagonal towers drawn in charcoal."]

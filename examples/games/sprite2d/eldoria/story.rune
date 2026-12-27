@@ -84,7 +84,7 @@ state:
     charm_found_lines = [
         ["", "Inside the weathered lockbox lies a brass Lantern Charm", "wrapped in oiled linen."],
         ["ROWAN", "One of the old keepers' wards. It's still warm to the touch."],
-        ["", "Equipped Brass Wick Charm (+2 DEF)! Check the Party menu."]
+        ["", "Found Brass Wick Charm (+2 DEF, +1 AGI)!", "Open the Pause menu (P / I) → ARMOR to equip it."]
     ]
     charm_empty_lines = [
         ["", "The lamp-tender's lockbox is empty now."]
