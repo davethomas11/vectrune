@@ -29,7 +29,26 @@ action save_to_slot(slot):
         "x": round(player.x), "y": round(player.y),
         "level": level, "xp": xp, "total_xp": total_xp, "xp_to_next": xp_to_next,
         "max_hp": max_hp, "hp": hp, "focus": focus, "atk": atk, "mag": mag, "def": def,
+        "rowan_base_max_hp": rowan_base_max_hp, "rowan_base_atk": rowan_base_atk,
+        "rowan_base_mag": rowan_base_mag, "rowan_base_def": rowan_base_def,
+        "rowan_weapon_id": rowan_weapon_id, "rowan_armor_id": rowan_armor_id, "rowan_charm_id": rowan_charm_id,
         "charm_name": charm_name, "found_charm": found_charm,
+        "gold": gold, "hi_potions": hi_potions, "focus_salves": focus_salves, "phoenix_sparks": phoenix_sparks, "fallen_potions": fallen_potions, "camp_supplies": camp_supplies,
+        "pyrope_level": pyrope_level, "pyrope_xp": pyrope_xp, "pyrope_xp_to_next": pyrope_xp_to_next,
+        "pyrope_base_max_hp": pyrope_base_max_hp, "pyrope_hp": pyrope_hp,
+        "pyrope_base_atk": pyrope_base_atk, "pyrope_base_mag": pyrope_base_mag, "pyrope_base_def": pyrope_base_def,
+        "pyrope_weapon_id": pyrope_weapon_id, "pyrope_armor_id": pyrope_armor_id, "pyrope_charm_id": pyrope_charm_id,
+        "elara_joined": elara_joined, "elara_level": elara_level, "elara_xp": elara_xp, "elara_xp_to_next": elara_xp_to_next,
+        "elara_base_max_hp": elara_base_max_hp, "elara_hp": elara_hp,
+        "elara_base_atk": elara_base_atk, "elara_base_mag": elara_base_mag, "elara_base_def": elara_base_def,
+        "elara_weapon_id": elara_weapon_id, "elara_armor_id": elara_armor_id, "elara_charm_id": elara_charm_id,
+        "goldinela_joined": goldinela_joined, "goldinela_fallen": goldinela_fallen,
+        "goldinela_level": goldinela_level, "goldinela_xp": goldinela_xp, "goldinela_xp_to_next": goldinela_xp_to_next,
+        "goldinela_base_max_hp": goldinela_base_max_hp, "goldinela_hp": goldinela_hp,
+        "goldinela_base_atk": goldinela_base_atk, "goldinela_base_mag": goldinela_base_mag, "goldinela_base_def": goldinela_base_def,
+        "goldinela_weapon_id": goldinela_weapon_id, "goldinela_armor_id": goldinela_armor_id, "goldinela_charm_id": goldinela_charm_id,
+        "owned_weapons": owned_weapons, "owned_armors": owned_armors, "owned_charms": owned_charms,
+        "has_soul_compass": has_soul_compass,
         "has_binding_book": has_binding_book, "ferry_docked": ferry_docked, "talked_mara": talked_mara,
         "mara_followups": mara_followups, "potions": potions,
         "sunskip_cleared": sunskip_cleared, "scout_cleared": scout_cleared,
@@ -70,8 +89,65 @@ action load_from_slot(slot):
     atk = snap.atk
     mag = snap.mag
     def = snap.def
+    rowan_base_max_hp = snap.rowan_base_max_hp != null ? snap.rowan_base_max_hp : (40 + (level - 1) * 6)
+    rowan_base_atk = snap.rowan_base_atk != null ? snap.rowan_base_atk : (7 + (level - 1) * 2)
+    rowan_base_mag = snap.rowan_base_mag != null ? snap.rowan_base_mag : (11 + (level - 1) * 2)
+    rowan_base_def = snap.rowan_base_def != null ? snap.rowan_base_def : (2 + (level - 1) * 1)
+    rowan_weapon_id = snap.rowan_weapon_id != null ? snap.rowan_weapon_id : "worn_ferry_blade"
+    rowan_armor_id = snap.rowan_armor_id != null ? snap.rowan_armor_id : "teal_travel_tunic"
+    rowan_charm_id = snap.rowan_charm_id != null ? snap.rowan_charm_id : (snap.found_charm ? "brass_wick_charm" : "")
     charm_name = snap.charm_name
     found_charm = snap.found_charm
+    gold = snap.gold != null ? snap.gold : 0
+    hi_potions = snap.hi_potions != null ? snap.hi_potions : 0
+    focus_salves = snap.focus_salves != null ? snap.focus_salves : 0
+    phoenix_sparks = snap.phoenix_sparks != null ? snap.phoenix_sparks : 0
+    fallen_potions = snap.fallen_potions != null ? snap.fallen_potions : 0
+    camp_supplies = snap.camp_supplies != null ? snap.camp_supplies : 0
+    if snap.pyrope_level != null:
+        pyrope_level = snap.pyrope_level
+        pyrope_xp = snap.pyrope_xp
+        pyrope_xp_to_next = snap.pyrope_xp_to_next
+        pyrope_base_max_hp = snap.pyrope_base_max_hp
+        pyrope_hp = snap.pyrope_hp
+        pyrope_base_atk = snap.pyrope_base_atk
+        pyrope_base_mag = snap.pyrope_base_mag
+        pyrope_base_def = snap.pyrope_base_def
+        pyrope_weapon_id = snap.pyrope_weapon_id
+        pyrope_armor_id = snap.pyrope_armor_id
+        pyrope_charm_id = snap.pyrope_charm_id
+    if snap.elara_joined != null:
+        elara_joined = snap.elara_joined
+        elara_level = snap.elara_level
+        elara_xp = snap.elara_xp
+        elara_xp_to_next = snap.elara_xp_to_next
+        elara_base_max_hp = snap.elara_base_max_hp
+        elara_hp = snap.elara_hp
+        elara_base_atk = snap.elara_base_atk
+        elara_base_mag = snap.elara_base_mag
+        elara_base_def = snap.elara_base_def
+        elara_weapon_id = snap.elara_weapon_id
+        elara_armor_id = snap.elara_armor_id
+        elara_charm_id = snap.elara_charm_id
+    if snap.goldinela_joined != null:
+        goldinela_joined = snap.goldinela_joined
+        goldinela_fallen = snap.goldinela_fallen
+        goldinela_level = snap.goldinela_level
+        goldinela_xp = snap.goldinela_xp
+        goldinela_xp_to_next = snap.goldinela_xp_to_next
+        goldinela_base_max_hp = snap.goldinela_base_max_hp
+        goldinela_hp = snap.goldinela_hp
+        goldinela_base_atk = snap.goldinela_base_atk
+        goldinela_base_mag = snap.goldinela_base_mag
+        goldinela_base_def = snap.goldinela_base_def
+        goldinela_weapon_id = snap.goldinela_weapon_id
+        goldinela_armor_id = snap.goldinela_armor_id
+        goldinela_charm_id = snap.goldinela_charm_id
+    if snap.owned_weapons != null:
+        owned_weapons = snap.owned_weapons
+        owned_armors = snap.owned_armors
+        owned_charms = snap.owned_charms
+    has_soul_compass = snap.has_soul_compass != null ? snap.has_soul_compass : false
     has_binding_book = snap.has_binding_book
     ferry_docked = snap.ferry_docked
     talked_mara = snap.talked_mara
@@ -95,6 +171,7 @@ action load_from_slot(slot):
     briar_cleared = snap.briar_cleared
     bound_pyrope = snap.bound_pyrope
     shared_lantern = snap.shared_lantern
+    call rpg_recalc_all_stats
     has_save = true
     vision_active = false
     title_view = "main"
@@ -117,7 +194,6 @@ action reset_new_game:
     atk = 7
     mag = 11
     def = 2
-    charm_name = "None"
     found_charm = false
     has_binding_book = false
     ferry_docked = false
@@ -146,76 +222,230 @@ action reset_new_game:
     save_toast = ""
     title_view = "main"
     drawn_region = ""
+    call rpg_reset_party
     status = "playing"
     call begin_prologue
 
 action toggle_pause:
+    if mode == "shop":
+        call close_shop
+        stop
     if mode == "field":
         mode = "pause"
         moving = false
         walk_blend = 0
         goal_x = -1
-        pause_dir_held = false
+        pause_dir_held = true
+        pause_notice = ""
         call refresh_stage
     else if mode == "pause":
         mode = "field"
         call refresh_stage
 
 action set_pause_tab(tab):
-    pause_tab = clamp(tab,0,3)
+    pause_tab = clamp(tab,0,4)
     save_toast = ""
+    pause_notice = ""
+    pause_equip_idx = 0
+    call refresh_stage
+
+action set_pause_member(member_idx):
+    let idx = clamp(member_idx,0,3)
+    if idx == 1 && !bound_pyrope:
+        idx = 0
+    if idx == 2 && !elara_joined:
+        idx = 0
+    if idx == 3 && (!goldinela_joined || goldinela_fallen):
+        idx = 0
+    pause_member = idx
+    pause_equip_idx = 0
+    pause_notice = ""
     call refresh_stage
 
 action grant_xp(amount):
     xp += amount
     total_xp += amount
     let leveled = false
+    let level_names = ""
     for i in range(0,6):
         if xp >= xp_to_next:
             xp -= xp_to_next
             level += 1
             xp_to_next += 35
-            max_hp += 6
-            hp = max_hp
-            atk += 2
-            mag += 2
-            def += 1
+            rowan_base_max_hp += 6
+            rowan_base_atk += 2
+            rowan_base_mag += 2
+            rowan_base_def += 1
+            rowan_base_agi += 1
             leveled = true
     if leveled:
+        level_names = "Rowan Lv."+level
+    # Pyrope levels alongside Rowan once bound
+    if bound_pyrope:
+        pyrope_xp += amount
+        let p_lv = false
+        for i in range(0,6):
+            if pyrope_xp >= pyrope_xp_to_next:
+                pyrope_xp -= pyrope_xp_to_next
+                pyrope_level += 1
+                pyrope_xp_to_next += 35
+                pyrope_base_max_hp += 7
+                pyrope_base_atk += 2
+                pyrope_base_mag += 2
+                pyrope_base_def += 1
+                pyrope_base_agi += 1
+                p_lv = true
+        if p_lv:
+            leveled = true
+            level_names = level_names != "" ? level_names+", Pyrope Lv."+pyrope_level : "Pyrope Lv."+pyrope_level
+    # Elara levels when in the party
+    if elara_joined:
+        elara_xp += amount
+        let e_lv = false
+        for i in range(0,6):
+            if elara_xp >= elara_xp_to_next:
+                elara_xp -= elara_xp_to_next
+                elara_level += 1
+                elara_xp_to_next += 35
+                elara_base_max_hp += 5
+                elara_base_atk += 1
+                elara_base_mag += 3
+                elara_base_def += 1
+                elara_base_agi += 1
+                e_lv = true
+        if e_lv:
+            leveled = true
+            level_names = level_names != "" ? level_names+", Elara Lv."+elara_level : "Elara Lv."+elara_level
+    # Queen Goldinela levels when in the party
+    if goldinela_joined && !goldinela_fallen:
+        goldinela_xp += amount
+        let g_lv = false
+        for i in range(0,6):
+            if goldinela_xp >= goldinela_xp_to_next:
+                goldinela_xp -= goldinela_xp_to_next
+                goldinela_level += 1
+                goldinela_xp_to_next += 35
+                goldinela_base_max_hp += 8
+                goldinela_base_atk += 3
+                goldinela_base_mag += 1
+                goldinela_base_def += 2
+                goldinela_base_agi += 1
+                g_lv = true
+        if g_lv:
+            leveled = true
+            level_names = level_names != "" ? level_names+", Goldinela Lv."+goldinela_level : "Goldinela Lv."+goldinela_level
+    call rpg_recalc_all_stats
+    if leveled:
+        if hp > 0:
+            hp = max_hp
+        if bound_pyrope && pyrope_hp > 0:
+            pyrope_hp = pyrope_max_hp
+        if elara_joined && elara_hp > 0:
+            elara_hp = elara_max_hp
+        if goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+            goldinela_hp = goldinela_max_hp
         sound.play "eldoria_spell_learn"
-        last_xp_note = "+"+amount+" XP · LEVEL UP! Rowan reached Lv. "+level
+        last_xp_note = "+"+amount+" XP · LEVEL UP! "+level_names
     else:
         last_xp_note = "+"+amount+" XP  ("+xp+"/"+xp_to_next+" to Lv. "+(level+1)+")"
     xp_banner_ticks = 150
 
 action tick_pause(input):
-    let back = input.left || input.up
-    let fwd = input.right || input.down
+    let back = input.left == true
+    let fwd = input.right == true
+    let up = input.up == true
+    let dn = input.down == true
     if !pause_dir_held:
         if fwd:
-            pause_tab = (pause_tab + 1) % 4
+            pause_tab = (pause_tab + 1) % 5
+            pause_notice = ""
         else if back:
-            pause_tab = (pause_tab + 3) % 4
-    pause_dir_held = back || fwd
+            pause_tab = (pause_tab + 4) % 5
+            pause_notice = ""
+        else if (pause_tab == 1 || pause_tab == 2 || pause_tab == 3) && (up || dn):
+            let step = dn ? 1 : 3
+            let next_m = (pause_member + step) % 4
+            let found = false
+            for tries in range(0,4):
+                if !found:
+                    let ok = next_m == 0 || (next_m == 1 && bound_pyrope) || (next_m == 2 && elara_joined) || (next_m == 3 && goldinela_joined && !goldinela_fallen)
+                    if ok:
+                        pause_member = next_m
+                        pause_notice = ""
+                        found = true
+                    else:
+                        next_m = (next_m + step) % 4
+    pause_dir_held = back || fwd || up || dn
 
 action onPauseClick(x, y):
     if x >= 764 && x <= 902 && y >= 48 && y <= 84:
         call toggle_pause
         stop
+    # 5 tabs across the top
     if y >= 96 && y <= 132:
-        if x >= 66 && x < 262:
-            call set_pause_tab 0
-            stop
-        if x >= 272 && x < 472:
-            call set_pause_tab 1
-            stop
-        if x >= 482 && x < 678:
-            call set_pause_tab 2
-            stop
-        if x >= 688 && x < 894:
-            call set_pause_tab 3
-            stop
+        let tab_x = [66,232,398,564,734]
+        let tab_w = [158,158,158,162,160]
+        for i in range(0,5):
+            if x >= tab_x[i] && x <= tab_x[i] + tab_w[i]:
+                call set_pause_tab i
+                stop
+    # Member selector column on WEAPONS (1), ARMOR (2), ITEMS (3)
+    if (pause_tab == 1 || pause_tab == 2) && x >= 74 && x <= 286:
+        for i in range(0,4):
+            let my = 166 + i * 72
+            if y >= my && y <= my + 62:
+                call set_pause_member i
+                stop
+    # WEAPONS tab equip clicks
+    if pause_tab == 1 && x >= 306 && x <= 884:
+        let owner_key = pause_member == 0 ? "rowan" : pause_member == 1 ? "pyrope" : pause_member == 2 ? "elara" : "goldinela"
+        let row = 0
+        for wid in owned_weapons:
+            let item = weapon_catalog[wid]
+            if item != null && item.owner == owner_key:
+                let ry = 236 + row * 54
+                if y >= ry && y <= ry + 46:
+                    call rpg_equip_weapon pause_member, wid
+                    stop
+                row += 1
+    # ARMOR & CHARMS tab equip clicks
+    if pause_tab == 2 && x >= 306 && x <= 884:
+        let owner_key = pause_member == 0 ? "rowan" : pause_member == 1 ? "pyrope" : pause_member == 2 ? "elara" : "goldinela"
+        let row = 0
+        for aid in owned_armors:
+            let item = armor_catalog[aid]
+            if item != null && item.owner == owner_key:
+                let ry = 216 + row * 44
+                if y >= ry && y <= ry + 38:
+                    call rpg_equip_armor pause_member, aid
+                    stop
+                row += 1
+        let crow = 0
+        for cid in owned_charms:
+            let citem = charm_catalog[cid]
+            if citem != null:
+                let cy = 368 + crow * 34
+                if y >= cy && y <= cy + 30:
+                    call rpg_equip_charm pause_member, cid
+                    stop
+                crow += 1
+    # ITEMS & SPELLS tab provision quick-use
     if pause_tab == 3:
+        # Member pills along top of provisions box
+        if y >= 178 && y <= 206:
+            for i in range(0,4):
+                let mx = 86 + i * 92
+                if x >= mx && x <= mx + 86:
+                    call set_pause_member i
+                    stop
+        if x >= 324 && x <= 442 && y >= 220 && y <= 252:
+            call rpg_use_provision_in_pause "potion", pause_member
+            stop
+        if x >= 324 && x <= 442 && y >= 266 && y <= 298:
+            call rpg_use_provision_in_pause "hi_potion", pause_member
+            stop
+    # SAVES tab
+    if pause_tab == 4:
         for i in range(0,3):
             let ry = 208+i*82
             if y >= ry+16 && y <= ry+54:
@@ -227,129 +457,258 @@ action onPauseClick(x, y):
                     stop
 
 action draw_pause_screen:
-    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0a0e1b","alpha":0.78})
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0a0e1b","alpha":0.8})
     call panel 46,34,868,472
-    call text_label 70,66,"PAUSED  ·  PARTY & JOURNAL",18,"#f7e2bc"
-    call text_label 418,66,location_names[region],14,"#c6b9a8"
+    call text_label 70,66,"PAUSED",18,"#f7e2bc"
+    call text_label 168,66,location_names[region],12,"#c6b9a8"
+    # Gold purse badge
+    hud.push({"kind":"rect","x":616,"y":48,"w":136,"h":34,"r":4,"fill":"#2c2638","stroke":"#f2c683","width":1.3})
+    call centered 684,66,gold+" G",14,"#ffe39c"
     hud.push({"kind":"rect","x":764,"y":48,"w":138,"h":34,"r":4,"fill":"#283044","stroke":"#c9a271","width":1.4})
     call centered 833,66,"RESUME [P]",13,"#fae2b4"
-    let tab_x = [66,272,482,688]
-    let tab_w = [196,200,196,206]
-    let tab_names = ["PARTY & LEVEL","SPELLS & GEAR","KEY ITEMS","SAVES"]
-    for i in range(0,4):
+    let tab_x = [66,232,398,564,734]
+    let tab_w = [158,158,158,162,160]
+    let tab_names = ["PARTY","WEAPONS","ARMOR","ITEMS & SPELLS","SAVES"]
+    for i in range(0,5):
         let active = pause_tab == i
         hud.push({"kind":"rect","x":tab_x[i],"y":96,"w":tab_w[i],"h":34,"r":4,
             "fill":active ? "#373046" : "#1c2133","stroke":active ? "#f2c683" : "#5a5368","width":active ? 1.8 : 1})
-        call centered tab_x[i]+tab_w[i]/2,114,tab_names[i],13,active ? "#fff0cf" : "#b8b4c4"
+        call centered tab_x[i]+tab_w[i]/2,114,tab_names[i],12,active ? "#fff0cf" : "#b8b4c4"
     if pause_tab == 0:
         call draw_pause_party_tab
     else if pause_tab == 1:
-        call draw_pause_gear_tab
+        call draw_pause_weapons_tab
     else if pause_tab == 2:
+        call draw_pause_armor_tab
+    else if pause_tab == 3:
         call draw_pause_items_tab
     else:
         call draw_pause_saves_tab
-    call text_label 70,486,"← / → switch tabs  ·  P / I resumes",12,"#b6b6c9"
+    let footer = pause_notice != "" ? pause_notice : "← / → switch tabs  ·  ↑ / ↓ pick ally  ·  P / I resumes"
+    call text_label 70,488,footer,12,pause_notice != "" ? "#a6f0c4" : "#b6b6c9"
 
 action draw_pause_party_tab:
-    # Rowan party card with reused PNG portrait
-    hud.push({"kind":"rect","x":66,"y":146,"w":828,"h":162,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
-    hud.push({"kind":"rect","x":84,"y":160,"w":132,"h":134,"r":4,"fill":"#232b40","stroke":"#d0a587","width":1.4})
-    hud.push({"kind":"ring","x":150,"y":216,"r":42,"stroke":"#d0a587","width":1,"alpha":0.28})
-    hud.push({"sprite":"portrait/rowan","x":150,"y":292,"scale":0.252,"alpha":1})
-    let role_title = warlock_spells_unlocked ? "Ferry Lampkeeper  ·  Warlock" : "Ferry Lampkeeper"
-    call text_label 234,174,"ROWAN",20,"#fff0cf"
-    call text_label 336,174,role_title,13,"#d8b892"
-    hud.push({"kind":"rect","x":786,"y":158,"w":88,"h":28,"r":4,"fill":"#322c44","stroke":"#f2c683","width":1.2})
-    call centered 830,173,"LV  "+level,14,"#ffebc0"
-    call text_label 234,204,"HP",12,"#9edbb0"
-    call draw_meter 272,199,220,hp/max_hp,"#8bd09d"
-    call text_label 506,204,hp+" / "+max_hp,13,"#eae6db"
-    call text_label 620,204,"FOCUS  "+focus+" / "+max_focus,13,"#a8dce8"
-    call text_label 234,230,"XP",12,"#f2ca82"
-    call draw_meter 272,225,220,xp/xp_to_next,"#e8bd72"
-    call text_label 506,230,xp+" / "+xp_to_next+" XP  (Next Lv. "+(level+1)+")",12,"#e4d5ba"
-    call text_label 234,260,"ATK  "+atk+"    ·    MAG  "+mag+"    ·    DEF  "+def,14,"#f0e4d2"
-    let spell_count = (ice_known ? 1 : 0) + (heal_known ? 1 : 0)
-    call text_label 234,284,"Basic Gear: "+weapon_name+" · "+armor_name+"    |    Warlock Spells: "+spell_count,12,"#b9c1cf"
-    # Companion card (Pyrope PNG portrait once bound)
-    hud.push({"kind":"rect","x":66,"y":322,"w":828,"h":144,"r":5,"fill":"#192030","stroke":bound_pyrope ? "#b87f60" : "#4b4a5e","width":1.4})
+    # Dynamically render only joined party members (no spoilers for future companions!)
+    let active_list = [0]
     if bound_pyrope:
-        hud.push({"kind":"rect","x":84,"y":334,"w":132,"h":120,"r":4,"fill":"#24263a","stroke":"#d59068","width":1.4})
-        hud.push({"kind":"ring","x":150,"y":388,"r":38,"stroke":"#d59068","width":1,"alpha":0.3})
-        hud.push({"sprite":"portrait/pyrope","x":150,"y":452,"scale":0.228,"alpha":1})
-        call text_label 234,352,"PYROPE",19,"#ffd9b3"
-        call text_label 336,352,"Fire Elemental Drake",13,"#e2a984"
-        let bond = shared_lantern ? "Status: Traveling Together" : "Status: Bound by the Book"
-        call text_label 234,384,bond,14,"#f0e2d0"
-        call text_label 234,412,"Flame wakes small lanterns and opens the ancient Stone Door.",13,"#c5becb"
-        call text_label 234,438,"Total Party XP Earned: "+total_xp,12,"#dfc394"
-    else:
-        hud.push({"kind":"rect","x":84,"y":334,"w":132,"h":120,"r":4,"fill":"#151a29","stroke":"#45485c","width":1.2})
-        call centered 150,394,"—",26,"#5c6075"
-        call text_label 234,362,"COMPANION SLOT",16,"#9fa3b8"
-        call text_label 234,392,"Rowan travels alone for now. Total XP earned: "+total_xp,13,"#b8bac8"
-        call text_label 234,420,"Reach the Stone Door beyond Lantern Hollow to call a flame.",12,"#8f94a8"
+        active_list.push(1)
+    if elara_joined:
+        active_list.push(2)
+    if goldinela_joined && !goldinela_fallen:
+        active_list.push(3)
+    let count = active_list.length
+    for idx in range(0, count):
+        let mid = active_list[idx]
+        let cx = 66
+        let cy = 146
+        if count == 1:
+            cx = 276
+            cy = 224
+        else if count == 2:
+            cx = idx == 0 ? 66 : 486
+            cy = 224
+        else if count == 3:
+            if idx == 0:
+                cx = 66
+                cy = 146
+            else if idx == 1:
+                cx = 486
+                cy = 146
+            else:
+                cx = 276
+                cy = 314
+        else:
+            cx = (idx == 0 || idx == 2) ? 66 : 486
+            cy = idx < 2 ? 146 : 314
+        if mid == 0:
+            call draw_party_member_card cx, cy, "ROWAN", (warlock_spells_unlocked ? "Warlock" : "Lampkeeper"), true, level, hp, max_hp, "FOC "+focus+"/"+max_focus, xp, xp_to_next, atk, mag, def, agi, weapon_name, armor_name, "portrait/rowan", "#d0a587"
+        else if mid == 1:
+            call draw_party_member_card cx, cy, "PYROPE", (shared_lantern ? "Fire Drake" : "Bound Drake"), true, pyrope_level, pyrope_hp, pyrope_max_hp, "EMB "+pyrope_ember+"/"+pyrope_max_ember, pyrope_xp, pyrope_xp_to_next, pyrope_atk, pyrope_mag, pyrope_def, pyrope_agi, weapon_catalog[pyrope_weapon_id].name, armor_catalog[pyrope_armor_id].name, "portrait/pyrope", "#d59068"
+        else if mid == 2:
+            call draw_party_member_card cx, cy, "ELARA", "Forest Guardian", true, elara_level, elara_hp, elara_max_hp, "FOC "+elara_focus+"/"+elara_max_focus, elara_xp, elara_xp_to_next, elara_atk, elara_mag, elara_def, elara_agi, weapon_catalog[elara_weapon_id].name, armor_catalog[elara_armor_id].name, "portrait/elara", "#91ad97"
+        else:
+            call draw_party_member_card cx, cy, "GOLDINELA", "Hive Queen", true, goldinela_level, goldinela_hp, goldinela_max_hp, "FOC "+goldinela_focus+"/"+goldinela_max_focus, goldinela_xp, goldinela_xp_to_next, goldinela_atk, goldinela_mag, goldinela_def, goldinela_agi, weapon_catalog[goldinela_weapon_id].name, armor_catalog[goldinela_armor_id].name, "portrait/goldinela", "#e8b45a"
 
-action draw_pause_gear_tab:
-    # Left column: Basic starting equipment
-    hud.push({"kind":"rect","x":66,"y":146,"w":398,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
-    call text_label 88,174,"EQUIPMENT",16,"#f6dfba"
-    call text_label 88,198,found_charm ? "Traveling gear with an equipped Ridge relic." : "Basic traveling gear — no relics yet.",12,"#b6bac8"
-    hud.push({"kind":"rect","x":86,"y":216,"w":358,"h":64,"r":4,"fill":"#22293e","stroke":"#685c6b","width":1})
-    call text_label 102,236,"WEAPON",11,"#d6af80"
-    call text_label 102,258,weapon_name+"  (Basic · ATK "+atk+")",14,"#f5ead8"
-    hud.push({"kind":"rect","x":86,"y":292,"w":358,"h":64,"r":4,"fill":"#22293e","stroke":"#685c6b","width":1})
-    call text_label 102,312,"GARB",11,"#d6af80"
-    call text_label 102,334,armor_name+"  (Basic · DEF "+def+")",14,"#f5ead8"
-    hud.push({"kind":"rect","x":86,"y":368,"w":358,"h":64,"r":4,"fill":found_charm ? "#22293e" : "#191f30","stroke":found_charm ? "#d6af80" : "#4b495c","width":1})
-    call text_label 102,388,found_charm ? "CHARM  ·  WATCHERS' RIDGE" : "CHARM",11,found_charm ? "#d6af80" : "#9395a8"
-    call text_label 102,410,found_charm ? charm_name+"  (+2 DEF)" : charm_name+"  (Empty slot)",14,found_charm ? "#f5ead8" : "#8f93a6"
-    # Right column: Warlock Spells
-    hud.push({"kind":"rect","x":480,"y":146,"w":414,"h":320,"r":5,"fill":"#1b2235","stroke":"#6b8ea3","width":1.4})
-    call text_label 502,174,"WARLOCK SPELLS",16,"#c8ebf5"
-    let spell_status = warlock_spells_unlocked ? "Warlock craft awakened in Frost Hollow." : "Locked — Trace the cold trail north of Alder Path."
-    call text_label 502,198,spell_status,12,warlock_spells_unlocked ? "#9ed8c2" : "#d8a88a"
-    # Ice Chains
-    hud.push({"kind":"rect","x":500,"y":216,"w":374,"h":72,"r":4,"fill":ice_known ? "#212e42" : "#181d2c","stroke":ice_known ? "#84cde0" : "#4b4c60","width":1.2})
-    call text_label 516,238,ice_known ? "ICE CHAINS  ·  1 FOCUS" : "???  (Locked)",14,ice_known ? "#dff6ff" : "#8b8fa3"
-    call text_label 516,262,ice_known ? "Deals "+mag+" frost damage. Quenches Fire Gates." : "Find the Frost Scroll on Alder Path.",12,ice_known ? "#b8dce8" : "#7e8296"
-    # Heal
-    hud.push({"kind":"rect","x":500,"y":300,"w":374,"h":72,"r":4,"fill":heal_known ? "#213335" : "#181d2c","stroke":heal_known ? "#93d4a3" : "#4b4c60","width":1.2})
-    let heal_amt = 16+(level-1)*3
-    call text_label 516,322,heal_known ? "HEAL  ·  1 FOCUS" : "???  (Locked)",14,heal_known ? "#e2f7d8" : "#8b8fa3"
-    call text_label 516,346,heal_known ? "Restores "+heal_amt+" HP in battle. Taught by Elara." : "Seek Elara in the Forest of Whispers.",12,heal_known ? "#bce0c4" : "#7e8296"
-    # Binding Rite
-    hud.push({"kind":"rect","x":500,"y":384,"w":374,"h":68,"r":4,"fill":has_binding_book ? "#2e2438" : "#181d2c","stroke":has_binding_book ? "#d99d73" : "#4b4c60","width":1.2})
-    call text_label 516,406,has_binding_book ? "BINDING RITE  ·  1 FOCUS" : "???  (Locked)",14,has_binding_book ? "#ffe2c2" : "#8b8fa3"
-    call text_label 516,430,has_binding_book ? "From the Book of Binding. Binds fire at ≤12 HP." : "Requires the Book of Binding.",12,has_binding_book ? "#dfb89a" : "#7e8296"
+action draw_party_member_card(x, y, name, role, active, lv, chp, mhp, res_txt, cxp, nxp, catk, cmag, cdef, cagi, wname, aname, spr, accent):
+    hud.push({"kind":"rect","x":x,"y":y,"w":408,"h":154,"r":5,"fill":"#1b2235","stroke":active ? accent : "#46495c","width":1.4})
+    hud.push({"kind":"rect","x":x+12,"y":y+12,"w":84,"h":98,"r":4,"fill":"#22293e","stroke":active ? accent : "#44485c","width":1.2})
+    if active:
+        if spr != "":
+            hud.push({"sprite":spr,"x":x+54,"y":y+109,"scale":0.18,"alpha":1})
+        else:
+            hud.push({"kind":"circle","x":x+54,"y":y+60,"r":24,"fill":"#3a3022","stroke":accent,"width":1.8})
+            call centered x+54,y+65,name.slice(0,1),22,"#ffe6a8"
+        call text_label x+106,y+24,name,14,"#fff0cf"
+        call text_label x+214,y+24,role,10,"#c9baa2"
+        hud.push({"kind":"rect","x":x+338,"y":y+10,"w":58,"h":22,"r":4,"fill":"#322c44","stroke":"#f2c683","width":1.1})
+        call centered x+367,y+22,"LV "+lv,11,"#ffebc0"
+        call text_label x+106,y+50,"HP",10,"#9edbb0"
+        call draw_meter x+128,y+45,108,chp/max(1,mhp),"#8bd09d"
+        call text_label x+242,y+50,chp+"/"+mhp,10,"#eae6db"
+        call text_label x+326,y+50,res_txt,10,"#a8dce8"
+        call text_label x+106,y+72,"XP",10,"#f2ca82"
+        call draw_meter x+128,y+67,108,cxp/max(1,nxp),"#e8bd72"
+        call text_label x+242,y+72,cxp+"/"+nxp,10,"#e4d5ba"
+        call text_label x+106,y+98,"ATK "+catk+" · MAG "+cmag+" · DEF "+cdef+" · AGI "+cagi,10,"#f0e4d2"
+        call text_label x+12,y+134,"W: "+wname,10,"#b9c1cf"
+        call text_label x+210,y+134,"A: "+aname,10,"#b9c1cf"
+    else:
+        call centered x+54,y+64,"—",22,"#5c6075"
+        call text_label x+108,y+36,name,14,"#8a8ea3"
+        let msg = name == "GOLDINELA" && goldinela_fallen ? "Honored in the Chamber of Echoes." : "Not yet traveling with the party."
+        call text_label x+108,y+64,msg,11,"#7b8096"
+        call text_label x+108,y+92,"Total Party XP: "+total_xp,11,"#9c9484"
+
+action draw_pause_member_sidebar(title):
+    hud.push({"kind":"rect","x":66,"y":144,"w":226,"h":326,"r":5,"fill":"#181e30","stroke":"#68627a","width":1.3})
+    call text_label 82,162,title,11,"#d8b892"
+    let names = ["ROWAN","PYROPE","ELARA","GOLDINELA"]
+    let lvs = [level, pyrope_level, elara_level, goldinela_level]
+    let joined = [true, bound_pyrope, elara_joined, goldinela_joined && !goldinela_fallen]
+    let roles = ["Warlock","Fire Drake","Guardian",goldinela_fallen ? "Fallen" : "Hive Queen"]
+    for i in range(0,4):
+        let ok = joined[i]
+        if ok:
+            let my = 172 + i * 72
+            let sel = pause_member == i
+            hud.push({"kind":"rect","x":76,"y":my,"w":206,"h":62,"r":4,
+                "fill":sel ? "#342d48" : "#20273c",
+                "stroke":sel ? "#f2c683" : "#5c5b72","width":sel ? 1.8 : 1})
+            call text_label 90,my+24,names[i],14,sel ? "#fff1cf" : "#e3dfd4"
+            call text_label 90,my+46,roles[i]+" · Lv."+lvs[i],11,"#b8c0d0"
+
+action draw_pause_weapons_tab:
+    call draw_pause_member_sidebar "SELECT PARTY MEMBER"
+    hud.push({"kind":"rect","x":306,"y":144,"w":588,"h":326,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
+    let owner_key = pause_member == 0 ? "rowan" : pause_member == 1 ? "pyrope" : pause_member == 2 ? "elara" : "goldinela"
+    let mname = pause_member == 0 ? "ROWAN" : pause_member == 1 ? "PYROPE" : pause_member == 2 ? "ELARA" : "GOLDINELA"
+    let cur_id = pause_member == 0 ? rowan_weapon_id : pause_member == 1 ? pyrope_weapon_id : pause_member == 2 ? elara_weapon_id : goldinela_weapon_id
+    let cur_atk = pause_member == 0 ? atk : pause_member == 1 ? pyrope_atk : pause_member == 2 ? elara_atk : goldinela_atk
+    let cur_mag = pause_member == 0 ? mag : pause_member == 1 ? pyrope_mag : pause_member == 2 ? elara_mag : goldinela_mag
+    let cur_w = weapon_catalog[cur_id]
+    call text_label 324,170,mname+" · WEAPONS",16,"#ffe4b5"
+    call text_label 640,170,"ATK "+cur_atk+"   ·   MAG "+cur_mag,14,"#f5e4c8"
+    hud.push({"kind":"rect","x":324,"y":182,"w":552,"h":42,"r":4,"fill":"#252b42","stroke":"#d6af80","width":1.2})
+    call text_label 338,200,"EQUIPPED:  "+cur_w.name,13,"#fff1d4"
+    call text_label 338,216,cur_w.desc,11,"#b9c1cf"
+    let row = 0
+    for wid in owned_weapons:
+        let item = weapon_catalog[wid]
+        if item != null && item.owner == owner_key:
+            let ry = 236 + row * 54
+            let is_eq = wid == cur_id
+            hud.push({"kind":"rect","x":324,"y":ry,"w":552,"h":46,"r":4,
+                "fill":is_eq ? "#28363a" : "#20273b","stroke":is_eq ? "#8bd09d" : "#5b586e","width":is_eq ? 1.5 : 1})
+            call text_label 336,ry+18,item.name,13,"#fff1d4"
+            call text_label 624,ry+18,"+"+item.atk+" ATK  +"+item.mag+" MAG",11,"#e8cf9d"
+            call text_label 336,ry+37,item.desc,10,"#b6bccd"
+            hud.push({"kind":"rect","x":786,"y":ry+8,"w":80,"h":30,"r":4,"fill":is_eq ? "#233c32" : "#2d3b4d","stroke":is_eq ? "#8bd09d" : "#8ad6e6","width":1.2})
+            call centered 826,ry+24,is_eq ? "EQUIPPED" : "EQUIP",11,is_eq ? "#a6f0c4" : "#e4f8ff"
+            row += 1
+
+action draw_pause_armor_tab:
+    call draw_pause_member_sidebar "SELECT PARTY MEMBER"
+    hud.push({"kind":"rect","x":306,"y":144,"w":588,"h":326,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
+    let owner_key = pause_member == 0 ? "rowan" : pause_member == 1 ? "pyrope" : pause_member == 2 ? "elara" : "goldinela"
+    let mname = pause_member == 0 ? "ROWAN" : pause_member == 1 ? "PYROPE" : pause_member == 2 ? "ELARA" : "GOLDINELA"
+    let cur_aid = pause_member == 0 ? rowan_armor_id : pause_member == 1 ? pyrope_armor_id : pause_member == 2 ? elara_armor_id : goldinela_armor_id
+    let cur_cid = pause_member == 0 ? rowan_charm_id : pause_member == 1 ? pyrope_charm_id : pause_member == 2 ? elara_charm_id : goldinela_charm_id
+    let cur_def = pause_member == 0 ? def : pause_member == 1 ? pyrope_def : pause_member == 2 ? elara_def : goldinela_def
+    let cur_mhp = pause_member == 0 ? max_hp : pause_member == 1 ? pyrope_max_hp : pause_member == 2 ? elara_max_hp : goldinela_max_hp
+    let cur_a = armor_catalog[cur_aid]
+    call text_label 324,170,mname+" · ARMOR & CHARMS",16,"#ffe4b5"
+    call text_label 640,170,"DEF "+cur_def+"   ·   MAX HP "+cur_mhp,14,"#f5e4c8"
+    call text_label 324,198,"ARMOR: "+cur_a.name,11,"#c6d0de"
+    call text_label 616,198,"CHARM: "+(cur_cid != "" ? charm_catalog[cur_cid].name : "None"),11,"#d6c4a4"
+    let row = 0
+    for aid in owned_armors:
+        let item = armor_catalog[aid]
+        if item != null && item.owner == owner_key:
+            let ry = 216 + row * 44
+            let is_eq = aid == cur_aid
+            hud.push({"kind":"rect","x":324,"y":ry,"w":552,"h":38,"r":4,
+                "fill":is_eq ? "#28363a" : "#20273b","stroke":is_eq ? "#8bd09d" : "#5b586e","width":is_eq ? 1.5 : 1})
+            call text_label 338,ry+23,item.name,13,"#fff1d4"
+            call text_label 590,ry+23,"+"+item.def+" DEF   +"+item.hp+" HP",12,"#e8cf9d"
+            hud.push({"kind":"rect","x":786,"y":ry+5,"w":80,"h":28,"r":4,"fill":is_eq ? "#233c32" : "#2d3b4d","stroke":is_eq ? "#8bd09d" : "#8ad6e6","width":1.2})
+            call centered 826,ry+20,is_eq ? "EQUIPPED" : "EQUIP",11,is_eq ? "#a6f0c4" : "#e4f8ff"
+            row += 1
+    call text_label 324,358,"CHARMS & RELICS (SHARED)",12,"#d6af80"
+    if owned_charms.length == 0:
+        call text_label 324,386,"No charms found yet. Search Watchers' Ridge or visit Khazad-Deep.",12,"#8f94a8"
+    else:
+        let crow = 0
+        for cid in owned_charms:
+            let citem = charm_catalog[cid]
+            if citem != null:
+                let cy = 368 + crow * 34
+                let is_eq = cid == cur_cid
+                hud.push({"kind":"rect","x":324,"y":cy,"w":552,"h":30,"r":4,
+                    "fill":is_eq ? "#28363a" : "#1f2436","stroke":is_eq ? "#f2c683" : "#545268","width":1.2})
+                call text_label 338,cy+19,citem.name+"  (+"+citem.def+" DEF"+(citem.mag > 0 ? " +"+citem.mag+" MAG" : "")+(citem.hp > 0 ? " +"+citem.hp+" HP" : "")+")",12,"#f7e6c4"
+                hud.push({"kind":"rect","x":786,"y":cy+3,"w":80,"h":24,"r":3,"fill":is_eq ? "#233c32" : "#2d3b4d","stroke":is_eq ? "#8bd09d" : "#8ad6e6","width":1.1})
+                call centered 826,cy+16,is_eq ? "EQUIPPED" : "EQUIP",10,is_eq ? "#a6f0c4" : "#e4f8ff"
+                crow += 1
 
 action draw_pause_items_tab:
-    hud.push({"kind":"rect","x":66,"y":146,"w":828,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
-    call text_label 88,174,"KEY ITEMS SATCHEL",16,"#f6dfba"
-    call text_label 88,198,"Important story items carried on Rowan's journey.",12,"#b6bac8"
+    # Left: Provisions (usable on selected ally)
+    hud.push({"kind":"rect","x":66,"y":146,"w":398,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
+    call text_label 86,168,"PROVISIONS  ·  HEAL ALLY",14,"#f6dfba"
+    let mnames = ["Rowan","Pyrope","Elara","Goldinela"]
+    let mjoined = [true, bound_pyrope, elara_joined, goldinela_joined && !goldinela_fallen]
+    for i in range(0,4):
+        if mjoined[i]:
+            let mx = 86 + i * 89
+            let active = pause_member == i
+            hud.push({"kind":"rect","x":mx,"y":178,"w":84,"h":26,"r":4,
+                "fill":active ? "#373046" : "#1c2233","stroke":active ? "#f2c683" : "#4b4b60","width":1.2})
+            call centered mx+42,192,mnames[i],10,active ? "#fff0cf" : "#c5cad8"
+    # Potion row
+    hud.push({"kind":"rect","x":86,"y":216,"w":358,"h":40,"r":4,"fill":"#22293e","stroke":"#e88b98","width":1.1})
+    call text_label 98,238,"Healing Potion ×"+potions+" (+25 HP)",11,"#fff1d4"
+    hud.push({"kind":"rect","x":324,"y":220,"w":112,"h":32,"r":4,"fill":potions > 0 ? "#2c3d47" : "#1c2030","stroke":potions > 0 ? "#8ad6e6" : "#46485c","width":1.2})
+    call centered 380,237,"USE",12,potions > 0 ? "#e4f8ff" : "#6c7084"
+    # Hi-Potion row
+    hud.push({"kind":"rect","x":86,"y":262,"w":358,"h":40,"r":4,"fill":"#22293e","stroke":"#8bd09d","width":1.1})
+    call text_label 98,284,"Dwarven Tonic ×"+hi_potions+" (+65 HP)",11,"#fff1d4"
+    hud.push({"kind":"rect","x":324,"y":266,"w":112,"h":32,"r":4,"fill":hi_potions > 0 ? "#2c3d47" : "#1c2030","stroke":hi_potions > 0 ? "#8ad6e6" : "#46485c","width":1.2})
+    call centered 380,283,"USE",12,hi_potions > 0 ? "#e4f8ff" : "#6c7084"
+    # Battle & Shrine provisions summary
+    hud.push({"kind":"rect","x":86,"y":306,"w":358,"h":30,"r":4,"fill":"#1f2538","stroke":"#9edbb0","width":1})
+    call text_label 98,324,"Camping Supplies ×"+camp_supplies+" · Rest at Shrine of Light",10,"#c8f0d4"
+    hud.push({"kind":"rect","x":86,"y":340,"w":358,"h":30,"r":4,"fill":"#1f2538","stroke":"#7dc7e0","width":1})
+    call text_label 98,358,"Aether Dew ×"+focus_salves+" · Restores Focus/Ember",10,"#c6e6f2"
+    hud.push({"kind":"rect","x":86,"y":374,"w":358,"h":30,"r":4,"fill":"#1f2538","stroke":"#f0b878","width":1})
+    call text_label 98,392,"Potion of Fallen Comrade ×"+fallen_potions+" · Shrine revive",10,"#f2d8b6"
+    # Spells quick summary
+    let sp_str = (ice_known ? "Ice Chains  " : "") + (heal_known ? "Heal  " : "") + (bound_pyrope ? "Lava Moat  " : "") + (elara_joined ? "Guardian Ray" : "")
+    call text_label 86,414,"PARTY SPELLS",11,"#9ad6e6"
+    call text_label 86,434,sp_str != "" ? sp_str : "No spells unlocked yet.",11,"#d8e8f2"
+    # Right: Key Items Satchel
+    hud.push({"kind":"rect","x":480,"y":146,"w":414,"h":320,"r":5,"fill":"#1b2235","stroke":"#6b8ea3","width":1.4})
+    call text_label 500,170,"KEY ITEMS SATCHEL",15,"#f6dfba"
     let row = 0
-    call draw_key_item_row row, "Ferry Lantern", "Rowan's brass lantern from Reedbank landing. Cold until a true flame returns.", "#e8c488"
+    call draw_key_item_row row, "Ferry Lantern", "Rowan's brass lantern from Reedbank landing.", "#e8c488"
     row += 1
     if has_binding_book:
-        call draw_key_item_row row, "Book of Binding", "Taken from the Warlocks' Tower. Holds the rite to call and bind a flame.", "#e39c7a"
+        call draw_key_item_row row, "Book of Binding", "Holds the ancient rites of binding & light refraction.", "#e39c7a"
         row += 1
     if ice_known:
-        call draw_key_item_row row, "Frost Scroll", "Claimed from the Frost Hollow altar north of Alder Path. Taught Ice Chains.", "#96dced"
+        call draw_key_item_row row, "Frost Scroll", "Claimed from Frost Hollow. Taught Ice Chains.", "#96dced"
         row += 1
     if met_elara:
-        call draw_key_item_row row, "Elara's Bloom", "A forest keepsake given alongside Elara's Heal spell.", "#a4de9e"
+        call draw_key_item_row row, "Elara's Bloom", "Forest keepsake given alongside Elara's Heal spell.", "#a4de9e"
         row += 1
-    if potions > 0:
-        call draw_key_item_row row, "Healing Potions (×"+potions+")", "Mara's river-mint tonics. Use under Item in battle to restore 16 HP without spending focus.", "#e88b98"
+    if has_soul_compass:
+        call draw_key_item_row row, "Soul Compass Orb", "Elara's crystal orb of bonds forged in the deep.", "#c4eaff"
         row += 1
 
 action draw_key_item_row(index, title, desc, accent):
-    let y = 216+index*60
-    hud.push({"kind":"rect","x":86,"y":y,"w":788,"h":52,"r":4,"fill":"#22293e","stroke":accent,"width":1.2})
-    hud.push({"kind":"circle","x":108,"y":y+26,"r":6,"fill":accent})
-    call text_label 126,y+20,title,14,"#fff1d4"
-    call text_label 126,y+40,desc,12,"#c8ccd9"
+    let y = 188+index*52
+    hud.push({"kind":"rect","x":496,"y":y,"w":382,"h":44,"r":4,"fill":"#22293e","stroke":accent,"width":1.1})
+    hud.push({"kind":"circle","x":512,"y":y+22,"r":5,"fill":accent})
+    call text_label 526,y+17,title,12,"#fff1d4"
+    call text_label 526,y+34,desc,10,"#c8ccd9"
 
 action draw_pause_saves_tab:
     hud.push({"kind":"rect","x":66,"y":146,"w":828,"h":320,"r":5,"fill":"#1b2235","stroke":"#8c7662","width":1.4})
@@ -362,8 +721,9 @@ action draw_pause_saves_tab:
         hud.push({"kind":"rect","x":86,"y":ry,"w":788,"h":70,"r":5,"fill":"#22293e","stroke":is_active ? "#f2c683" : "#5a556a","width":is_active ? 1.6 : 1})
         call text_label 106,ry+24,"SLOT "+(i+1)+(is_active ? "  ·  ACTIVE" : ""),14,is_active ? "#ffe6b3" : "#d9d4e0"
         if snap != null:
-            let sp = (snap.ice_known ? 1 : 0) + (snap.heal_known ? 1 : 0)
-            call text_label 106,ry+48,snap.label+"  ·  LV "+snap.level+"  ·  "+snap.total_xp+" XP  ·  Spells: "+sp,12,"#c6dce3"
+            let g_amt = snap.gold != null ? snap.gold : 0
+            let party_cnt = 1 + (snap.bound_pyrope ? 1 : 0) + (snap.elara_joined ? 1 : 0) + (snap.goldinela_joined && !snap.goldinela_fallen ? 1 : 0)
+            call text_label 106,ry+48,snap.label+"  ·  LV "+snap.level+"  ·  Party: "+party_cnt+"  ·  "+g_amt+" G",12,"#c6dce3"
         else:
             call text_label 106,ry+48,"— Empty Slot —",12,"#8d92a6"
         hud.push({"kind":"rect","x":624,"y":ry+16,"w":116,"h":38,"r":4,"fill":"#2a394a","stroke":"#8ad6e6","width":1.3})

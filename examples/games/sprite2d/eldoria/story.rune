@@ -165,7 +165,16 @@ state:
         ["ROWAN", "I made it through. Now let's read that scroll."]
     ]
     save_spot_lines = [
-        ["GLOWING CIRCLE", "Warmth flows through Rowan. HP and Focus fully restored!", "Progress saved at this sanctuary circle."]
+        ["SHRINE OF THE GODDESS OF LIGHT", "Your journey is saved before the Goddess of Light.", "Bring Camping Supplies to make camp and restore HP & Focus here."]
+    ]
+    shrine_camp_lines = [
+        ["SHRINE OF THE GODDESS OF LIGHT", "Rowan unpacks Camping Supplies beside the Goddess of Light.", "Living party members are fully restored and your journey is saved!"]
+    ]
+    shrine_revive_lines = [
+        ["SHRINE OF THE GODDESS OF LIGHT", "Rowan offers a Potion of Fallen Comrade before the Goddess of Light.", "Golden radiance lifts your knocked-out comrade back to their feet!"]
+    ]
+    shrine_need_potion_lines = [
+        ["SHRINE OF THE GODDESS OF LIGHT", "Your journey is saved at the Shrine of the Goddess of Light.", "A knocked-out ally still sleeps — offer a Potion of Fallen Comrade here to revive them."]
     ]
     frost_scroll_lines = [
         ["ROWAN", "Ice Chains... I can feel every link answering my focus!"],

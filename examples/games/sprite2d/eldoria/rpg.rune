@@ -1,0 +1,1224 @@
+#!RUNE
+@Logic/eldoria
+state:
+    gold = 45
+    hi_potions = 0
+    focus_salves = 0
+    phoenix_sparks = 0
+    fallen_potions = 0
+    camp_supplies = 0
+    # Rowan base stats (synced with weapon/armor/charm bonuses into atk/mag/def/agi/max_hp)
+    rowan_base_max_hp = 40
+    rowan_base_atk = 7
+    rowan_base_mag = 11
+    rowan_base_def = 2
+    rowan_base_agi = 10
+    agi = 10
+    rowan_weapon_id = "worn_ferry_blade"
+    rowan_armor_id = "teal_travel_tunic"
+    rowan_charm_id = ""
+    # Pyrope party member progression
+    pyrope_level = 5
+    pyrope_xp = 0
+    pyrope_xp_to_next = 190
+    pyrope_base_max_hp = 68
+    pyrope_max_hp = 68
+    pyrope_hp = 68
+    pyrope_base_atk = 15
+    pyrope_base_mag = 16
+    pyrope_base_def = 6
+    pyrope_base_agi = 14
+    pyrope_atk = 15
+    pyrope_mag = 16
+    pyrope_def = 6
+    pyrope_agi = 14
+    pyrope_ember = 3
+    pyrope_max_ember = 3
+    pyrope_weapon_id = "obsidian_claws"
+    pyrope_armor_id = "charcoal_scales"
+    pyrope_charm_id = ""
+    # Elara party member progression (joins at end of Chapter 1)
+    elara_joined = false
+    elara_level = 12
+    elara_xp = 0
+    elara_xp_to_next = 435
+    elara_base_max_hp = 96
+    elara_max_hp = 96
+    elara_hp = 96
+    elara_base_atk = 18
+    elara_base_mag = 34
+    elara_base_def = 11
+    elara_base_agi = 16
+    elara_atk = 18
+    elara_mag = 34
+    elara_def = 11
+    elara_agi = 16
+    elara_focus = 4
+    elara_max_focus = 4
+    elara_weapon_id = "whisperwood_staff"
+    elara_armor_id = "ivory_guardian_robes"
+    elara_charm_id = ""
+    # Queen Goldinela party member progression (joins at end of Chapter 1)
+    goldinela_joined = false
+    goldinela_fallen = false
+    goldinela_level = 12
+    goldinela_xp = 0
+    goldinela_xp_to_next = 435
+    goldinela_base_max_hp = 124
+    goldinela_max_hp = 124
+    goldinela_hp = 124
+    goldinela_base_atk = 33
+    goldinela_base_mag = 22
+    goldinela_base_def = 15
+    goldinela_base_agi = 18
+    goldinela_atk = 33
+    goldinela_mag = 22
+    goldinela_def = 15
+    goldinela_agi = 18
+    goldinela_focus = 3
+    goldinela_max_focus = 3
+    goldinela_weapon_id = "royal_amber_lance"
+    goldinela_armor_id = "chitin_plate"
+    goldinela_charm_id = ""
+    # Owned gear lists (IDs)
+    owned_weapons = ["worn_ferry_blade", "obsidian_claws", "whisperwood_staff", "royal_amber_lance"]
+    owned_armors = ["teal_travel_tunic", "charcoal_scales", "ivory_guardian_robes", "chitin_plate"]
+    owned_charms = []
+    # Equipment catalogs
+    weapon_catalog = {
+        "worn_ferry_blade": {"id":"worn_ferry_blade","name":"Worn Ferry Blade","owner":"rowan","atk":0,"mag":0,"price":0,"desc":"Rowan's dependable riverside shortblade."},
+        "riverbank_dirk": {"id":"riverbank_dirk","name":"Riverbank Dirk","owner":"rowan","atk":2,"mag":1,"price":65,"desc":"Balanced Reedbank steel dirk sold by the harbor outfitter."},
+        "amber_edged_blade": {"id":"amber_edged_blade","name":"Amber-Edged Blade","owner":"rowan","atk":4,"mag":1,"price":90,"desc":"Quartz-honed blade found in the Sunken Amber Caves."},
+        "khazad_steel_blade": {"id":"khazad_steel_blade","name":"Khazad Steel Blade","owner":"rowan","atk":9,"mag":3,"price":150,"desc":"Folded dwarven steel forged in Khazad-Deep."},
+        "runed_echo_saber": {"id":"runed_echo_saber","name":"Runed Echo Saber","owner":"rowan","atk":15,"mag":7,"price":290,"desc":"Resonant crystal-etched saber that hums with warlock focus."},
+        "obsidian_claws": {"id":"obsidian_claws","name":"Obsidian Claws","owner":"pyrope","atk":0,"mag":0,"price":0,"desc":"Pyrope's natural volcanic talons."},
+        "forge_ember_fangs": {"id":"forge_ember_fangs","name":"Forge Ember Fangs","owner":"pyrope","atk":8,"mag":5,"price":140,"desc":"Dwarven-fitted magma spurs that amplify dragonfire."},
+        "magma_crest_talons": {"id":"magma_crest_talons","name":"Magma Crest Talons","owner":"pyrope","atk":14,"mag":9,"price":280,"desc":"Ancient crucible bands channeling white-hot heat."},
+        "whisperwood_staff": {"id":"whisperwood_staff","name":"Whisperwood Staff","owner":"elara","atk":0,"mag":0,"price":0,"desc":"Living silver-oak bough from the Forest of Whispers."},
+        "quartz_bloom_staff": {"id":"quartz_bloom_staff","name":"Quartz Bloom Staff","owner":"elara","atk":4,"mag":9,"price":160,"desc":"Crystalline rod tuned to dwarven lantern-light."},
+        "starlight_bough": {"id":"starlight_bough","name":"Starlight Bough","owner":"elara","atk":7,"mag":15,"price":300,"desc":"Radiant subterranean scepter that multiplies healing & light."},
+        "royal_amber_lance": {"id":"royal_amber_lance","name":"Royal Amber Lance","owner":"goldinela","atk":0,"mag":0,"price":0,"desc":"Queen Goldinela's ceremonial chitin lance."},
+        "gilded_stinger_halberd": {"id":"gilded_stinger_halberd","name":"Gilded Stinger Halberd","owner":"goldinela","atk":9,"mag":3,"price":165,"desc":"Heavy dwarven-alloy polearm balanced for winged charges."},
+        "sunforged_pike": {"id":"sunforged_pike","name":"Sunforged Pike","owner":"goldinela","atk":15,"mag":6,"price":310,"desc":"Masterwork subterranean pike tempered in deep lava vents."}
+    }
+    armor_catalog = {
+        "teal_travel_tunic": {"id":"teal_travel_tunic","name":"Teal Travel Tunic","owner":"rowan","def":0,"hp":0,"price":0,"desc":"Rowan's weathered ferryman tunic and rust-red scarf."},
+        "quilted_ferry_cloak": {"id":"quilted_ferry_cloak","name":"Quilted Ferry Cloak","owner":"rowan","def":2,"hp":8,"price":60,"desc":"Warm padded Reedbank traveler's cloak stitched against damp chill."},
+        "dwarven_mail_coat": {"id":"dwarven_mail_coat","name":"Dwarven Mail Coat","owner":"rowan","def":5,"hp":16,"price":130,"desc":"Supple linked rings worn comfortably under a warlock cloak."},
+        "echoplate_hauberk": {"id":"echoplate_hauberk","name":"Echoplate Hauberk","owner":"rowan","def":10,"hp":28,"price":260,"desc":"Quartz-plated brigandine forged to withstand cavern tremors."},
+        "charcoal_scales": {"id":"charcoal_scales","name":"Charcoal Scales","owner":"pyrope","def":0,"hp":0,"price":0,"desc":"Pyrope's natural heat-hardened drake scales."},
+        "tempered_basalt_harness": {"id":"tempered_basalt_harness","name":"Basalt Scale Harness","owner":"pyrope","def":5,"hp":18,"price":135,"desc":"Heat-proof stone plates buckled across a drake's chest."},
+        "drakeforge_barding": {"id":"drakeforge_barding","name":"Drakeforge Barding","owner":"pyrope","def":10,"hp":32,"price":270,"desc":"Masterwork obsidian-iron mantle crafted for fire elementals."},
+        "ivory_guardian_robes": {"id":"ivory_guardian_robes","name":"Ivory Guardian Robes","owner":"elara","def":0,"hp":0,"price":0,"desc":"Mist-woven forest vestments with a green crystal clasp."},
+        "runewoven_mantle": {"id":"runewoven_mantle","name":"Runewoven Mantle","owner":"elara","def":5,"hp":14,"price":130,"desc":"Linen layered with dwarven ward-thread."},
+        "crystal_shroud": {"id":"crystal_shroud","name":"Crystal Shroud","owner":"elara","def":9,"hp":24,"price":255,"desc":"Luminous cloak that refracts glancing blows."},
+        "chitin_plate": {"id":"chitin_plate","name":"Royal Chitin Plate","owner":"goldinela","def":0,"hp":0,"price":0,"desc":"Goldinela's gleaming metallic hive carapace."},
+        "bronze_hive_cuirass": {"id":"bronze_hive_cuirass","name":"Bronze Hive Cuirass","owner":"goldinela","def":6,"hp":20,"price":145,"desc":"Dwarven-fitted breastplate tailored for a Bee Lion Queen."},
+        "aegis_chitin_mail": {"id":"aegis_chitin_mail","name":"Aegis Chitin Mail","owner":"goldinela","def":11,"hp":34,"price":280,"desc":"Fortress-grade subterranean warplate."}
+    }
+    charm_catalog = {
+        "brass_wick_charm": {"id":"brass_wick_charm","name":"Brass Wick Charm","owner":"any","def":2,"mag":0,"hp":0,"agi":1,"price":60,"desc":"Old Watchers' Ridge ward. Grants +2 DEF, +1 AGI."},
+        "hearthstone_signet": {"id":"hearthstone_signet","name":"Hearthstone Signet","owner":"any","def":4,"mag":1,"hp":12,"agi":2,"price":120,"desc":"Warm dwarven ember ring. Grants +4 DEF, +1 MAG, +12 HP, +2 AGI."},
+        "echo_tuning_prism": {"id":"echo_tuning_prism","name":"Echo Tuning Prism","owner":"any","def":3,"mag":5,"hp":10,"agi":3,"price":190,"desc":"Resonant quartz pendant. Grants +5 MAG, +3 DEF, +10 HP, +3 AGI."}
+    }
+    # Pause sub-selection state
+    pause_member = 0
+    pause_equip_idx = 0
+    pause_notice = ""
+    # Shop overlay state
+    shop_kind = ""
+    shop_title = ""
+    shop_keeper = ""
+    shop_greeting = ""
+    shop_items = []
+    shop_selected = 0
+    shop_notice = ""
+    shop_dir_held = false
+    # Story relic from Chapter 2
+    has_soul_compass = false
+    has_lumina_fuel = false
+    # Post-battle Victory Screen state (shared across all chapters)
+    victory_xp = 0
+    victory_gold = 0
+    victory_enemy = ""
+    victory_after = ""
+    victory_ticks = 0
+    victory_anim_duration = 42
+    victory_lv_chime_played = false
+    victory_rowan_lv_up = false
+    victory_pyrope_lv_up = false
+    victory_elara_lv_up = false
+    victory_goldinela_lv_up = false
+    v_start_r_lv = 1
+    v_start_r_xp = 0
+    v_start_r_nxp = 50
+    v_start_p_lv = 5
+    v_start_p_xp = 0
+    v_start_p_nxp = 190
+    v_start_e_lv = 12
+    v_start_e_xp = 0
+    v_start_e_nxp = 435
+    v_start_g_lv = 12
+    v_start_g_xp = 0
+    v_start_g_nxp = 435
+    # FF4-style Active Time Battle (ATB) & Multi-Participant Targeting state
+    atb_rowan = 100
+    atb_pyrope = 65
+    atb_elara = 45
+    atb_goldinela = 55
+    atb_enemy = 0
+    battle_target_enemy = 0
+    battle_target_ally = 0
+    battle_focus_zone = "commands"
+    battle_acting_enemy = -1
+    battle_queued_actor = -1
+    battle_queued_cmd = ""
+    battle_queued_slot = -1
+    battle_foe_agi = 10
+    battle_foe_hps = []
+    battle_foe_max_hps = []
+    battle_foe_atbs = []
+    battle_foe_hit_ticks = []
+    battle_foe_flash_ticks = []
+    battle_foe_dissolve_ticks = []
+    battle_ally_hit_ticks = [0, 0, 0, 0]
+    battle_ally_flash_ticks = [0, 0, 0, 0]
+    battle_ally_fall_ticks = [0, 0, 0, 0]
+    battle_lethal_encounter = true
+    battle_foe_count = 1
+    battle_target_dir_held = false
+
+action rpg_reset_party:
+    gold = 45
+    hi_potions = 0
+    focus_salves = 0
+    phoenix_sparks = 0
+    fallen_potions = 0
+    camp_supplies = 0
+    rowan_base_max_hp = 40
+    rowan_base_atk = 7
+    rowan_base_mag = 11
+    rowan_base_def = 2
+    rowan_base_agi = 10
+    rowan_weapon_id = "worn_ferry_blade"
+    rowan_armor_id = "teal_travel_tunic"
+    rowan_charm_id = ""
+    weapon_name = "Worn Ferry Blade"
+    armor_name = "Teal Travel Tunic"
+    charm_name = "None"
+    pyrope_level = 5
+    pyrope_xp = 0
+    pyrope_xp_to_next = 190
+    pyrope_base_max_hp = 68
+    pyrope_base_atk = 15
+    pyrope_base_mag = 16
+    pyrope_base_def = 6
+    pyrope_base_agi = 14
+    pyrope_ember = 3
+    pyrope_max_ember = 3
+    pyrope_weapon_id = "obsidian_claws"
+    pyrope_armor_id = "charcoal_scales"
+    pyrope_charm_id = ""
+    elara_joined = false
+    elara_level = 12
+    elara_xp = 0
+    elara_xp_to_next = 435
+    elara_base_max_hp = 96
+    elara_base_atk = 18
+    elara_base_mag = 34
+    elara_base_def = 11
+    elara_base_agi = 16
+    elara_focus = 4
+    elara_max_focus = 4
+    elara_weapon_id = "whisperwood_staff"
+    elara_armor_id = "ivory_guardian_robes"
+    elara_charm_id = ""
+    goldinela_joined = false
+    goldinela_fallen = false
+    goldinela_level = 12
+    goldinela_xp = 0
+    goldinela_xp_to_next = 435
+    goldinela_base_max_hp = 124
+    goldinela_base_atk = 33
+    goldinela_base_mag = 22
+    goldinela_base_def = 15
+    goldinela_base_agi = 18
+    goldinela_focus = 3
+    goldinela_max_focus = 3
+    goldinela_weapon_id = "royal_amber_lance"
+    goldinela_armor_id = "chitin_plate"
+    goldinela_charm_id = ""
+    owned_weapons = ["worn_ferry_blade", "obsidian_claws", "whisperwood_staff", "royal_amber_lance"]
+    owned_armors = ["teal_travel_tunic", "charcoal_scales", "ivory_guardian_robes", "chitin_plate"]
+    owned_charms = []
+    pause_member = 0
+    pause_equip_idx = 0
+    pause_notice = ""
+    has_soul_compass = false
+    call rpg_recalc_all_stats
+    hp = max_hp
+    pyrope_hp = pyrope_max_hp
+    elara_hp = elara_max_hp
+    goldinela_hp = goldinela_max_hp
+
+action rpg_sync_rowan_bases:
+    # Keep Rowan's base stats aligned with level (used after dev jumps or legacy loads)
+    rowan_base_max_hp = 40 + (level - 1) * 6
+    rowan_base_atk = 7 + (level - 1) * 2
+    rowan_base_mag = 11 + (level - 1) * 2
+    rowan_base_def = 2 + (level - 1) * 1
+    rowan_base_agi = 10 + (level - 1) * 1
+
+action rpg_recalc_all_stats:
+    # Rowan
+    let rw = weapon_catalog[rowan_weapon_id]
+    let ra = armor_catalog[rowan_armor_id]
+    let rc = rowan_charm_id != "" ? charm_catalog[rowan_charm_id] : null
+    weapon_name = rw != null ? rw.name : "Worn Ferry Blade"
+    armor_name = ra != null ? ra.name : "Teal Travel Tunic"
+    charm_name = rc != null ? rc.name : "None"
+    let r_hp_bonus = (ra != null ? ra.hp : 0) + (rc != null ? rc.hp : 0)
+    max_hp = rowan_base_max_hp + r_hp_bonus
+    hp = clamp(hp, 0, max_hp)
+    atk = rowan_base_atk + (rw != null ? rw.atk : 0)
+    mag = rowan_base_mag + (rw != null ? rw.mag : 0) + (rc != null ? rc.mag : 0)
+    def = rowan_base_def + (ra != null ? ra.def : 0) + (rc != null ? rc.def : 0)
+    agi = rowan_base_agi + (rc != null && rc.agi != null ? rc.agi : 0)
+    # Pyrope
+    let pw = weapon_catalog[pyrope_weapon_id]
+    let pa = armor_catalog[pyrope_armor_id]
+    let pc = pyrope_charm_id != "" ? charm_catalog[pyrope_charm_id] : null
+    pyrope_max_hp = pyrope_base_max_hp + (pa != null ? pa.hp : 0) + (pc != null ? pc.hp : 0)
+    pyrope_hp = clamp(pyrope_hp, 0, pyrope_max_hp)
+    pyrope_atk = pyrope_base_atk + (pw != null ? pw.atk : 0)
+    pyrope_mag = pyrope_base_mag + (pw != null ? pw.mag : 0) + (pc != null ? pc.mag : 0)
+    pyrope_def = pyrope_base_def + (pa != null ? pa.def : 0) + (pc != null ? pc.def : 0)
+    pyrope_agi = pyrope_base_agi + (pc != null && pc.agi != null ? pc.agi : 0)
+    # Elara
+    let ew = weapon_catalog[elara_weapon_id]
+    let ea = armor_catalog[elara_armor_id]
+    let ec = elara_charm_id != "" ? charm_catalog[elara_charm_id] : null
+    elara_max_hp = elara_base_max_hp + (ea != null ? ea.hp : 0) + (ec != null ? ec.hp : 0)
+    elara_hp = clamp(elara_hp, 0, elara_max_hp)
+    elara_atk = elara_base_atk + (ew != null ? ew.atk : 0)
+    elara_mag = elara_base_mag + (ew != null ? ew.mag : 0) + (ec != null ? ec.mag : 0)
+    elara_def = elara_base_def + (ea != null ? ea.def : 0) + (ec != null ? ec.def : 0)
+    elara_agi = elara_base_agi + (ec != null && ec.agi != null ? ec.agi : 0)
+    # Goldinela
+    let gw = weapon_catalog[goldinela_weapon_id]
+    let ga = armor_catalog[goldinela_armor_id]
+    let gc = goldinela_charm_id != "" ? charm_catalog[goldinela_charm_id] : null
+    goldinela_max_hp = goldinela_base_max_hp + (ga != null ? ga.hp : 0) + (gc != null ? gc.hp : 0)
+    goldinela_hp = clamp(goldinela_hp, 0, goldinela_max_hp)
+    goldinela_atk = goldinela_base_atk + (gw != null ? gw.atk : 0)
+    goldinela_mag = goldinela_base_mag + (gw != null ? gw.mag : 0) + (gc != null ? gc.mag : 0)
+    goldinela_def = goldinela_base_def + (ga != null ? ga.def : 0) + (gc != null ? gc.def : 0)
+    goldinela_agi = goldinela_base_agi + (gc != null && gc.agi != null ? gc.agi : 0)
+
+action rpg_unlock_full_party:
+    bound_pyrope = true
+    shared_lantern = true
+    elara_joined = true
+    goldinela_joined = true
+    if pyrope_level < max(12, level):
+        let target_lv = max(12, level)
+        let diff = target_lv - pyrope_level
+        pyrope_level = target_lv
+        pyrope_xp_to_next = 50 + (target_lv - 1) * 35
+        pyrope_base_max_hp += diff * 7
+        pyrope_base_atk += diff * 2
+        pyrope_base_mag += diff * 2
+        pyrope_base_def += diff * 1
+    call rpg_recalc_all_stats
+    call rpg_full_heal_party
+
+action rpg_full_heal_party:
+    if hp > 0:
+        hp = max_hp
+        focus = max_focus
+    if bound_pyrope && pyrope_hp > 0:
+        pyrope_hp = pyrope_max_hp
+        pyrope_ember = pyrope_max_ember
+    if elara_joined && elara_hp > 0:
+        elara_hp = elara_max_hp
+        elara_focus = elara_max_focus
+    if goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+        goldinela_hp = goldinela_max_hp
+        goldinela_focus = goldinela_max_focus
+
+action rpg_has_knocked_out_ally:
+    let any_ko = (bound_pyrope && pyrope_hp <= 0) || (elara_joined && elara_hp <= 0) || (goldinela_joined && !goldinela_fallen && goldinela_hp <= 0)
+    # Returned via pause_notice or checked directly by shrine logic
+
+action rpg_revive_fallen_at_shrine:
+    # Revive one or more non-story knocked-out comrades using Potion(s) of Fallen Comrade at a Shrine of Light
+    let revived = ""
+    if bound_pyrope && pyrope_hp <= 0 && fallen_potions > 0:
+        fallen_potions -= 1
+        pyrope_hp = pyrope_max_hp
+        pyrope_ember = pyrope_max_ember
+        revived = "Pyrope"
+    if elara_joined && elara_hp <= 0 && fallen_potions > 0:
+        fallen_potions -= 1
+        elara_hp = elara_max_hp
+        elara_focus = elara_max_focus
+        revived = revived != "" ? revived+", Elara" : "Elara"
+    if goldinela_joined && !goldinela_fallen && goldinela_hp <= 0 && fallen_potions > 0:
+        fallen_potions -= 1
+        goldinela_hp = goldinela_max_hp
+        goldinela_focus = goldinela_max_focus
+        revived = revived != "" ? revived+", Goldinela" : "Goldinela"
+    pause_notice = revived
+
+action rpg_add_weapon(item_id):
+    let exists = false
+    for w in owned_weapons:
+        if w == item_id:
+            exists = true
+    if !exists && weapon_catalog[item_id] != null:
+        owned_weapons.push(item_id)
+
+action rpg_add_armor(item_id):
+    let exists = false
+    for a in owned_armors:
+        if a == item_id:
+            exists = true
+    if !exists && armor_catalog[item_id] != null:
+        owned_armors.push(item_id)
+
+action rpg_add_charm(item_id):
+    let exists = false
+    for c in owned_charms:
+        if c == item_id:
+            exists = true
+    if !exists && charm_catalog[item_id] != null:
+        owned_charms.push(item_id)
+
+action rpg_equip_weapon(member_idx, item_id):
+    let item = weapon_catalog[item_id]
+    stop when item == null
+    if member_idx == 0 && item.owner == "rowan":
+        rowan_weapon_id = item_id
+        pause_notice = "Rowan equipped "+item.name+"!"
+    else if member_idx == 1 && bound_pyrope && item.owner == "pyrope":
+        pyrope_weapon_id = item_id
+        pause_notice = "Pyrope equipped "+item.name+"!"
+    else if member_idx == 2 && elara_joined && item.owner == "elara":
+        elara_weapon_id = item_id
+        pause_notice = "Elara equipped "+item.name+"!"
+    else if member_idx == 3 && goldinela_joined && !goldinela_fallen && item.owner == "goldinela":
+        goldinela_weapon_id = item_id
+        pause_notice = "Goldinela equipped "+item.name+"!"
+    else:
+        stop
+    call rpg_recalc_all_stats
+    sound.play "eldoria_book"
+    call refresh_stage
+
+action rpg_equip_armor(member_idx, item_id):
+    let item = armor_catalog[item_id]
+    stop when item == null
+    if member_idx == 0 && item.owner == "rowan":
+        let old_max = max_hp
+        rowan_armor_id = item_id
+        call rpg_recalc_all_stats
+        if max_hp > old_max:
+            hp = min(max_hp, hp + (max_hp - old_max))
+        pause_notice = "Rowan equipped "+item.name+"!"
+    else if member_idx == 1 && bound_pyrope && item.owner == "pyrope":
+        let old_max = pyrope_max_hp
+        pyrope_armor_id = item_id
+        call rpg_recalc_all_stats
+        if pyrope_max_hp > old_max:
+            pyrope_hp = min(pyrope_max_hp, pyrope_hp + (pyrope_max_hp - old_max))
+        pause_notice = "Pyrope equipped "+item.name+"!"
+    else if member_idx == 2 && elara_joined && item.owner == "elara":
+        let old_max = elara_max_hp
+        elara_armor_id = item_id
+        call rpg_recalc_all_stats
+        if elara_max_hp > old_max:
+            elara_hp = min(elara_max_hp, elara_hp + (elara_max_hp - old_max))
+        pause_notice = "Elara equipped "+item.name+"!"
+    else if member_idx == 3 && goldinela_joined && !goldinela_fallen && item.owner == "goldinela":
+        let old_max = goldinela_max_hp
+        goldinela_armor_id = item_id
+        call rpg_recalc_all_stats
+        if goldinela_max_hp > old_max:
+            goldinela_hp = min(goldinela_max_hp, goldinela_hp + (goldinela_max_hp - old_max))
+        pause_notice = "Goldinela equipped "+item.name+"!"
+    else:
+        stop
+    sound.play "eldoria_book"
+    call refresh_stage
+
+action rpg_equip_charm(member_idx, item_id):
+    let item = charm_catalog[item_id]
+    stop when item == null
+    # Unequip from any other party member who holds this unique charm
+    if rowan_charm_id == item_id:
+        rowan_charm_id = ""
+    if pyrope_charm_id == item_id:
+        pyrope_charm_id = ""
+    if elara_charm_id == item_id:
+        elara_charm_id = ""
+    if goldinela_charm_id == item_id:
+        goldinela_charm_id = ""
+    if member_idx == 0:
+        rowan_charm_id = item_id
+        pause_notice = "Rowan equipped "+item.name+"!"
+    else if member_idx == 1 && bound_pyrope:
+        pyrope_charm_id = item_id
+        pause_notice = "Pyrope equipped "+item.name+"!"
+    else if member_idx == 2 && elara_joined:
+        elara_charm_id = item_id
+        pause_notice = "Elara equipped "+item.name+"!"
+    else if member_idx == 3 && goldinela_joined && !goldinela_fallen:
+        goldinela_charm_id = item_id
+        pause_notice = "Goldinela equipped "+item.name+"!"
+    else:
+        stop
+    call rpg_recalc_all_stats
+    sound.play "eldoria_bloom_chime"
+    call refresh_stage
+
+action rpg_use_provision_in_pause(kind, member_idx):
+    if kind == "fallen_potion":
+        pause_notice = "Potion of Fallen Comrade can only be offered at a Shrine of the Goddess of Light."
+        call refresh_stage
+        stop
+    if kind == "potion":
+        if potions <= 0:
+            pause_notice = "No Healing Potions left."
+            stop
+        let amt = 25
+        if member_idx == 0 && hp > 0 && hp < max_hp:
+            potions -= 1
+            hp = min(max_hp, hp + amt)
+            pause_notice = "Rowan drank a Healing Potion (+"+amt+" HP)."
+        else if member_idx == 1 && bound_pyrope && pyrope_hp > 0 && pyrope_hp < pyrope_max_hp:
+            potions -= 1
+            pyrope_hp = min(pyrope_max_hp, pyrope_hp + amt)
+            pause_notice = "Pyrope drank a Healing Potion (+"+amt+" HP)."
+        else if member_idx == 2 && elara_joined && elara_hp > 0 && elara_hp < elara_max_hp:
+            potions -= 1
+            elara_hp = min(elara_max_hp, elara_hp + amt)
+            pause_notice = "Elara drank a Healing Potion (+"+amt+" HP)."
+        else if member_idx == 3 && goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && goldinela_hp < goldinela_max_hp:
+            potions -= 1
+            goldinela_hp = min(goldinela_max_hp, goldinela_hp + amt)
+            pause_notice = "Goldinela drank a Healing Potion (+"+amt+" HP)."
+        else:
+            pause_notice = "Ally is at full HP or knocked out (revive at a Shrine of Light)."
+            stop
+        sound.play "eldoria_bloom_chime"
+    else if kind == "hi_potion":
+        if hi_potions <= 0:
+            pause_notice = "No Dwarven Tonics left."
+            stop
+        let amt = 65
+        if member_idx == 0 && hp > 0 && hp < max_hp:
+            hi_potions -= 1
+            hp = min(max_hp, hp + amt)
+            pause_notice = "Rowan drank a Dwarven Tonic (+"+amt+" HP)."
+        else if member_idx == 1 && bound_pyrope && pyrope_hp > 0 && pyrope_hp < pyrope_max_hp:
+            hi_potions -= 1
+            pyrope_hp = min(pyrope_max_hp, pyrope_hp + amt)
+            pause_notice = "Pyrope drank a Dwarven Tonic (+"+amt+" HP)."
+        else if member_idx == 2 && elara_joined && elara_hp > 0 && elara_hp < elara_max_hp:
+            hi_potions -= 1
+            elara_hp = min(elara_max_hp, elara_hp + amt)
+            pause_notice = "Elara drank a Dwarven Tonic (+"+amt+" HP)."
+        else if member_idx == 3 && goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && goldinela_hp < goldinela_max_hp:
+            hi_potions -= 1
+            goldinela_hp = min(goldinela_max_hp, goldinela_hp + amt)
+            pause_notice = "Goldinela drank a Dwarven Tonic (+"+amt+" HP)."
+        else:
+            pause_notice = "Ally is at full HP or knocked out (revive at a Shrine of Light)."
+            stop
+        sound.play "eldoria_bloom_chime"
+    call refresh_stage
+
+action grant_gold(amount):
+    gold += amount
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SHOP OVERLAY (Provisions, Weaponsmith, Armory)
+# ─────────────────────────────────────────────────────────────────────────────
+
+action open_shop(kind, title, keeper, greeting, items):
+    shop_kind = kind
+    shop_title = title
+    shop_keeper = keeper
+    shop_greeting = greeting
+    shop_items = items
+    shop_selected = 0
+    shop_notice = ""
+    shop_dir_held = false
+    mode = "shop"
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    call refresh_stage
+
+action close_shop:
+    mode = "field"
+    shop_notice = ""
+    call refresh_stage
+
+action tick_shop(input):
+    let up = input.up || input.left
+    let dn = input.down || input.right
+    if !shop_dir_held && shop_items.length > 0:
+        if dn:
+            shop_selected = (shop_selected + 1) % shop_items.length
+            shop_notice = ""
+        else if up:
+            shop_selected = (shop_selected + shop_items.length - 1) % shop_items.length
+            shop_notice = ""
+    shop_dir_held = up || dn
+
+action shop_buy_selected:
+    stop when mode != "shop" || shop_selected < 0 || shop_selected >= shop_items.length
+    let entry = shop_items[shop_selected]
+    let price = entry.price
+    if gold < price:
+        shop_notice = "Not enough Gold ("+gold+"G / "+price+"G needed)."
+        call refresh_stage
+        stop
+    if entry.kind == "potion":
+        gold -= price
+        potions += 1
+        shop_notice = "Bought Healing Potion! (Now holding ×"+potions+")"
+        sound.play "eldoria_bloom_chime"
+    else if entry.kind == "hi_potion":
+        gold -= price
+        hi_potions += 1
+        shop_notice = "Bought Dwarven Tonic! (Now holding ×"+hi_potions+")"
+        sound.play "eldoria_bloom_chime"
+    else if entry.kind == "focus_salve":
+        gold -= price
+        focus_salves += 1
+        shop_notice = "Bought Aether Dew! (Now holding ×"+focus_salves+")"
+        sound.play "eldoria_bloom_chime"
+    else if entry.kind == "camp_supplies":
+        gold -= price
+        camp_supplies += 1
+        shop_notice = "Bought Camping Supplies! (Use at a Shrine of Light to rest, ×"+camp_supplies+")"
+        sound.play "eldoria_bloom_chime"
+    else if entry.kind == "fallen_potion" || entry.kind == "phoenix_spark":
+        gold -= price
+        fallen_potions += 1
+        shop_notice = "Bought Potion of Fallen Comrade! (Offer at a Shrine of Light, ×"+fallen_potions+")"
+        sound.play "eldoria_bloom_chime"
+    else if entry.kind == "weapon":
+        let already = false
+        for w in owned_weapons:
+            if w == entry.id:
+                already = true
+        if already:
+            shop_notice = "Already owned! Equip it from Pause → WEAPONS."
+            call refresh_stage
+            stop
+        gold -= price
+        call rpg_add_weapon entry.id
+        shop_notice = "Purchased "+entry.name+"! Equip in Pause → WEAPONS."
+        sound.play "eldoria_spell_learn"
+    else if entry.kind == "armor":
+        let already = false
+        for a in owned_armors:
+            if a == entry.id:
+                already = true
+        if already:
+            shop_notice = "Already owned! Equip it from Pause → ARMOR."
+            call refresh_stage
+            stop
+        gold -= price
+        call rpg_add_armor entry.id
+        shop_notice = "Purchased "+entry.name+"! Equip in Pause → ARMOR."
+        sound.play "eldoria_spell_learn"
+    else if entry.kind == "charm":
+        let already = false
+        for c in owned_charms:
+            if c == entry.id:
+                already = true
+        if already:
+            shop_notice = "Already owned! Equip it from Pause → ARMOR."
+            call refresh_stage
+            stop
+        gold -= price
+        call rpg_add_charm entry.id
+        shop_notice = "Purchased "+entry.name+"! Equip in Pause → ARMOR."
+        sound.play "eldoria_spell_learn"
+    call refresh_stage
+
+action onShopClick(x, y):
+    if x >= 764 && x <= 902 && y >= 48 && y <= 84:
+        call close_shop
+        stop
+    for i in range(0, shop_items.length):
+        let ry = 166 + i * 54
+        if y >= ry && y <= ry + 48 && x >= 74 && x <= 886:
+            shop_selected = i
+            if x >= 744 && x <= 874:
+                call shop_buy_selected
+            else:
+                shop_notice = ""
+                call refresh_stage
+            stop
+
+action draw_shop_screen:
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0a0d19","alpha":0.8})
+    call panel 46,34,868,472
+    let keeper_spr = shop_keeper == "Maren" ? "portrait/maren" : shop_keeper == "Thrain" ? "portrait/thrain" : shop_keeper == "Helga" ? "portrait/helga" : ""
+    let title_x = keeper_spr != "" ? 158 : 72
+    if keeper_spr != "":
+        hud.push({"kind":"rect","x":68,"y":46,"w":76,"h":80,"r":5,"fill":"#22293e","stroke":"#d99b66","width":1.4})
+        hud.push({"sprite":keeper_spr,"x":106,"y":125,"scale":0.15,"alpha":1})
+    call text_label title_x,68,shop_title,17,"#ffe6b3"
+    call text_label title_x,96,shop_keeper+" · \""+shop_greeting+"\"",11,"#d8c6aa"
+    # Gold badge
+    hud.push({"kind":"rect","x":592,"y":48,"w":156,"h":34,"r":4,"fill":"#2c2638","stroke":"#f2c683","width":1.4})
+    call centered 670,66,"GOLD:  "+gold+" G",14,"#ffe39c"
+    # Close button
+    hud.push({"kind":"rect","x":764,"y":48,"w":138,"h":34,"r":4,"fill":"#283044","stroke":"#c9a271","width":1.4})
+    call centered 833,66,"LEAVE [P]",13,"#fae2b4"
+    # Column headers
+    call text_label 84,146,"ITEM",12,"#b8b4c8"
+    call text_label 362,146,"EFFECT / OWNER",12,"#b8b4c8"
+    call text_label 674,146,"PRICE",12,"#b8b4c8"
+    for i in range(0, shop_items.length):
+        let entry = shop_items[i]
+        let ry = 166 + i * 54
+        let active = shop_selected == i
+        let owned = false
+        if entry.kind == "weapon":
+            for w in owned_weapons:
+                if w == entry.id:
+                    owned = true
+        else if entry.kind == "armor":
+            for a in owned_armors:
+                if a == entry.id:
+                    owned = true
+        else if entry.kind == "charm":
+            for c in owned_charms:
+                if c == entry.id:
+                    owned = true
+        hud.push({"kind":"rect","x":74,"y":ry,"w":812,"h":46,"r":4,
+            "fill":active ? "#2d2a42" : "#1a2033","stroke":active ? "#f2c683" : "#4c4a60","width":active ? 1.8 : 1})
+        call text_label 90,ry+18,entry.name,13,owned ? "#a5c4b0" : "#fff1d4"
+        call text_label 354,ry+18,entry.tag,11,"#d7c8a6"
+        call text_label 90,ry+37,entry.desc,10,"#b9becf"
+        call text_label 674,ry+28,entry.price+" G",14,gold >= entry.price ? "#ffe08c" : "#d9887a"
+        let btn_col = owned ? "#243330" : (gold >= entry.price ? "#2e3d4c" : "#222432")
+        let btn_stroke = owned ? "#79b89c" : (gold >= entry.price ? "#8ad6e6" : "#56586b")
+        hud.push({"kind":"rect","x":744,"y":ry+7,"w":128,"h":32,"r":4,"fill":btn_col,"stroke":btn_stroke,"width":1.3})
+        call centered 808,ry+24,owned ? "OWNED" : "BUY",13,owned ? "#9ee0be" : (gold >= entry.price ? "#e6faff" : "#808496")
+    # Footer notice & instructions
+    let foot = shop_notice != "" ? shop_notice : "↑ / ↓ browse  ·  ENTER or click BUY  ·  P / LEAVE exits shop"
+    call text_label 74,486,foot,12,shop_notice != "" ? "#a6f0c4" : "#b6b6c9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# UNIVERSAL VICTORY SCREEN (Prologue, Chapter 1, Chapter 2)
+# ─────────────────────────────────────────────────────────────────────────────
+
+action open_victory_screen(enemy_title, xp_gain, gold_gain, after_tag):
+    v_start_r_lv = level
+    v_start_r_xp = xp
+    v_start_r_nxp = xp_to_next
+    v_start_p_lv = pyrope_level
+    v_start_p_xp = pyrope_xp
+    v_start_p_nxp = pyrope_xp_to_next
+    v_start_e_lv = elara_level
+    v_start_e_xp = elara_xp
+    v_start_e_nxp = elara_xp_to_next
+    v_start_g_lv = goldinela_level
+    v_start_g_xp = goldinela_xp
+    v_start_g_nxp = goldinela_xp_to_next
+    victory_enemy = enemy_title
+    victory_xp = xp_gain
+    victory_gold = gold_gain
+    victory_after = after_tag
+    victory_ticks = 0
+    victory_lv_chime_played = false
+    call grant_xp xp_gain
+    call grant_gold gold_gain
+    victory_rowan_lv_up = level > v_start_r_lv
+    victory_pyrope_lv_up = bound_pyrope && pyrope_level > v_start_p_lv
+    victory_elara_lv_up = elara_joined && elara_level > v_start_e_lv
+    victory_goldinela_lv_up = goldinela_joined && !goldinela_fallen && goldinela_level > v_start_g_lv
+    mode = "victory_screen"
+    call play_theme "eldoria_victory", 0.12
+    call refresh_stage
+
+action tick_victory_screen:
+    stop when mode != "victory_screen"
+    if victory_ticks < victory_anim_duration:
+        victory_ticks += 1
+        if victory_ticks % 5 == 0 && victory_ticks < victory_anim_duration:
+            sound.play "eldoria_xp_tick"
+        let any_lv = victory_rowan_lv_up || victory_pyrope_lv_up || victory_elara_lv_up || victory_goldinela_lv_up
+        if any_lv && !victory_lv_chime_played && victory_ticks >= floor(victory_anim_duration * 0.65):
+            victory_lv_chime_played = true
+            sound.play "eldoria_spell_learn"
+
+action confirm_victory_screen:
+    stop when mode != "victory_screen"
+    let tag = victory_after
+    victory_after = ""
+    if tag == "prologue_finish":
+        call finish_encounter_after_victory
+    else if tag == "hive_finish" && partition.loaded("hive"):
+        call hive_finish_after_victory
+    else if tag == "echoes_finish" && partition.loaded("echoes"):
+        call echoes_finish_after_victory
+    else:
+        mode = "field"
+        call refresh_stage
+
+action draw_victory_screen:
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0a0e1b","alpha":0.78})
+    call panel 46,34,868,472
+    let p = clamp(victory_ticks / max(1, victory_anim_duration), 0, 1)
+    let ease = 1 - (1 - p) * (1 - p)
+    let anim_xp = round(victory_xp * ease)
+    let anim_gold = round(victory_gold * ease)
+    call text_label 74,70,"VICTORY!",24,"#ffe6a3"
+    call text_label 206,70,"Defeated "+victory_enemy,13,"#d8ccba"
+    # Animated XP & Gold reward badges
+    hud.push({"kind":"rect","x":576,"y":48,"w":152,"h":36,"r":5,"fill":"#283247","stroke":"#8ad6e6","width":1.4})
+    call centered 652,67,"+"+anim_xp+" XP",15,"#c8f4ff"
+    hud.push({"kind":"rect","x":742,"y":48,"w":148,"h":36,"r":5,"fill":"#33293c","stroke":"#f2c683","width":1.4})
+    call centered 816,67,"+"+anim_gold+" G",15,"#ffe39c"
+    call text_label 74,108,"PARTY EXPERIENCE & GROWTH",12,"#b8c2d4"
+    # Dynamically list ONLY active party members (no spoilers for future companions!)
+    let active_list = [0]
+    if bound_pyrope:
+        active_list.push(1)
+    if elara_joined:
+        active_list.push(2)
+    if goldinela_joined && !goldinela_fallen:
+        active_list.push(3)
+    let count = active_list.length
+    for idx in range(0, count):
+        let mid = active_list[idx]
+        let cx = 68
+        let cy = 124
+        if count == 1:
+            cx = 277
+            cy = 196
+        else if count == 2:
+            cx = idx == 0 ? 68 : 486
+            cy = 196
+        else if count == 3:
+            if idx == 0:
+                cx = 68
+                cy = 124
+            else if idx == 1:
+                cx = 486
+                cy = 124
+            else:
+                cx = 277
+                cy = 288
+        else:
+            cx = (idx == 0 || idx == 2) ? 68 : 486
+            cy = idx < 2 ? 124 : 288
+        if mid == 0:
+            call draw_victory_member_card cx, cy, "ROWAN", v_start_r_lv, v_start_r_xp, v_start_r_nxp, level, xp, xp_to_next, victory_rowan_lv_up, ease, anim_xp, "portrait/rowan", "#d0a587"
+        else if mid == 1:
+            call draw_victory_member_card cx, cy, "PYROPE", v_start_p_lv, v_start_p_xp, v_start_p_nxp, pyrope_level, pyrope_xp, pyrope_xp_to_next, victory_pyrope_lv_up, ease, anim_xp, "portrait/pyrope", "#d59068"
+        else if mid == 2:
+            call draw_victory_member_card cx, cy, "ELARA", v_start_e_lv, v_start_e_xp, v_start_e_nxp, elara_level, elara_xp, elara_xp_to_next, victory_elara_lv_up, ease, anim_xp, "portrait/elara", "#91ad97"
+        else:
+            call draw_victory_member_card cx, cy, "GOLDINELA", v_start_g_lv, v_start_g_xp, v_start_g_nxp, goldinela_level, goldinela_xp, goldinela_xp_to_next, victory_goldinela_lv_up, ease, anim_xp, "portrait/goldinela", "#e8b45a"
+    # Bottom continue prompt
+    hud.push({"kind":"rect","x":314,"y":452,"w":332,"h":38,"r":5,"fill":"#2b344a","stroke":"#f2c683","width":1.6})
+    call centered 480,472,"ENTER / TAP  ·  CONTINUE  ›",14,"#fff0c8"
+
+action draw_victory_member_card(x, y, name, s_lv, s_xp, s_nxp, e_lv, e_xp, e_nxp, lv_up, ease, anim_xp, spr, accent):
+    # Compute live animated XP bar across optional level-up threshold
+    let raw_xp = s_xp + anim_xp
+    let crossed = lv_up && raw_xp >= s_nxp
+    let disp_lv = crossed ? e_lv : s_lv
+    let disp_nxp = crossed ? e_nxp : s_nxp
+    let disp_xp = crossed ? min(e_xp, raw_xp - s_nxp) : min(s_nxp, raw_xp)
+    if ease >= 0.99:
+        disp_lv = e_lv
+        disp_xp = e_xp
+        disp_nxp = e_nxp
+    hud.push({"kind":"rect","x":x,"y":y,"w":406,"h":148,"r":5,"fill":"#1b2235","stroke":crossed ? "#ffe38c" : accent,"width":crossed ? 2.2 : 1.4})
+    hud.push({"kind":"rect","x":x+14,"y":y+14,"w":86,"h":104,"r":4,"fill":"#22293e","stroke":accent,"width":1.2})
+    hud.push({"sprite":spr,"x":x+57,"y":y+116,"scale":0.188,"alpha":1})
+    call text_label x+116,y+34,name,17,"#fff0cf"
+    hud.push({"kind":"rect","x":x+324,"y":y+16,"w":68,"h":26,"r":4,"fill":"#322c44","stroke":"#f2c683","width":1.2})
+    call centered x+358,y+30,"LV "+disp_lv,13,"#ffebc0"
+    if crossed:
+        hud.push({"kind":"rect","x":x+222,"y":y+16,"w":94,"h":26,"r":4,"fill":"#4a3a1e","stroke":"#ffe38c","width":1.4})
+        call centered x+269,y+30,"LEVEL UP!",11,"#fff2b2"
+    call text_label x+116,y+68,"+"+anim_xp+" XP",13,"#a8f0c8"
+    call draw_meter x+116,y+84,268,disp_xp/max(1,disp_nxp),crossed ? "#ffe38c" : "#e8bd72"
+    call text_label x+116,y+110,"XP: "+disp_xp+" / "+disp_nxp+"  (Next Lv. "+(disp_lv+1)+")",12,"#e4d5ba"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SHARED ATB & MULTI-PARTICIPANT TARGETING HELPERS
+# ─────────────────────────────────────────────────────────────────────────────
+
+action battle_init_foe_group(count, total_hp):
+    battle_foe_count = max(1, count)
+    battle_foe_hps = []
+    battle_foe_max_hps = []
+    battle_foe_atbs = []
+    battle_foe_hit_ticks = []
+    battle_foe_flash_ticks = []
+    battle_foe_dissolve_ticks = []
+    battle_ally_hit_ticks = [0, 0, 0, 0]
+    battle_ally_flash_ticks = [0, 0, 0, 0]
+    battle_ally_fall_ticks = [
+        hp <= 0 ? 18 : 0,
+        (bound_pyrope && pyrope_hp <= 0) ? 18 : 0,
+        (elara_joined && elara_hp <= 0) ? 18 : 0,
+        (goldinela_joined && !goldinela_fallen && goldinela_hp <= 0) ? 18 : 0
+    ]
+    let each = max(1, floor(total_hp / battle_foe_count))
+    let rem = max(0, total_hp - each * battle_foe_count)
+    for i in range(0, battle_foe_count):
+        let h = each
+        if i == 0:
+            h = each + rem
+        battle_foe_hps.push(h)
+        battle_foe_max_hps.push(h)
+        let init_atb = 18 + (i * 15) % 42
+        battle_foe_atbs.push(init_atb)
+        battle_foe_hit_ticks.push(0)
+        battle_foe_flash_ticks.push(0)
+        battle_foe_dissolve_ticks.push(0)
+    battle_target_enemy = 0
+    battle_target_ally = 0
+    battle_focus_zone = "commands"
+    battle_acting_enemy = -1
+    battle_queued_actor = -1
+    battle_queued_cmd = ""
+    battle_queued_slot = -1
+    battle_target_dir_held = false
+
+action battle_tick_hit_bars:
+    let any_f = false
+    for i in range(0, battle_foe_hit_ticks.length):
+        if battle_foe_hit_ticks[i] > 0:
+            any_f = true
+    if any_f:
+        let next_f = []
+        for i in range(0, battle_foe_hit_ticks.length):
+            let v = battle_foe_hit_ticks[i]
+            next_f.push(v > 0 ? v - 1 : 0)
+        battle_foe_hit_ticks = next_f
+    let any_ff = false
+    for i in range(0, battle_foe_flash_ticks.length):
+        if battle_foe_flash_ticks[i] > 0:
+            any_ff = true
+    if any_ff:
+        let next_ff = []
+        for i in range(0, battle_foe_flash_ticks.length):
+            let v = battle_foe_flash_ticks[i]
+            next_ff.push(v > 0 ? v - 1 : 0)
+        battle_foe_flash_ticks = next_ff
+    let any_fd = false
+    for i in range(0, battle_foe_dissolve_ticks.length):
+        if battle_foe_dissolve_ticks[i] > 0:
+            any_fd = true
+    if any_fd:
+        let next_fd = []
+        for i in range(0, battle_foe_dissolve_ticks.length):
+            let v = battle_foe_dissolve_ticks[i]
+            next_fd.push(v > 0 ? v - 1 : 0)
+        battle_foe_dissolve_ticks = next_fd
+    let any_a = false
+    for i in range(0, battle_ally_hit_ticks.length):
+        if battle_ally_hit_ticks[i] > 0:
+            any_a = true
+    if any_a:
+        let next_a = []
+        for i in range(0, battle_ally_hit_ticks.length):
+            let v = battle_ally_hit_ticks[i]
+            next_a.push(v > 0 ? v - 1 : 0)
+        battle_ally_hit_ticks = next_a
+    let any_af = false
+    for i in range(0, battle_ally_flash_ticks.length):
+        if battle_ally_flash_ticks[i] > 0:
+            any_af = true
+    if any_af:
+        let next_af = []
+        for i in range(0, battle_ally_flash_ticks.length):
+            let v = battle_ally_flash_ticks[i]
+            next_af.push(v > 0 ? v - 1 : 0)
+        battle_ally_flash_ticks = next_af
+    let any_fall = false
+    for i in range(0, battle_ally_fall_ticks.length):
+        if battle_ally_fall_ticks[i] > 0 && battle_ally_fall_ticks[i] < 18:
+            any_fall = true
+    if any_fall:
+        let next_fall = []
+        for i in range(0, 4):
+            let v = i < battle_ally_fall_ticks.length ? battle_ally_fall_ticks[i] : 0
+            if v > 0 && v < 18:
+                v += 1
+            next_fall.push(v)
+        battle_ally_fall_ticks = next_fall
+
+action battle_flash_foe_bar(idx):
+    let next_f = []
+    for i in range(0, battle_foe_hit_ticks.length):
+        let v = battle_foe_hit_ticks[i]
+        if i == idx:
+            v = 42
+        next_f.push(v)
+    battle_foe_hit_ticks = next_f
+    let next_ff = []
+    for i in range(0, battle_foe_flash_ticks.length):
+        let v = battle_foe_flash_ticks[i]
+        if i == idx:
+            v = 10
+        next_ff.push(v)
+    battle_foe_flash_ticks = next_ff
+
+action battle_trigger_foe_dissolve(idx):
+    stop when !battle_lethal_encounter
+    let next_fd = []
+    for i in range(0, battle_foe_dissolve_ticks.length):
+        let v = battle_foe_dissolve_ticks[i]
+        if i == idx:
+            v = 24
+        next_fd.push(v)
+    battle_foe_dissolve_ticks = next_fd
+    sound.play "eldoria_enemy_dissolve"
+
+action battle_flash_ally_bar(idx):
+    let next_a = []
+    for i in range(0, 4):
+        let v = i < battle_ally_hit_ticks.length ? battle_ally_hit_ticks[i] : 0
+        if i == idx:
+            v = 42
+        next_a.push(v)
+    battle_ally_hit_ticks = next_a
+
+action battle_trigger_ally_hit(idx, knocked_out):
+    call battle_flash_ally_bar idx
+    let next_af = []
+    for i in range(0, 4):
+        let v = i < battle_ally_flash_ticks.length ? battle_ally_flash_ticks[i] : 0
+        if i == idx:
+            v = 10
+        next_af.push(v)
+    battle_ally_flash_ticks = next_af
+    sound.play "eldoria_ally_hit"
+    if knocked_out:
+        let next_fall = []
+        for i in range(0, 4):
+            let v = i < battle_ally_fall_ticks.length ? battle_ally_fall_ticks[i] : 0
+            if i == idx && v == 0:
+                v = 1
+            next_fall.push(v)
+        battle_ally_fall_ticks = next_fall
+        sound.play "eldoria_ally_fall"
+
+action draw_hit_flash_fx(x, y, ticks, color):
+    stop when ticks <= 0
+    let p = ticks / 10
+    if ticks % 2 == 0:
+        effects.push({"kind":"ellipse","x":x,"y":y,"rx":34 + (1 - p) * 14,"ry":42 + (1 - p) * 10,"fill":"#ffffff","alpha":p * 0.62})
+    effects.push({"kind":"ring","x":x,"y":y,"r":18 + (1 - p) * 34,"stroke":color,"width":3.2 * p,"alpha":p * 0.9})
+
+action draw_dissolve_fx(x, y, ticks, color):
+    stop when ticks <= 0
+    let age = 1 - ticks / 24
+    for i in range(0, 12):
+        let ox = ((i * 29) % 64) - 32 + sin(age * 180 + i * 41) * 8
+        let oy = ((i * 19) % 52) - 26 - age * (48 + (i % 4) * 14)
+        effects.push({"kind":"circle","x":x + ox,"y":y + oy,"r":2.2 + (i % 3) * 0.9 * (1 - age),"fill":i % 2 == 0 ? "#fff3cf" : color,"alpha":(1 - age) * 0.92})
+    effects.push({"kind":"ellipse","x":x,"y":y + 18,"rx":32 + age * 26,"ry":8 + age * 6,"stroke":color,"width":2 * (1 - age),"alpha":(1 - age) * 0.7})
+
+action battle_reset_enemy_atb(idx):
+    let next_atb = []
+    for i in range(0, battle_foe_atbs.length):
+        let v = battle_foe_atbs[i]
+        if i == idx:
+            v = 0
+        next_atb.push(v)
+    battle_foe_atbs = next_atb
+
+action battle_tick_foe_atbs(base_rate):
+    let next_atb = []
+    let max_atb = 0
+    for i in range(0, battle_foe_atbs.length):
+        let alive = i < battle_foe_hps.length && battle_foe_hps[i] > 0
+        let v = battle_foe_atbs[i]
+        if alive:
+            let variance = 0.92 + (i % 4) * 0.055
+            v = min(100, v + base_rate * variance)
+            if v > max_atb:
+                max_atb = v
+        else:
+            v = 0
+        next_atb.push(v)
+    battle_foe_atbs = next_atb
+    atb_enemy = max_atb
+
+action battle_find_ready_enemy:
+    battle_acting_enemy = -1
+    for i in range(0, battle_foe_atbs.length):
+        if battle_acting_enemy < 0 && i < battle_foe_hps.length && battle_foe_hps[i] > 0 && battle_foe_atbs[i] >= 100:
+            battle_acting_enemy = i
+
+action draw_floating_hp_bar(x, y, cur, mx, ticks, color):
+    stop when ticks <= 0 || mx <= 0
+    let a = clamp(ticks / 16, 0, 1)
+    let w = 54
+    let frac = clamp(cur / max(1, mx), 0, 1)
+    effects.push({"kind":"rect","x":x - w / 2 - 2,"y":y - 2,"w":w + 4,"h":10,"r":3,"fill":"#101422","stroke":"#8c7c68","width":1,"alpha":a * 0.92})
+    if frac > 0:
+        effects.push({"kind":"rect","x":x - w / 2,"y":y,"w":w * frac,"h":6,"r":2,"fill":color,"alpha":a})
+
+action battle_sync_enemy_hp_sum:
+    let total_val = 0
+    for i in range(0, battle_foe_hps.length):
+        total_val += max(0, battle_foe_hps[i])
+    enemy_hp = total_val
+
+action battle_ensure_valid_enemy_target:
+    stop when battle_foe_hps.length == 0
+    if battle_target_enemy >= 0 && battle_target_enemy < battle_foe_hps.length && battle_foe_hps[battle_target_enemy] > 0:
+        stop
+    for i in range(0, battle_foe_hps.length):
+        if battle_foe_hps[i] > 0:
+            battle_target_enemy = i
+            stop
+
+action battle_cycle_enemy_target(step):
+    stop when battle_foe_hps.length <= 1
+    let n = battle_foe_hps.length
+    let idx = (battle_target_enemy + step + n) % n
+    let found = false
+    for tries in range(0, n):
+        if !found:
+            if battle_foe_hps[idx] > 0:
+                battle_target_enemy = idx
+                found = true
+            else:
+                idx = (idx + step + n) % n
+
+action battle_pick_most_injured_ally:
+    let best = 0
+    let best_ratio = hp / max(1, max_hp)
+    if bound_pyrope && pyrope_hp > 0:
+        let r = pyrope_hp / max(1, pyrope_max_hp)
+        if r < best_ratio:
+            best_ratio = r
+            best = 1
+    if elara_joined && elara_hp > 0:
+        let r = elara_hp / max(1, elara_max_hp)
+        if r < best_ratio:
+            best_ratio = r
+            best = 2
+    if goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+        let r = goldinela_hp / max(1, goldinela_max_hp)
+        if r < best_ratio:
+            best_ratio = r
+            best = 3
+    battle_target_ally = best
+
+action battle_cycle_ally_target(step):
+    let idx = (battle_target_ally + step + 4) % 4
+    let found = false
+    for tries in range(0, 4):
+        if !found:
+            let ok = (idx == 0 && hp > 0) || (idx == 1 && bound_pyrope && pyrope_hp > 0) || (idx == 2 && elara_joined && elara_hp > 0) || (idx == 3 && goldinela_joined && !goldinela_fallen && goldinela_hp > 0)
+            if ok:
+                battle_target_ally = idx
+                found = true
+            else:
+                idx = (idx + step + 4) % 4
+
+action battle_heal_targeted_ally(amount):
+    let idx = battle_target_ally
+    if idx == 1 && bound_pyrope && pyrope_hp > 0:
+        let healed = min(pyrope_max_hp - pyrope_hp, amount)
+        pyrope_hp += healed
+        damage_number = "+"+healed
+        call battle_flash_ally_bar 1
+    else if idx == 2 && elara_joined && elara_hp > 0:
+        let healed = min(elara_max_hp - elara_hp, amount)
+        elara_hp += healed
+        damage_number = "+"+healed
+        call battle_flash_ally_bar 2
+    else if idx == 3 && goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+        let healed = min(goldinela_max_hp - goldinela_hp, amount)
+        goldinela_hp += healed
+        damage_number = "+"+healed
+        call battle_flash_ally_bar 3
+    else:
+        let healed = min(max_hp - hp, amount)
+        hp += healed
+        damage_number = "+"+healed
+        call battle_flash_ally_bar 0
+
+action battle_damage_targeted_enemy(dmg, floor_hp):
+    call battle_ensure_valid_enemy_target
+    if battle_foe_hps.length == 0:
+        let dealt = min(dmg, max(0, enemy_hp - floor_hp))
+        enemy_hp -= dealt
+        damage_number = "-"+dealt
+        stop
+    let t = battle_target_enemy
+    let cur = battle_foe_hps[t]
+    let min_hp = 0
+    if battle_foe_count == 1:
+        min_hp = floor_hp
+    let dealt = min(dmg, max(0, cur - min_hp))
+    let next_hps = []
+    let total_val = 0
+    for i in range(0, battle_foe_hps.length):
+        let v = battle_foe_hps[i]
+        if i == t:
+            v = cur - dealt
+        next_hps.push(v)
+        total_val += max(0, v)
+    battle_foe_hps = next_hps
+    enemy_hp = total_val
+    if dealt > 0:
+        call battle_flash_foe_bar t
+        sound.play "eldoria_enemy_hit"
+        if cur > 0 && cur - dealt <= 0:
+            call battle_trigger_foe_dissolve t
+    call battle_ensure_valid_enemy_target
+    damage_number = "-"+dealt
+
+action battle_damage_all_enemies(dmg, floor_hp):
+    if battle_foe_hps.length == 0:
+        let dealt = min(dmg, max(0, enemy_hp - floor_hp))
+        enemy_hp -= dealt
+        damage_number = "-"+dealt
+        stop
+    let total_dealt = 0
+    let next_hps = []
+    let total_val = 0
+    for i in range(0, battle_foe_hps.length):
+        let cur = battle_foe_hps[i]
+        let v = cur
+        if cur > 0:
+            let min_hp = 0
+            if battle_foe_count == 1:
+                min_hp = floor_hp
+            let d = min(dmg, max(0, cur - min_hp))
+            v = cur - d
+            total_dealt += d
+            if d > 0:
+                call battle_flash_foe_bar i
+                if cur - d <= 0:
+                    call battle_trigger_foe_dissolve i
+        next_hps.push(v)
+        total_val += max(0, v)
+    if total_dealt > 0:
+        sound.play "eldoria_enemy_hit"
+    battle_foe_hps = next_hps
+    enemy_hp = total_val
+    call battle_ensure_valid_enemy_target
+    damage_number = "-"+total_dealt+" ALL"

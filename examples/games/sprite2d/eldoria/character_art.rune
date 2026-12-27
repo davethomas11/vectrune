@@ -333,50 +333,72 @@ shapes:
 size = [83,111]
 origin = [41,103]
 use_defs = eldoria_cast
+defs:
+    coat = linear(20 38 -> 60 76, #7a8a7e 0, #4e5b58 0.62, #313a3d 1)
+    cap = linear(26 8 -> 58 22, #63748a 0, #394454 1)
+    net = linear(48 52 -> 70 76, #bda988 0, #7d6d58 1)
 shapes:
     ellipse 41 103 30 6 fill=#1f2b3d88
     path "M 26 70 L 54 70 L 55 98 L 44 102 L 40 80 L 35 80 L 30 102 L 20 99 Z" fill=#3f4a5c stroke=#252b3d/2
-    path "M 20 42 L 41 36 L 57 44 L 59 68 L 51 75 L 26 75 L 18 65 Z" fill=#5f6b64 stroke=#2c3540/2
-    path "M 24 46 L 34 43 L 33 70 L 25 71 Z" fill=#84917e
-    path "M 24 66 H 54 V 72 H 24 Z" fill=#5e4347 stroke=#342838/1.2
+    path "M 20 42 L 41 36 L 57 44 L 59 68 L 51 75 L 26 75 L 18 65 Z" fill=coat stroke=#27303b/2
+    path "M 24 46 L 34 43 L 33 70 L 25 71 Z" fill=#96a690 opacity=0.72
+    path "M 24 66 H 54 V 72 H 24 Z" fill=#6b4b45 stroke=#342838/1.3
+    rect 37 66 7 6 fill=#d9ae62 stroke=#453014/1
     path "M 30 18 Q 37 11 49 14 Q 56 19 55 29 L 52 38 L 35 39 L 29 30 Z" fill=skin stroke=#442f40/1.6
-    path "M 36 31 Q 44 33 54 31 L 52 43 Q 43 47 34 42 Z" fill=#d7cfc4 stroke=#6a626b/1.3
-    path "M 25 18 Q 34 6 52 10 L 60 16 L 54 20 L 27 21 Z" fill=#4b5868 stroke=#2a3242/1.7
-    circle 49 24 1.1 fill=#39303b
-    path "M 51 54 L 64 52 L 69 68 L 56 76 L 47 64 Z" fill=#9e8e74 stroke=#4a4146/1.4
-    path "M 52 57 L 66 64 M 54 64 L 64 56 M 56 70 L 67 62" fill=none stroke=#5f5552/1.1
+    path "M 36 31 Q 44 33 54 31 L 52 43 Q 43 47 34 42 Z" fill=#e2dad0 stroke=#6a626b/1.3
+    path "M 25 18 Q 34 6 52 10 L 60 16 L 54 20 L 27 21 Z" fill=cap stroke=#252d3b/1.7
+    circle 49 24 1.4 fill=#2d2430
+    path "M 45 20 H 52" fill=none stroke=#7d767c/1.4
+    # Woven river fishing net draped across arm
+    path "M 51 54 L 64 52 L 69 68 L 56 76 L 47 64 Z" fill=net stroke=#4a4146/1.4
+    path "M 52 57 L 66 64 M 54 64 L 64 56 M 56 70 L 67 62 M 58 54 L 62 72" fill=none stroke=#594f4a/1.1
     path "M 18 98 L 31 98 L 33 103 L 17 103 Z M 43 98 L 57 99 L 59 103 L 43 103 Z" fill=#6e5147 stroke=#382b3a/1.4
 
 @Sprite/villager/child
 size = [68,86]
 origin = [34,79]
 use_defs = eldoria_cast
+defs:
+    tunic = linear(20 30 -> 48 56, #968191 0, #685666 1)
+    scarf = linear(20 32 -> 48 42, #ebb073 0, #bd7c46 1)
+    paper_glow = radial(52 52 12, #fff4bd55 0, #f0b86200 1)
 shapes:
     ellipse 34 79 21 4.5 fill=#1f2b3d80
     path "M 23 54 L 44 54 L 45 74 L 38 78 L 34 62 L 30 78 L 22 76 Z" fill=#495569 stroke=#282e40/1.8
-    path "M 20 34 L 34 29 L 47 35 L 48 55 L 21 56 Z" fill=#7e6b78 stroke=#352d42/1.8
-    path "M 23 32 Q 34 36 46 32 L 48 39 Q 34 42 20 39 Z" fill=#d99a62 stroke=#5a3d42/1.3
+    path "M 20 34 L 34 29 L 47 35 L 48 55 L 21 56 Z" fill=tunic stroke=#352d42/1.8
+    path "M 23 32 Q 34 36 46 32 L 48 39 Q 34 42 20 39 Z" fill=scarf stroke=#5a3d42/1.3
     path "M 23 15 Q 32 8 43 13 Q 48 20 45 29 L 36 33 L 24 29 Z" fill=skin stroke=#442f40/1.5
     path "M 19 22 Q 21 9 35 8 Q 47 9 48 19 L 41 16 L 34 19 L 25 18 Z" fill=hair stroke=#2d2234/1.6
-    circle 41 21 1.1 fill=#39303b
-    path "M 48 44 L 56 44 L 58 60 L 46 60 Z" fill=#9aa2ad stroke=#454b5c/1.3
-    path "M 49 44 Q 52 38 55 44" fill=none stroke=#c7a87e/1.3
+    circle 41 21 1.4 fill=#2d2430
+    circle 40.6 20.5 0.5 fill=#ffffff
+    # Unlit paper river lantern with bamboo frame
+    circle 52 52 12 fill=paper_glow
+    path "M 48 44 L 56 44 L 58 60 L 46 60 Z" fill=#b5bcc7 stroke=#454b5c/1.3
+    path "M 47 50 H 57 M 47 55 H 57 M 49 44 Q 52 38 55 44" fill=none stroke=#c7a87e/1.3
 
 @Sprite/villager/baker
 size = [83,111]
 origin = [41,103]
 use_defs = eldoria_cast
+defs:
+    shirt = linear(19 36 -> 60 72, #a8746a 0, #734c47 1)
+    apron = linear(26 45 -> 54 88, #f2e7d2 0, #c9bca5 1)
+    loaf = linear(47 50 -> 65 58, #f0be7a 0, #b87c42 1)
 shapes:
     ellipse 41 103 31 6 fill=#1f2b3d88
     path "M 24 68 L 56 68 L 58 98 L 46 102 L 41 80 L 36 80 L 31 102 L 21 98 Z" fill=#4c4a5c stroke=#29283a/2
-    path "M 19 40 L 40 34 L 59 41 L 60 72 L 20 72 Z" fill=#8d6058 stroke=#3d2d3d/2
-    path "M 28 45 H 52 L 54 88 H 26 Z" fill=#ded2bd stroke=#6d6262/1.5
+    path "M 19 40 L 40 34 L 59 41 L 60 72 L 20 72 Z" fill=shirt stroke=#3d2d3d/2
+    path "M 28 45 H 52 L 54 88 H 26 Z" fill=apron stroke=#6d6262/1.5
     path "M 24 58 H 56" fill=none stroke=#9c8b7e/2
     path "M 29 17 Q 38 10 49 14 Q 56 20 53 31 L 46 37 L 33 36 L 28 28 Z" fill=skin stroke=#442f40/1.6
     path "M 23 24 Q 25 10 41 9 Q 54 10 56 21 L 47 18 L 38 20 L 29 22 Z" fill=#6b4d47 stroke=#342632/1.6
-    circle 48 24 1.1 fill=#39303b
+    circle 48 24 1.4 fill=#2d2430
+    path "M 45 29 Q 48 31 51 29" fill=none stroke=#7d524c/1.3
+    # Woven bread basket & scored golden loaf
     path "M 46 56 L 67 54 L 64 71 L 48 72 Z" fill=#b5875e stroke=#57403e/1.5
-    ellipse 56 54 9 4 fill=#d8a870 stroke=#6d4d3e/1.2
+    path "M 48 61 H 65 M 49 66 H 64" fill=none stroke=#75543c/1.1
+    ellipse 56 54 9.5 4.5 fill=loaf stroke=#6d4d3e/1.2
+    path "M 52 52 L 55 55 M 57 52 L 60 55" fill=none stroke=#8a5a32/1.2
     path "M 19 98 L 32 98 L 34 103 L 18 103 Z M 44 98 L 58 98 L 60 103 L 44 103 Z" fill=#694e46 stroke=#352836/1.4
 
 @Sprite/pyrope/gait

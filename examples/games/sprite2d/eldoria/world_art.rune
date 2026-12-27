@@ -419,13 +419,41 @@ shapes:
     path "M 0 448 L 104 428 L 216 452 L 326 426 L 442 454 L 558 430 L 676 456 L 792 428 L 960 446 V 540 H 0 Z" fill=#1b3340
 
 @Sprite/save_circle
-size = [104,44]
-origin = [52,22]
+size = [116,136]
+origin = [58,116]
 defs:
-    glow = radial(52 22 48, #b8f6ff88 0, #78d8e838 0.55, #78d8e800 1)
+    glow = radial(58 114 54, #fff0b890 0, #ffd87a44 0.55, #ffd87a00 1)
+    halo = radial(58 34 30, #fff8d8aa 0, #ffe08a48 0.58, #ffe08a00 1)
+    marble = linear(38 22 -> 78 110, #f4f1ea 0, #d8d2c6 0.55, #9a9690 1)
+    robe = linear(44 40 -> 72 98, #fffaf0 0, #e6dcc8 0.6, #b8ad9b 1)
+    gold = linear(48 20 -> 68 58, #fff4be 0, #f0c25a 0.6, #a8782c 1)
 shapes:
-    ellipse 52 22 48 20 fill=glow
-    ellipse 52 22 38 14 fill=none stroke=#e6fbff/2.2
-    ellipse 52 22 28 10 fill=none stroke=#ffe39c/1.6
-    path "M 52 10 L 64 22 L 52 34 L 40 22 Z" fill=none stroke=#fff5cf/1.8
-    circle 52 22 3.2 fill=#ffffff
+    # Sacred sun-rune circle at base
+    ellipse 58 114 52 18 fill=glow
+    ellipse 58 114 42 13 fill=none stroke=#fff2c2/2.2
+    ellipse 58 114 30 9 fill=none stroke=#ffd67a/1.5
+    # Radiant halo behind the Goddess of Light
+    circle 58 34 28 fill=halo
+    circle 58 34 17 fill=none stroke=#ffe99a/1.8
+    line 58 8 58 15 stroke=#fff4c2/1.6
+    line 39 16 44 21 stroke=#fff4c2/1.4
+    line 77 16 72 21 stroke=#fff4c2/1.4
+    line 32 34 39 34 stroke=#fff4c2/1.4
+    line 77 34 84 34 stroke=#fff4c2/1.4
+    # Carved marble pedestal
+    rect 36 102 44 12 r=2 fill=marble stroke=#6c665f/1.4
+    rect 41 90 34 13 r=2 fill=marble stroke=#6c665f/1.4
+    rect 45 93 26 7 r=1 fill=#f8e4a859 stroke=#d4a44a/1.1
+    # Goddess of Light statue: flowing sculpted robe, wings of light, and solar orb
+    path "M 42 52 Q 26 42 29 66 Q 36 62 45 64 Z" fill=#fff6d8 stroke=#d8ae58/1.2
+    path "M 74 52 Q 90 42 87 66 Q 80 62 71 64 Z" fill=#fff6d8 stroke=#d8ae58/1.2
+    path "M 45 90 Q 47 64 50 48 L 66 48 Q 69 64 71 90 Z" fill=robe stroke=#7d7569/1.4
+    path "M 51 54 Q 58 62 65 54" fill=none stroke=#d6ac56/1.4
+    path "M 50 66 Q 58 72 66 66" fill=none stroke=#b8ae9e/1.1
+    # Head & crown of light
+    circle 58 38 7.2 fill=marble stroke=#7d7569/1.3
+    path "M 51 33 L 54 27 L 58 31 L 62 27 L 65 33 Z" fill=gold stroke=#8c6222/1
+    # Raised hands cradling the golden Sun-Orb
+    path "M 49 52 Q 53 56 58 55 Q 63 56 67 52" fill=none stroke=#7d7569/1.4
+    circle 58 51 5.2 fill=gold stroke=#fff9d6/1.2
+    circle 58 51 2.4 fill=#ffffff

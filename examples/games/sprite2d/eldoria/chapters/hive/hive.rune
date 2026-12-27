@@ -130,6 +130,9 @@ action hive_check_transitions:
         if player.x <= 82:
             call hive_enter_area "hive_heart", 836, true
             stop
+        if hive_chapter_complete && player.x >= 886:
+            call enter_chapter_echoes
+            stop
 
 action hive_check_enemy_contact:
     stop when mode != "field"
@@ -197,7 +200,7 @@ action hive_update_nearby:
         else if !cave_crawler_cleared && abs(player.x - 960) < 76:
             nearby = "Face the Amber Crawler"
         else if abs(player.x - 1360) < 56:
-            nearby = "Rest & Save at the Glowing Circle"
+            nearby = "Pray & Save at the Shrine of Light"
         else if !cave_mites_cleared && abs(player.x - 1600) < 76:
             nearby = "Face the Gloom Mite Swarm"
         else if cave_mites_cleared && !hive_seal_1 && abs(player.x - 1710) < 72:
@@ -221,7 +224,7 @@ action hive_update_nearby:
         if abs(player.x - 204) < 62 && player.y > 372:
             nearby = "Return south to the Whispering Chasm"
         else if abs(player.x - 240) < 54:
-            nearby = "Rest & Save at the Glowing Circle"
+            nearby = "Pray & Save at the Shrine of Light"
         else if !cave_goliath_cleared && abs(player.x - 560) < 88:
             nearby = "Challenge the Cavern Goliath"
         else if cave_goliath_cleared && !hive_seal_3 && abs(player.x - 740) < 78:
@@ -255,7 +258,7 @@ action hive_update_nearby:
         if player.x <= 132:
             nearby = "Return west to the Heart of the Hive"
         else if abs(player.x - 246) < 54:
-            nearby = "Rest & Save at the Glowing Circle"
+            nearby = "Pray & Save at the Shrine of Light"
         else if abs(player.x - 486) < 72:
             nearby = hive_sun_dew_shared ? "Warm hands by the Golden Bivouac fire" : "Share Sun-Dew by the campfire"
         else if abs(player.x - 624) < 62:
@@ -264,6 +267,8 @@ action hive_update_nearby:
             nearby = "Speak with Elara"
         else if abs(player.x - 760) < 74:
             nearby = "Speak with Queen Goldinela"
+        else if hive_chapter_complete && player.x >= 836:
+            nearby = "Descend east to Chapter 2: Khazad-Deep"
 
 action hive_interact(interaction):
     if interaction == "Return to the Shadowed Glen":
@@ -328,9 +333,11 @@ action hive_interact(interaction):
         stop
     if interaction == "Search the explorer's satchel":
         cave_satchel_found = true
-        weapon_name = "Amber-Edged Blade"
-        atk += 4
+        call rpg_add_weapon "amber_edged_blade"
+        rowan_weapon_id = "amber_edged_blade"
+        call rpg_recalc_all_stats
         call grant_xp 180
+        call grant_gold 80
         sound.play "eldoria_book"
         call open_dialogue cave_satchel_lines, "field"
         stop
@@ -387,7 +394,7 @@ action hive_interact(interaction):
     if interaction == "Return west to the Heart of the Hive":
         call hive_enter_area "hive_heart", 836, true
         stop
-    if interaction == "Rest & Save at the Glowing Circle":
+    if interaction == "Pray & Save at the Shrine of Light":
         call use_save_spot
         stop
     if interaction == "Share Sun-Dew by the campfire" || interaction == "Warm hands by the Golden Bivouac fire":
@@ -406,6 +413,9 @@ action hive_interact(interaction):
         stop
     if interaction == "Speak with Elara":
         call speak_with hive_elara_camp_lines, "field", 352
+        stop
+    if interaction == "Descend east to Chapter 2: Khazad-Deep":
+        call enter_chapter_echoes
         stop
 
 action hive_after_dialogue(beat):
@@ -440,6 +450,7 @@ action hive_after_dialogue(beat):
     if beat == "hive_chapter_end":
         hive_elara_walk_ticks = 42
         hive_chapter_complete = true
+        call rpg_unlock_full_party
         mode = "hive_end"
         call refresh_stage
         stop

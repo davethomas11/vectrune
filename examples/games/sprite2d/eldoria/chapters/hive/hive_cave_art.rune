@@ -148,127 +148,198 @@ shapes:
 @Sprite/amber_seal_pillar
 size = [96,148]
 origin = [48,132]
+defs:
+    stone = linear(22 18 -> 74 132, #7a5242 0, #4d302a 0.58, #2a1a1c 1)
+    socket = linear(34 48 -> 62 102, #4d3138 0, #24161c 1)
 shapes:
-    ellipse 48 132 34 9 fill=#160f1a88
-    path "M 22 132 L 30 42 L 48 18 L 66 42 L 74 132 Z" fill=#5c3d32 stroke=#241618/2.6
-    poly 34,62 48,48 62,62 62,88 48,102 34,88 fill=#332024 stroke=#c9904c/2
+    ellipse 48 132 36 10 fill=#160f1a88
+    # Stepped carved amber-stone pedestal & monolith
+    rect 18 120 60 12 fill=#382324 stroke=#1c1012/2
+    path "M 22 122 L 30 40 L 48 16 L 66 40 L 74 122 Z" fill=stone stroke=#241618/2.6
+    # Subtle side facet shading & carved vertical flutes
+    path "M 48 16 L 66 40 L 74 122 H 48 Z" fill=#2e1c1e opacity=0.38
+    path "M 32 118 L 36 46 M 64 118 L 60 46" fill=none stroke=#9c705644/1.5
+    # Hexagonal amber tuning socket with brass frame
+    poly 33,62 48,47 63,62 63,89 48,104 33,89 fill=socket stroke=#d49b52/2.2
+    poly 40,66 48,58 56,66 56,84 48,92 40,84 fill=#29191f stroke=#8a5f3288/1.4
 
 @Sprite/amber_seal_pillar/lit
 size = [96,148]
 origin = [48,132]
 defs:
-    glow = radial(48 74 44, #ffe89688 0, #e69d3826 0.62, #24161800 1)
+    stone = linear(22 18 -> 74 132, #996440 0, #633b28 0.58, #301a16 1)
+    glow = radial(48 74 48, #fff0a899 0, #e69d3836 0.6, #24161800 1)
+    core = radial(48 75 20, #ffffff 0, #ffe682 0.55, #d48224 1)
 shapes:
-    ellipse 48 132 34 9 fill=#160f1a88
-    circle 48 74 44 fill=glow
-    path "M 22 132 L 30 42 L 48 18 L 66 42 L 74 132 Z" fill=#7a4f34 stroke=#2b1714/2.6
-    poly 34,62 48,48 62,62 62,88 48,102 34,88 fill=#ffd970 stroke=#fff6cc/2.4
+    ellipse 48 132 36 10 fill=#160f1a88
+    circle 48 74 48 fill=glow
+    rect 18 120 60 12 fill=#4d2f24 stroke=#1c1012/2
+    path "M 22 122 L 30 40 L 48 16 L 66 40 L 74 122 Z" fill=stone stroke=#2b1714/2.6
+    path "M 48 16 L 66 40 L 74 122 H 48 Z" fill=#3b1e16 opacity=0.32
+    poly 33,62 48,47 63,62 63,89 48,104 33,89 fill=core stroke=#fff8d6/2.6
+    poly 40,66 48,58 56,66 56,84 48,92 40,84 fill=#fffbe0 opacity=0.72
 
 @Sprite/thermal_vent
 size = [116,96]
 origin = [58,82]
+defs:
+    vent_rock = linear(16 40 -> 100 84, #5c414a 0, #38252d 0.62, #1e131a 1)
 shapes:
-    ellipse 58 82 46 12 fill=#160e1888
-    path "M 14 82 L 28 48 L 46 42 L 58 52 L 72 40 L 90 50 L 102 82 Z" fill=#422d34 stroke=#1f141c/2.4
-    ellipse 58 58 22 8 fill=#221722 stroke=#6e525c/1.8
+    ellipse 58 82 48 12 fill=#160e1888
+    path "M 12 82 L 24 46 L 44 38 L 58 48 L 74 38 L 92 48 L 104 82 Z" fill=vent_rock stroke=#1c1218/2.4
+    path "M 26 78 L 36 52 L 46 78 M 76 78 L 84 52 L 94 78" fill=none stroke=#75555e44/1.8
+    ellipse 58 56 24 9 fill=#221620 stroke=#785864/2
+    ellipse 58 57 16 5 fill=#140d14
 
 @Sprite/thermal_vent/lit
 size = [116,96]
 origin = [58,82]
 defs:
-    vent_glow = radial(58 50 48, #ffdf8acc 0, #ff7c2b55 0.56, #24121400 1)
+    vent_rock = linear(16 40 -> 100 84, #7a4636 0, #4a2822 0.62, #241214 1)
+    vent_glow = radial(58 50 50, #ffe696cc 0, #ff7c2b5c 0.56, #24121400 1)
+    magma = radial(58 56 22, #fffbe0 0, #ffc24d 0.55, #e0561b 1)
 shapes:
-    ellipse 58 82 46 12 fill=#160e1888
-    circle 58 50 48 fill=vent_glow
-    path "M 14 82 L 28 48 L 46 42 L 58 52 L 72 40 L 90 50 L 102 82 Z" fill=#5e362c stroke=#241214/2.4
-    ellipse 58 58 24 9 fill=#ffb84d stroke=#fff0b8/2
+    ellipse 58 82 48 12 fill=#160e1888
+    circle 58 50 50 fill=vent_glow
+    path "M 12 82 L 24 46 L 44 38 L 58 48 L 74 38 L 92 48 L 104 82 Z" fill=vent_rock stroke=#241214/2.4
+    ellipse 58 56 24 9 fill=magma stroke=#fff2bd/2.2
+    path "M 48 52 Q 52 34 58 24 Q 64 34 68 52 Z" fill=#ffd970 opacity=0.72
 
 @Sprite/grotto_crystal
 size = [104,156]
 origin = [52,138]
+defs:
+    c_main = linear(30 16 -> 74 138, #786299 0, #4a3a66 0.58, #281d3b 1)
+    c_side = linear(16 72 -> 88 138, #5c497a 0, #322647 1)
 shapes:
-    ellipse 52 138 36 10 fill=#150e1f88
-    path "M 30 138 L 36 52 L 52 16 L 68 52 L 74 138 Z" fill=#4f3e66 stroke=#241a33/2.4
-    path "M 16 138 L 24 84 L 34 72 L 36 138 Z M 88 138 L 80 84 L 70 72 L 68 138 Z" fill=#3d2f52 stroke=#241a33/2
+    ellipse 52 138 38 10 fill=#150e1f88
+    path "M 14 138 L 22 82 L 34 68 L 38 138 Z M 90 138 L 82 82 L 70 68 L 66 138 Z" fill=c_side stroke=#221830/2.2
+    path "M 28 138 L 36 50 L 52 14 L 68 50 L 76 138 Z" fill=c_main stroke=#221830/2.6
+    path "M 52 14 L 68 50 L 76 138 H 52 Z" fill=#281d3b opacity=0.4
+    path "M 52 16 V 136 M 36 50 L 52 64 L 68 50" fill=none stroke=#c6b2e644/1.6
 
 @Sprite/grotto_crystal/lit
 size = [104,156]
 origin = [52,138]
 defs:
-    cglow = radial(52 74 48, #fff5c2aa 0, #9be8ff48 0.56, #241a3300 1)
+    cglow = radial(52 74 52, #fff5c2bb 0, #9be8ff55 0.56, #241a3300 1)
+    c_lit = linear(30 14 -> 74 138, #ffffff 0, #ffe68c 0.45, #d99432 1)
+    c_side_lit = linear(16 68 -> 88 138, #dff7ff 0, #88dcf5 0.58, #3b82b5 1)
 shapes:
-    ellipse 52 138 36 10 fill=#150e1f88
-    circle 52 74 48 fill=cglow
-    path "M 30 138 L 36 52 L 52 16 L 68 52 L 74 138 Z" fill=#ffe082 stroke=#fff9db/2.6
-    path "M 16 138 L 24 84 L 34 72 L 36 138 Z M 88 138 L 80 84 L 70 72 L 68 138 Z" fill=#9ee8ff stroke=#e8fbff/2
+    ellipse 52 138 38 10 fill=#150e1f88
+    circle 52 74 52 fill=cglow
+    path "M 14 138 L 22 82 L 34 68 L 38 138 Z M 90 138 L 82 82 L 70 68 L 66 138 Z" fill=c_side_lit stroke=#e8fbff/2.2
+    path "M 28 138 L 36 50 L 52 14 L 68 50 L 76 138 Z" fill=c_lit stroke=#fff9db/2.6
+    path "M 52 16 V 136 M 36 50 L 52 64 L 68 50" fill=none stroke=#ffffffaa/1.8
 
 @Sprite/cave_satchel
-size = [74,56]
-origin = [37,44]
+size = [76,58]
+origin = [38,46]
+defs:
+    leather = linear(16 18 -> 60 46, #96613e 0, #663d24 0.62, #3d2214 1)
+    flap = linear(16 16 -> 60 34, #b5784d 0, #7d4d2e 1)
 shapes:
-    ellipse 37 45 26 7 fill=#150e1877
-    rect 18 18 38 26 rx=6 fill=#784d32 stroke=#2b1912/2.2
-    path "M 18 24 Q 37 34 56 24 L 56 18 H 18 Z" fill=#9c6842 stroke=#2b1912/2
-    rect 33 27 8 7 rx=2 fill=#f2c868 stroke=#4d3214/1.4
+    ellipse 38 46 28 7 fill=#150e1877
+    # Rolled charcoal map scroll tucked under the satchel strap
+    rect 12 14 48 9 rx=4 fill=#efe4cc stroke=#4d3b28/1.6
+    # Stitched explorer leather bag
+    rect 16 20 44 26 rx=6 fill=leather stroke=#2b1912/2.2
+    path "M 16 26 Q 38 36 60 26 L 60 20 H 16 Z" fill=flap stroke=#2b1912/2
+    # Dual brass buckles & stitched seam
+    rect 24 27 6 8 rx=1.5 fill=#f2c868 stroke=#4d3214/1.4
+    rect 46 27 6 8 rx=1.5 fill=#f2c868 stroke=#4d3214/1.4
+    path "M 20 42 H 56" fill=none stroke=#c9966855/1.2
 
 @Sprite/cave_crawler
-size = [124,96]
-origin = [62,80]
+size = [132,102]
+origin = [66,86]
 defs:
-    shell = linear(24 24 -> 98 76, #d98c38 0, #8a4a24 0.58, #42221c 1)
+    shell = linear(22 22 -> 106 78, #eba146 0, #a65824 0.56, #4d2418 1)
+    amber_gem = radial(48 48 16, #fff2a8 0, #f5b342 0.62, #9e5214 1)
 shapes:
-    ellipse 62 82 44 9 fill=#140d1877
-    ellipse 42 56 24 18 fill=shell stroke=#261412/2.5
-    ellipse 68 58 22 16 fill=shell stroke=#261412/2.5
-    ellipse 90 62 16 13 fill=#6e3b22 stroke=#261412/2.4
-    circle 34 52 3.2 fill=#ffe88a
-    path "M 24 46 Q 14 34 10 36 M 32 42 Q 26 28 20 26" fill=none stroke=#ffd478/2.2
+    ellipse 66 86 48 9 fill=#140d1877
+    # Segmented chitinous crawler legs
+    path "M 36 68 L 28 84 M 54 70 L 48 86 M 72 70 L 74 86 M 90 70 L 96 84 M 104 68 L 112 82" fill=none stroke=#2b1510/4
+    # Multi-segmented armored amber carapace
+    ellipse 96 66 18 14 fill=#7a4022 stroke=#261412/2.4
+    ellipse 72 60 24 18 fill=shell stroke=#261412/2.6
+    ellipse 44 58 26 20 fill=shell stroke=#261412/2.6
+    # Translucent glowing amber nodules on its shell
+    circle 46 46 9 fill=amber_gem stroke=#4a240e/1.4
+    circle 72 48 7.5 fill=amber_gem stroke=#4a240e/1.4
+    # Snapping mandibles, glowing eyes & sweeping antennae
+    path "M 20 62 L 8 56 L 16 68 M 22 68 L 12 74 L 24 72" fill=none stroke=#ffe092/2.6
+    circle 30 55 3.6 fill=#fff099
+    circle 29 54 1.2 fill=#ffffff
+    path "M 26 44 Q 14 30 8 34 M 36 40 Q 28 24 20 22" fill=none stroke=#ffd478/2.2
     path "M 34 70 L 28 82 M 48 72 L 46 82 M 66 72 L 66 82 M 82 72 L 86 82" fill=none stroke=#261412/4
 
 @Sprite/cave_mites
-size = [120,104]
-origin = [60,86]
+size = [124,108]
+origin = [62,88]
+defs:
+    mite_a = linear(24 34 -> 56 58, #7d5478 0, #3e2540 1)
+    mite_b = linear(62 28 -> 94 52, #8f5460 0, #4a2636 1)
+    wing_m = linear(20 20 -> 96 58, #f2e6ffaa 0, #b898e644 1)
 shapes:
-    ellipse 60 88 36 8 fill=#140d1866
-    # Three darting cavern mites
-    ellipse 40 46 16 11 fill=#54384e stroke=#1e1324/2.2
-    ellipse 30 34 12 6 rot=-25 fill=#d8c6ff88
-    circle 34 45 2.4 fill=#ffbe66
-    ellipse 76 40 15 10 fill=#663f4a stroke=#1e1324/2.2
-    ellipse 86 28 12 6 rot=25 fill=#ffe2a888
-    circle 70 39 2.4 fill=#ffbe66
-    ellipse 58 64 17 11 fill=#48324a stroke=#1e1324/2.2
-    ellipse 48 52 12 6 rot=-20 fill=#d8c6ff88
-    circle 52 63 2.5 fill=#ffd978
+    ellipse 62 88 38 8 fill=#140d1866
+    # Three detailed winged cavern mites with glowing eyes & antennae
+    ellipse 30 34 14 6 rot=-28 fill=wing_m stroke=#e8d6ff/1.2
+    ellipse 48 34 12 5 rot=24 fill=wing_m stroke=#e8d6ff/1.2
+    ellipse 40 46 16 11 fill=mite_a stroke=#1e1324/2.2
+    circle 34 45 2.6 fill=#ffd070
+    ellipse 86 28 14 6 rot=28 fill=wing_m stroke=#ffe6b8/1.2
+    ellipse 68 28 12 5 rot=-24 fill=wing_m stroke=#ffe6b8/1.2
+    ellipse 76 40 15 10 fill=mite_b stroke=#1e1324/2.2
+    circle 70 39 2.6 fill=#ffd070
+    ellipse 48 52 15 6 rot=-22 fill=wing_m stroke=#e8d6ff/1.2
+    ellipse 68 52 13 5 rot=22 fill=wing_m stroke=#e8d6ff/1.2
+    ellipse 58 64 17 11 fill=mite_a stroke=#1e1324/2.2
+    circle 52 63 2.8 fill=#ffe082
+    path "M 32 40 L 26 36 M 68 34 L 62 30 M 50 58 L 44 54" fill=none stroke=#ffd478/1.6
 
 @Sprite/cave_stalker
-size = [138,118]
-origin = [69,98]
+size = [142,120]
+origin = [71,100]
 defs:
-    hide = linear(28 28 -> 110 92, #6b4c6e 0, #3e2b4a 0.56, #20172b 1)
+    hide = linear(28 28 -> 114 94, #825d8a 0, #483257 0.56, #22172e 1)
+    spine = linear(52 32 -> 102 56, #ffdf88 0, #d97c2b 1)
 shapes:
-    ellipse 69 100 44 10 fill=#140d1878
-    ellipse 76 68 34 18 fill=hide stroke=#160f1f/2.6
-    path "M 54 52 L 66 36 L 76 50 L 88 38 L 96 54 Z" fill=#e69e46 stroke=#2e1a12/2
-    circle 42 58 17 fill=#4f3759 stroke=#160f1f/2.5
-    circle 35 55 3.4 fill=#ffb84d
-    circle 45 55 3.4 fill=#ffb84d
-    path "M 36 74 L 30 96 M 52 76 L 50 96 M 84 78 L 86 96 M 100 74 L 108 94" fill=none stroke=#1c1326/4.6
-    path "M 106 66 Q 124 60 132 46" fill=none stroke=#4f3759/5
+    ellipse 71 100 46 10 fill=#140d1878
+    # Sculpted prowling legs & amber claws
+    path "M 34 74 L 46 74 L 40 98 L 28 96 Z M 92 74 L 104 74 L 112 96 L 98 98 Z" fill=#382645 stroke=#160f1f/2.2
+    ellipse 78 68 36 19 fill=hide stroke=#160f1f/2.6
+    # Near legs
+    path "M 48 76 L 58 76 L 56 98 L 46 98 Z M 80 76 L 90 76 L 92 98 L 82 98 Z" fill=#543b66 stroke=#160f1f/2.2
+    # Jagged amber dorsal spines
+    path "M 52 52 L 66 32 L 76 50 L 90 34 L 98 54 Z" fill=spine stroke=#2e1a12/2
+    # Angular predator head, ears & glowing eyes
+    poly 26,64 34,42 54,44 58,64 44,74 28,72 fill=#5c416b stroke=#160f1f/2.5
+    poly 34,44 30,32 42,40 fill=#483257 stroke=#160f1f/1.8
+    circle 36 56 3.5 fill=#ffc85c
+    circle 46 56 3.5 fill=#ffc85c
+    path "M 32 68 L 36 72 L 40 68" fill=none stroke=#fff0cc/2
+    path "M 110 66 Q 128 58 136 42" fill=none stroke=#5c416b/5.2
 
 @Sprite/cave_carapace
-size = [148,128]
-origin = [74,108]
+size = [152,130]
+origin = [76,110]
 defs:
-    armor = linear(24 22 -> 124 102, #54465e 0, #2d253b 0.56, #171324 1)
+    armor = linear(24 22 -> 128 104, #6b5a78 0, #342b45 0.56, #171324 1)
+    crest = linear(48 14 -> 104 44, #ffe494 0, #e08d34 1)
 shapes:
-    ellipse 74 110 50 11 fill=#140d1888
-    path "M 24 84 Q 34 32 76 28 Q 118 32 126 84 L 112 96 H 36 Z" fill=armor stroke=#120e1c/3
-    path "M 48 38 L 62 18 L 76 34 L 92 20 L 102 42 Z" fill=#f0a846 stroke=#361d12/2.2
-    path "M 30 74 Q 76 62 120 74" fill=none stroke=#9c8ab066/2.4
-    circle 44 68 4 fill=#ff9d42
-    circle 60 66 3.5 fill=#ff9d42
-    path "M 40 94 L 32 108 M 58 96 L 56 108 M 92 96 L 94 108 M 110 94 L 118 108" fill=none stroke=#191424/5.2
+    ellipse 76 110 52 11 fill=#140d1888
+    # Heavy armored beetle legs
+    path "M 38 92 L 48 92 L 40 108 L 30 108 Z M 104 92 L 114 92 L 122 108 L 112 108 Z" fill=#251e33 stroke=#120e1c/2.2
+    path "M 22 86 Q 34 30 76 26 Q 118 30 130 86 L 114 98 H 38 Z" fill=armor stroke=#120e1c/3
+    # Faceted obsidian shell seams & glowing amber dorsal crest
+    path "M 48 40 L 62 16 L 76 34 L 92 18 L 104 42 Z" fill=crest stroke=#361d12/2.2
+    path "M 30 74 Q 76 60 122 74 M 52 34 L 46 84 M 100 34 L 106 84" fill=none stroke=#a896bd66/2.2
+    # Near armored legs
+    path "M 54 94 L 64 94 L 62 108 L 52 108 Z M 88 94 L 98 94 L 100 108 L 90 108 Z" fill=#382e4a stroke=#120e1c/2.2
+    circle 44 68 4.2 fill=#ffb04c
+    circle 60 66 3.8 fill=#ffb04c
+    circle 43 67 1.3 fill=#fff8d6
 
 @Sprite/cave_goliath
 size = [178,168]

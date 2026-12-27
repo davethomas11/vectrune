@@ -1,0 +1,1072 @@
+#!RUNE
+@Logic/eldoria
+state:
+    echoes_encounters = {
+        "echoes_beetle": {
+            "name":"CRYSTAL BEETLE PACK", "sprite":"crystal_beetle", "scale":1.06, "count":4, "hp":240, "xp":280, "gold":120,
+            "intro":"Four Crystal Beetles charge in formation along the aqueduct!",
+            "moves":[
+                ["Prism Horn Volley",24,"dash",14,"The beetle pack lowers its crystalline horns."],
+                ["Quartz Tremor",32,"surge",19,"A shimmering tremor ripples across the canal!"],
+                ["Shell Glint",0,"rest",14,"Their crystal shells settle. Full party opening!"]
+            ]
+        },
+        "echoes_wraith": {
+            "name":"ECHO WRAITH COVEN", "sprite":"echo_wraith", "scale":1.04, "count":4, "hp":270, "xp":340, "gold":140,
+            "intro":"Four Echo Wraiths drift out from the aqueduct arches!",
+            "moves":[
+                ["Hollow Chime",28,"dash",15,"A freezing chorus resonates from the wraiths."],
+                ["Resonant Wail",38,"surge",20,"Sound fractures around the entire party!"],
+                ["Fading Echo",0,"rest",14,"The coven's forms waver. Strike now!"]
+            ]
+        },
+        "echoes_golem": {
+            "name":"MAGMA GOLEM PHALANX", "sprite":"magma_golem", "scale":1.02, "count":4, "hp":320, "xp":380, "gold":160,
+            "intro":"Four forged Magma Golems lock shields across the Obsidian Terrace!",
+            "moves":[
+                ["Basalt Smash",30,"dash",15,"The golem phalanx raises glowing stone fists."],
+                ["Crucible Wave",42,"surge",21,"Molten heat erupts from all four cores!"],
+                ["Cooling Slag",0,"rest",14,"Their stone joints vent steam. Attack together!"]
+            ]
+        },
+        "echoes_stalker": {
+            "name":"SHARD STALKER PACK", "sprite":"shard_stalker", "scale":1.00, "count":5, "hp":310, "xp":390, "gold":165,
+            "intro":"Five violet Shard Stalkers leap from the obsidian ruins!",
+            "moves":[
+                ["Amethyst Rend",29,"dash",14,"The pack slashes in a flurry of crystal spines."],
+                ["Prism Pounce",40,"surge",19,"Dorsal shards flare across the whole pack!"],
+                ["Circling Low",0,"rest",14,"The pack circles warily. An opening!"]
+            ]
+        },
+        "echoes_mire_pack": {
+            "name":"KULDGEMARK MIRE PACK", "sprite":"mire_toad", "scale":0.94, "count":6, "hp":340, "xp":420, "gold":180,
+            "intro":"Six armored Mire Toads bound out of the glowing Kuldgemark bog!",
+            "moves":[
+                ["Swamp Leap",30,"dash",14,"Six Mire Toads spring across the causeway."],
+                ["Spore Belch",40,"surge",19,"Glowing emerald spore clouds roll over the party!"],
+                ["Bog Croak",0,"rest",14,"The pack sinks into the reeds. Strike together!"]
+            ]
+        },
+        "echoes_bog_swarm": {
+            "name":"BOG WISP SWARM", "sprite":"bog_wisp", "scale":0.92, "count":6, "hp":350, "xp":440, "gold":190,
+            "intro":"Six glowing Bog Wisps swirl over the sunken Kuldgemark bridge!",
+            "moves":[
+                ["Mire Bolt",31,"dash",15,"Pale marsh-fire darts from the wisp swarm."],
+                ["Will-o'-Wisp Surge",42,"surge",20,"All six wisps flare in a blinding swamp ring!"],
+                ["Drifting Mist",0,"rest",14,"The wisps scatter briefly. Full party opening!"]
+            ]
+        },
+        "echoes_peat_pack": {
+            "name":"DEEP PEAT HORDE", "sprite":"mire_toad", "scale":0.88, "count":7, "hp":390, "xp":490, "gold":210,
+            "intro":"Seven Deep Peat beasts ambush the company in the Kuldgemark basin!",
+            "moves":[
+                ["Peat Stampede",33,"dash",15,"Seven swamp beasts charge down the stone walk."],
+                ["Mire Quake",44,"surge",20,"The whole peat basin shakes with bog-fire!"],
+                ["Sinking Mud",0,"rest",14,"The horde slows in the mud. Press the attack!"]
+            ]
+        },
+        "echoes_fen_horde": {
+            "name":"KULDGEMARK FEN HORDE", "sprite":"bog_wisp", "scale":0.84, "count":8, "hp":430, "xp":560, "gold":250,
+            "intro":"Eight Kuldgemark guardians swarm around the Lumina Peat Vein!",
+            "moves":[
+                ["Eightfold Hex",35,"dash",15,"All eight swamp spirits lash out in unison!"],
+                ["Lumina Storm",46,"surge",21,"Crackling swamp-light engulfs the entire party!"],
+                ["Fading Choir",0,"rest",14,"The horde's lights dim. Strike with everything!"]
+            ]
+        },
+        "echoes_colossus": {
+            "name":"CRYSTAL COLOSSUS", "sprite":"crystal_colossus", "scale":1.14, "count":1, "hp":540, "xp":620, "gold":320,
+            "intro":"The Crystal Colossus's diamond carapace gleams—impenetrable to ordinary blows!",
+            "moves":[
+                ["Diamond Cleave",36,"dash",16,"The Colossus swings a razor blade-arm!"],
+                ["Prismatic Shatter",48,"surge",22,"Blinding refracted light builds in its core!"],
+                ["Harmonic Stasis",0,"rest",14,"Its crystal gears hum—impenetrable armor gleaming!"]
+            ]
+        }
+    }
+    echoes_party_cmds = []
+    echoes_active_member = 0
+    echoes_party_move = ""
+    echoes_lava_moat = 0
+    echoes_ward_turns = 0
+    echoes_rally_turns = 0
+    echoes_pyrope_guard = false
+    echoes_elara_guard = false
+    echoes_goldinela_guard = false
+    echoes_sacrifice_triggered = false
+    echoes_refract_charge = 0
+    echoes_refract_target = 3
+    echoes_refract_ready = false
+    echoes_enemy_max_hp = 220
+
+action echoes_begin_battle(kind):
+    encounter = kind
+    let foe = echoes_encounters[encounter]
+    mode = "battle"
+    call play_theme (encounter == "echoes_colossus" ? "eldoria_colossus_battle" : "eldoria_duel"), 0.35
+    let cnt = foe.count != null ? foe.count : 1
+    call battle_init_foe_group cnt, foe.hp
+    battle_lethal_encounter = encounter != "echoes_colossus"
+    battle_foe_agi = encounter == "echoes_colossus" ? 16 : 13
+    enemy_hp = foe.hp
+    echoes_enemy_max_hp = foe.hp
+    atb_rowan = 100
+    atb_pyrope = 76
+    atb_goldinela = 58
+    atb_elara = 42
+    atb_enemy = battle_foe_atbs.length > 0 ? battle_foe_atbs[0] : 20
+    battle_focus_zone = "commands"
+    echoes_lava_moat = 0
+    echoes_ward_turns = 0
+    echoes_rally_turns = 0
+    defending = false
+    echoes_pyrope_guard = false
+    echoes_elara_guard = false
+    echoes_goldinela_guard = false
+    echoes_sacrifice_triggered = false
+    echoes_refract_charge = 0
+    echoes_refract_ready = false
+    # Ensure Rowan enters standing; knocked-out allies stay knocked out until revived at a Shrine of Light!
+    if hp <= 0:
+        hp = max_hp
+    focus = max_focus
+    pyrope_ember = pyrope_max_ember
+    elara_focus = elara_max_focus
+    goldinela_focus = goldinela_max_focus
+    round = 1
+    selected = 0
+    direction_held = false
+    effect = ""
+    effect_ticks = 0
+    hero_move = ""
+    echoes_party_move = ""
+    battle_note = foe.intro
+    call echoes_read_intent
+    call echoes_start_member_turn 0
+    call refresh_stage
+
+action echoes_read_intent:
+    let foe = echoes_encounters[encounter]
+    let move = foe.moves[(round - 1) % foe.moves.length]
+    enemy_intent = move[0]
+    enemy_damage = move[1]
+    enemy_style = move[2]
+    windup_ticks = move[3]
+    enemy_cue = move[4]
+
+action echoes_start_member_turn(member_idx):
+    # Find next alive active party member starting at member_idx
+    let m = member_idx
+    for tries in range(0, 4):
+        if m == 0 && hp > 0:
+            echoes_active_member = 0
+            turn = "e_rowan"
+            selected = 0
+            echoes_party_cmds = echoes_refract_ready ? ["refract","strike","ice","guard","item"] : ["strike","ice","guard","heal","item"]
+            battle_note = echoes_refract_ready ? "ROWAN — REFRACT LIGHT IS CHARGED! Unleash it now!" : (encounter == "echoes_colossus" && echoes_sacrifice_triggered ? "SURVIVE! Protect Elara while Refract Light charges ("+echoes_refract_charge+"/"+echoes_refract_target+")!" : "ROWAN'S TURN · Choose a command.")
+            stop
+        if m == 1 && bound_pyrope && pyrope_hp > 0:
+            echoes_active_member = 1
+            turn = "e_pyrope"
+            selected = 0
+            echoes_party_cmds = ["lava_moat","cinder_fang","ember_guard"]
+            battle_note = (encounter == "echoes_colossus" && echoes_sacrifice_triggered && !echoes_refract_ready) ? "PYROPE — Keep Lava Moat up and survive while Elara channels ("+echoes_refract_charge+"/"+echoes_refract_target+")!" : "PYROPE'S TURN · Lava Moat, Cinder Fang, or Ember Guard."
+            stop
+        if m == 2 && elara_joined && elara_hp > 0:
+            echoes_active_member = 2
+            turn = "e_elara"
+            selected = 0
+            if encounter == "echoes_colossus" && echoes_sacrifice_triggered && !echoes_refract_ready:
+                echoes_party_cmds = ["channel_refract","bloom_mend","ward_light"]
+                battle_note = "ELARA — Use CHANNEL LIGHT ("+echoes_refract_charge+"/"+echoes_refract_target+") or heal/ward to survive!"
+            else:
+                echoes_party_cmds = ["guardian_ray","bloom_mend","ward_light"]
+                battle_note = "ELARA'S TURN · Guardian Ray, Bloom Mend (Party Heal), or Ward Light."
+            stop
+        if m == 3 && goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+            echoes_active_member = 3
+            turn = "e_goldinela"
+            selected = 0
+            echoes_party_cmds = ["royal_stinger","hive_rally","wing_guard"]
+            battle_note = "GOLDINELA'S TURN · Royal Stinger, Hive Rally (+ATK), or Wing Guard."
+            stop
+        m += 1
+        if m >= 4:
+            # All alive members have acted -> enemy turn
+            turn = "windup"
+            turn_timer = windup_ticks
+            if enemy_damage > 0:
+                battle_note = enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+            stop
+
+action echoes_choose_cmd(slot):
+    stop when mode != "battle"
+    let choosing = turn == "e_rowan" || turn == "e_pyrope" || turn == "e_elara" || turn == "e_goldinela"
+    if choosing:
+        stop when slot < 0 || slot >= echoes_party_cmds.length
+        selected = slot
+        call echoes_execute_cmd echoes_party_cmds[slot]
+        stop
+    if turn == "windup" || turn == "recover":
+        let q_m = (hp > 0 && atb_rowan >= 100) ? 0 : (bound_pyrope && pyrope_hp > 0 && atb_pyrope >= 100) ? 1 : (elara_joined && elara_hp > 0 && atb_elara >= 100) ? 2 : (goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && atb_goldinela >= 100) ? 3 : -1
+        stop when q_m < 0 || slot < 0 || slot >= echoes_party_cmds.length
+        selected = slot
+        battle_queued_actor = q_m
+        battle_queued_cmd = echoes_party_cmds[slot]
+        battle_queued_slot = slot
+        battle_focus_zone = "commands"
+        let qnames = ["Rowan","Pyrope","Elara","Goldinela"]
+        battle_note = "Queued "+qnames[q_m]+"'s action — will fire right after enemy attack!"
+        call refresh_stage
+
+action echoes_perform_cmd(cmd):
+    # Map Digit1..Digit6 shortcuts to the active party member's command slots
+    let idx = cmd == "strike" ? 0 : cmd == "ice" ? 1 : cmd == "guard" ? 2 : cmd == "heal" ? 3 : cmd == "item" ? 4 : -1
+    if idx >= 0 && idx < echoes_party_cmds.length:
+        call echoes_choose_cmd idx
+
+action echoes_execute_cmd(cmd):
+    stop when mode != "battle"
+    let rally_bonus = echoes_rally_turns > 0 ? 6 : 0
+    if turn == "e_rowan":
+        defending = false
+        if cmd == "refract":
+            call echoes_begin_cutscene "colossus_shatter"
+            stop
+        else if cmd == "strike":
+            hero_move = "slash"
+            echoes_party_move = "rowan_strike"
+            battle_note = "Rowan strikes with "+weapon_name+"!"
+        else if cmd == "ice":
+            if focus < 1:
+                call duel_note "Ice Chains need 1 Focus. Guard restores Focus."
+                stop
+            focus -= 1
+            hero_move = "ice"
+            echoes_party_move = "rowan_ice"
+            sound.play "eldoria_frost_cast"
+            battle_note = "Rowan weaves Ice Chains!"
+        else if cmd == "guard":
+            hero_move = "guard"
+            echoes_party_move = "rowan_guard"
+            defending = true
+            focus = min(max_focus, focus + 1)
+            effect = "guard"
+            effect_ticks = 14
+            battle_note = "Rowan raises their shield and restores 1 Focus."
+        else if cmd == "heal":
+            if focus < 1:
+                call duel_note "Heal needs 1 Focus."
+                stop
+            let amt = 20 + (level - 1) * 3
+            focus -= 1
+            call battle_heal_targeted_ally amt
+            hero_move = "heal"
+            echoes_party_move = "rowan_heal"
+            sound.play "eldoria_bloom_chime"
+            effect = "heal"
+            effect_ticks = 16
+            let anames = ["Rowan","Pyrope","Elara","Goldinela"]
+            battle_note = "Rowan casts Heal on "+anames[battle_target_ally]+" ("+damage_number+" HP)!"
+        else if cmd == "item":
+            let anames = ["Rowan","Pyrope","Elara","Goldinela"]
+            if hi_potions > 0:
+                hi_potions -= 1
+                call battle_heal_targeted_ally 65
+                battle_note = "Rowan gives a Dwarven Tonic to "+anames[battle_target_ally]+" ("+damage_number+" HP)!"
+            else if potions > 0:
+                potions -= 1
+                call battle_heal_targeted_ally 25
+                battle_note = "Rowan gives a Healing Potion to "+anames[battle_target_ally]+" ("+damage_number+" HP)!"
+            else if focus_salves > 0:
+                focus_salves -= 1
+                focus = max_focus
+                pyrope_ember = pyrope_max_ember
+                elara_focus = elara_max_focus
+                goldinela_focus = goldinela_max_focus
+                damage_number = "+FOC"
+                battle_note = "Aether Dew restores the entire party's Focus & Ember!"
+            else:
+                call duel_note "No provisions left! Visit Maren in Khazad-Deep."
+                stop
+            hero_move = "heal"
+            echoes_party_move = "rowan_item"
+            sound.play "eldoria_bloom_chime"
+            effect = "heal"
+            effect_ticks = 16
+        atb_rowan = 0
+        battle_focus_zone = "commands"
+        turn = "e_rowan_act"
+        turn_timer = 15
+    else if turn == "e_pyrope":
+        echoes_pyrope_guard = false
+        if cmd == "lava_moat":
+            if pyrope_ember < 1:
+                call duel_note "Lava Moat needs 1 Ember. Ember Guard restores Ember."
+                stop
+            pyrope_ember -= 1
+            echoes_lava_moat = 3
+            echoes_party_move = "pyrope_moat"
+            sound.play "eldoria_lava_moat"
+            effect = "lava_moat"
+            effect_ticks = 16
+            damage_number = "MOAT"
+            battle_note = "Pyrope erupts a Lava Moat around the company!"
+        else if cmd == "cinder_fang":
+            echoes_party_move = "pyrope_fang"
+            battle_note = "Pyrope lunges with blazing Cinder Fang!"
+        else if cmd == "ember_guard":
+            echoes_pyrope_guard = true
+            pyrope_ember = min(pyrope_max_ember, pyrope_ember + 1)
+            echoes_party_move = "pyrope_guard"
+            effect = "guard"
+            effect_ticks = 14
+            battle_note = "Pyrope shields the flank and restores 1 Ember."
+        atb_pyrope = 0
+        battle_focus_zone = "commands"
+        turn = "e_pyrope_act"
+        turn_timer = 15
+    else if turn == "e_elara":
+        echoes_elara_guard = false
+        if cmd == "channel_refract":
+            echoes_refract_charge += 1
+            echoes_party_move = "elara_channel"
+            sound.play "eldoria_relay_chime"
+            effect = "heal"
+            effect_ticks = 16
+            damage_number = echoes_refract_charge >= echoes_refract_target ? "READY!" : "CHARGE "+echoes_refract_charge+"/3"
+            if echoes_refract_charge >= echoes_refract_target:
+                echoes_refract_ready = true
+                battle_note = "Refract Light is FULLY CHARGED! Rowan—raise your shield and unleash it!"
+            else:
+                battle_note = "Elara weaves Guardian Light onto Rowan's shield! ("+echoes_refract_charge+"/"+echoes_refract_target+")"
+        else if cmd == "guardian_ray":
+            if elara_focus < 1:
+                call duel_note "Guardian Ray needs 1 Focus. Ward Light restores Focus."
+                stop
+            elara_focus -= 1
+            echoes_party_move = "elara_ray"
+            sound.play "eldoria_bloom_chime"
+            battle_note = "Elara channels a piercing beam of Guardian Light!"
+        else if cmd == "bloom_mend":
+            if elara_focus < 1:
+                call duel_note "Bloom Mend needs 1 Focus."
+                stop
+            elara_focus -= 1
+            let heal_all = 18 + floor(elara_mag * 0.65)
+            if hp > 0:
+                hp = min(max_hp, hp + heal_all)
+                call battle_flash_ally_bar 0
+            if pyrope_hp > 0:
+                pyrope_hp = min(pyrope_max_hp, pyrope_hp + heal_all)
+                call battle_flash_ally_bar 1
+            if elara_hp > 0:
+                elara_hp = min(elara_max_hp, elara_hp + heal_all)
+                call battle_flash_ally_bar 2
+            if goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+                goldinela_hp = min(goldinela_max_hp, goldinela_hp + heal_all)
+                call battle_flash_ally_bar 3
+            echoes_party_move = "elara_mend"
+            sound.play "eldoria_bloom_chime"
+            effect = "heal"
+            effect_ticks = 16
+            damage_number = "+"+heal_all
+            battle_note = "Elara's Bloom Mend restores "+heal_all+" HP to the entire party!"
+        else if cmd == "ward_light":
+            echoes_elara_guard = true
+            echoes_ward_turns = 2
+            elara_focus = min(elara_max_focus, elara_focus + 1)
+            echoes_party_move = "elara_ward"
+            effect = "guard"
+            effect_ticks = 14
+            battle_note = "Elara weaves a Ward of Light (-30% damage) and restores 1 Focus."
+        atb_elara = 0
+        battle_focus_zone = "commands"
+        turn = "e_elara_act"
+        turn_timer = 15
+    else if turn == "e_goldinela":
+        echoes_goldinela_guard = false
+        if cmd == "royal_stinger":
+            echoes_party_move = "goldinela_stinger"
+            battle_note = "Queen Goldinela dives with "+weapon_catalog[goldinela_weapon_id].name+"!"
+        else if cmd == "hive_rally":
+            if goldinela_focus < 1:
+                call duel_note "Hive Rally needs 1 Focus. Wing Guard restores Focus."
+                stop
+            goldinela_focus -= 1
+            echoes_rally_turns = 3
+            echoes_party_move = "goldinela_rally"
+            sound.play "eldoria_spell_learn"
+            effect = "guard"
+            effect_ticks = 14
+            damage_number = "+ATK"
+            battle_note = "Goldinela's Hive Rally inspires the company (+6 ATK/MAG for 3 rounds)!"
+        else if cmd == "wing_guard":
+            echoes_goldinela_guard = true
+            goldinela_focus = min(goldinela_max_focus, goldinela_focus + 1)
+            echoes_party_move = "goldinela_guard"
+            effect = "guard"
+            effect_ticks = 14
+            battle_note = "Goldinela steadies her wings and restores 1 Focus."
+        atb_goldinela = 0
+        battle_focus_zone = "commands"
+        turn = "e_goldinela_act"
+        turn_timer = 15
+    call refresh_stage
+
+action echoes_deal_enemy_damage(dmg, fx_kind):
+    let impenetrable = encounter == "echoes_colossus" && !echoes_refract_ready
+    let effective = impenetrable ? max(3, floor(dmg * 0.28)) : dmg
+    let floor_hp = impenetrable ? 1 : 0
+    if fx_kind == "ice" && battle_foe_count > 1:
+        call battle_damage_all_enemies floor(effective * 0.72), floor_hp
+    else:
+        call battle_damage_targeted_enemy effective, floor_hp
+    if impenetrable:
+        damage_number = damage_number+" GLANCE!"
+        effect = "colossus_deflect"
+        battle_note = "Glancing blow ("+damage_number+")! The Colossus's diamond armor is impenetrable!"
+    else:
+        effect = fx_kind
+    effect_ticks = 16
+
+action echoes_tick_battle(input):
+    call battle_tick_hit_bars
+    let left_cmd = input.left == true
+    let right_cmd = input.right == true
+    let up_t = input.up == true
+    let dn_t = input.down == true
+    let choosing = turn == "e_rowan" || turn == "e_pyrope" || turn == "e_elara" || turn == "e_goldinela"
+    let q_ready = (turn == "windup" || turn == "recover") ? ((hp > 0 && atb_rowan >= 100) ? 0 : (bound_pyrope && pyrope_hp > 0 && atb_pyrope >= 100) ? 1 : (elara_joined && elara_hp > 0 && atb_elara >= 100) ? 2 : (goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && atb_goldinela >= 100) ? 3 : -1) : -1
+    if q_ready >= 0 && echoes_party_cmds.length == 0:
+        if q_ready == 0:
+            echoes_party_cmds = echoes_refract_ready ? ["refract","strike","ice","guard","item"] : ["strike","ice","guard","heal","item"]
+        else if q_ready == 1:
+            echoes_party_cmds = ["lava_moat","cinder_fang","ember_guard"]
+        else if q_ready == 2:
+            echoes_party_cmds = (encounter == "echoes_colossus" && echoes_sacrifice_triggered && !echoes_refract_ready) ? ["channel_refract","bloom_mend","ward_light"] : ["guardian_ray","bloom_mend","ward_light"]
+        else:
+            echoes_party_cmds = ["royal_stinger","hive_rally","wing_guard"]
+    if (choosing || q_ready >= 0) && !direction_held && echoes_party_cmds.length > 0:
+        if battle_focus_zone == "commands":
+            if up_t:
+                let cur_c = echoes_party_cmds[selected]
+                if (turn == "e_rowan" || q_ready == 0) && (cur_c == "heal" || cur_c == "item"):
+                    call battle_pick_most_injured_ally
+                    battle_focus_zone = "allies"
+                else:
+                    battle_focus_zone = "enemies"
+            else if left_cmd || right_cmd:
+                selected = clamp(selected + (right_cmd ? 1 : 0) - (left_cmd ? 1 : 0), 0, echoes_party_cmds.length - 1)
+                let cur_c = echoes_party_cmds[selected]
+                if cur_c == "heal" || cur_c == "item":
+                    call battle_pick_most_injured_ally
+        else if battle_focus_zone == "enemies":
+            if dn_t:
+                battle_focus_zone = "commands"
+            else if left_cmd || right_cmd:
+                if battle_foe_count > 1:
+                    call battle_cycle_enemy_target (right_cmd ? 1 : -1)
+                    let thp = battle_target_enemy < battle_foe_hps.length ? battle_foe_hps[battle_target_enemy] : enemy_hp
+                    battle_note = "Selected Foe #"+(battle_target_enemy+1)+" ("+thp+" HP)."
+        else:
+            if dn_t:
+                battle_focus_zone = "commands"
+            else if left_cmd || right_cmd:
+                call battle_cycle_ally_target (right_cmd ? 1 : -1)
+                let anames = ["Rowan","Pyrope","Elara","Goldinela"]
+                battle_note = "Selected Ally: "+anames[battle_target_ally]+"."
+    direction_held = left_cmd || right_cmd || up_t || dn_t
+    if effect_ticks > 0:
+        effect_ticks -= 1
+    let r_rate = clamp(2.4 + agi * 0.28, 3.0, 9.6) * 0.75
+    let p_rate = clamp(2.4 + pyrope_agi * 0.28, 3.0, 9.8) * 0.75
+    let e_rate = clamp(2.4 + elara_agi * 0.28, 3.0, 9.5) * 0.75
+    let g_rate = clamp(2.4 + goldinela_agi * 0.28, 3.0, 9.8) * 0.75
+    let f_scale = 1 + max(0, battle_foe_count - 1) * 0.28
+    let f_rate = clamp((2.0 + battle_foe_agi * 0.24) / f_scale, 1.4, 7.2) * 0.75
+    # Active ATB: all other living allies and all individual enemies continue charging while choosing!
+    if choosing:
+        if hp > 0 && turn != "e_rowan":
+            atb_rowan = min(100, atb_rowan + r_rate)
+        if bound_pyrope && pyrope_hp > 0 && turn != "e_pyrope":
+            atb_pyrope = min(100, atb_pyrope + p_rate)
+        if elara_joined && elara_hp > 0 && turn != "e_elara":
+            atb_elara = min(100, atb_elara + e_rate)
+        if goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && turn != "e_goldinela":
+            atb_goldinela = min(100, atb_goldinela + g_rate)
+        call battle_tick_foe_atbs f_rate
+        call battle_find_ready_enemy
+        if battle_acting_enemy >= 0:
+            call battle_reset_enemy_atb battle_acting_enemy
+            turn = "windup"
+            turn_timer = windup_ticks
+            if enemy_damage > 0:
+                battle_note = battle_foe_count > 1 ? "Foe #"+(battle_acting_enemy+1)+": "+enemy_cue : enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+        stop
+    if turn == "e_atb":
+        if hp > 0:
+            atb_rowan = min(100, atb_rowan + r_rate)
+        if bound_pyrope && pyrope_hp > 0:
+            atb_pyrope = min(100, atb_pyrope + p_rate)
+        if elara_joined && elara_hp > 0:
+            atb_elara = min(100, atb_elara + e_rate)
+        if goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+            atb_goldinela = min(100, atb_goldinela + g_rate)
+        call battle_tick_foe_atbs f_rate
+        call battle_find_ready_enemy
+        if hp > 0 && atb_rowan >= 100:
+            battle_focus_zone = "commands"
+            call echoes_start_member_turn 0
+        else if bound_pyrope && pyrope_hp > 0 && atb_pyrope >= 100:
+            battle_focus_zone = "commands"
+            call echoes_start_member_turn 1
+        else if elara_joined && elara_hp > 0 && atb_elara >= 100:
+            battle_focus_zone = "commands"
+            call echoes_start_member_turn 2
+        else if goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && atb_goldinela >= 100:
+            battle_focus_zone = "commands"
+            call echoes_start_member_turn 3
+        else if battle_acting_enemy >= 0:
+            call battle_reset_enemy_atb battle_acting_enemy
+            turn = "windup"
+            turn_timer = windup_ticks
+            if enemy_damage > 0:
+                battle_note = battle_foe_count > 1 ? "Foe #"+(battle_acting_enemy+1)+": "+enemy_cue : enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+        stop
+    turn_timer -= 1
+    let rally_bonus = echoes_rally_turns > 0 ? 6 : 0
+    if turn_timer == 8:
+        if turn == "e_rowan_act":
+            if echoes_party_move == "refract":
+                enemy_hp = 0
+                damage_number = "SHATTER!"
+                effect = "ice"
+                effect_ticks = 22
+                battle_note = "Refracted solar light shatters the Crystal Colossus's core!"
+            else if echoes_party_move == "rowan_strike":
+                call echoes_deal_enemy_damage atk + rally_bonus, "slash"
+                sound.play "eldoria_blade_hit"
+            else if echoes_party_move == "rowan_ice":
+                call echoes_deal_enemy_damage mag + rally_bonus + 4, "ice"
+                sound.play "eldoria_frost_impact"
+        else if turn == "e_pyrope_act":
+            if echoes_party_move == "pyrope_fang":
+                call echoes_deal_enemy_damage pyrope_atk + floor(pyrope_mag * 0.35) + rally_bonus, "cinder"
+                sound.play "eldoria_blade_hit"
+        else if turn == "e_elara_act":
+            if echoes_party_move == "elara_ray":
+                call echoes_deal_enemy_damage elara_mag + rally_bonus + 6, "ice"
+                sound.play "eldoria_frost_impact"
+        else if turn == "e_goldinela_act":
+            if echoes_party_move == "goldinela_stinger":
+                call echoes_deal_enemy_damage goldinela_atk + rally_bonus + 5, "slash"
+                sound.play "eldoria_blade_hit"
+    stop when turn_timer > 0
+    # Trigger Goldinela's sacrifice after the party experiences its impenetrability (Round >= 3 or HP <= 78%)
+    if encounter == "echoes_colossus" && !echoes_sacrifice_triggered && (round >= 3 || enemy_hp <= floor(echoes_enemy_max_hp * 0.78)):
+        echoes_sacrifice_triggered = true
+        echoes_refract_charge = 0
+        echoes_refract_ready = false
+        goldinela_fallen = true
+        goldinela_hp = 0
+        call open_dialogue echoes_sacrifice_lines, "echoes_goldinela_fall"
+        stop
+    if enemy_hp <= 0 && turn != "victory":
+        turn = "victory"
+        turn_timer = 16
+        battle_note = encounter == "echoes_colossus" ? "The Crystal Colossus dissolves into sparkling starlight!" : "Victory! The company stands triumphant!"
+        stop
+    if turn == "e_rowan_act" || turn == "e_pyrope_act" || turn == "e_elara_act" || turn == "e_goldinela_act":
+        turn = "e_atb"
+        stop
+    if turn == "windup":
+        atb_enemy = 0
+        call echoes_enemy_turn
+        stop
+    if turn == "victory":
+        call echoes_finish_battle
+        stop
+    # If Rowan falls, it is Game Over (returns to last Shrine of Light save)!
+    if hp <= 0:
+        mode = "defeat"
+        current_score = ""
+        music.stop()
+        stop
+    if echoes_lava_moat > 0:
+        echoes_lava_moat -= 1
+    if echoes_ward_turns > 0:
+        echoes_ward_turns -= 1
+    if echoes_rally_turns > 0:
+        echoes_rally_turns -= 1
+    round += 1
+    call echoes_read_intent
+    if battle_queued_cmd != "":
+        let q_act = battle_queued_actor
+        let q_c = battle_queued_cmd
+        battle_queued_actor = -1
+        battle_queued_cmd = ""
+        battle_queued_slot = -1
+        if q_act == 0 && hp > 0 && atb_rowan >= 100:
+            call echoes_start_member_turn 0
+            call echoes_execute_cmd q_c
+            stop
+        else if q_act == 1 && bound_pyrope && pyrope_hp > 0 && atb_pyrope >= 100:
+            call echoes_start_member_turn 1
+            call echoes_execute_cmd q_c
+            stop
+        else if q_act == 2 && elara_joined && elara_hp > 0 && atb_elara >= 100:
+            call echoes_start_member_turn 2
+            call echoes_execute_cmd q_c
+            stop
+        else if q_act == 3 && goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && atb_goldinela >= 100:
+            call echoes_start_member_turn 3
+            call echoes_execute_cmd q_c
+            stop
+    turn = "e_atb"
+
+action echoes_enemy_turn:
+    turn = "recover"
+    turn_timer = 18
+    if enemy_damage == 0:
+        battle_note = enemy_cue
+        stop
+    let mult = 1.0
+    if echoes_lava_moat > 0:
+        mult = mult * 0.72
+    if echoes_ward_turns > 0:
+        mult = mult * 0.72
+    if battle_foe_count > 1:
+        mult = mult / (1 + (battle_foe_count - 1) * 0.22)
+    let base_dmg = floor(enemy_damage * mult)
+    if enemy_style == "surge":
+        # Hits whole party for reduced spread damage
+        let r_d = max(1, floor((base_dmg - floor(def * 0.5)) * (defending ? 0.35 : 0.72)))
+        let p_d = max(1, floor((base_dmg - floor(pyrope_def * 0.5)) * (echoes_pyrope_guard ? 0.35 : 0.72)))
+        let e_d = max(1, floor((base_dmg - floor(elara_def * 0.5)) * (echoes_elara_guard ? 0.35 : 0.72)))
+        let g_d = max(1, floor((base_dmg - floor(goldinela_def * 0.5)) * (echoes_goldinela_guard ? 0.35 : 0.72)))
+        if hp > 0:
+            hp = max(0, hp - r_d)
+            call battle_trigger_ally_hit 0, (hp == 0)
+        if pyrope_hp > 0:
+            pyrope_hp = max(0, pyrope_hp - p_d)
+            call battle_trigger_ally_hit 1, (pyrope_hp == 0)
+        if elara_joined && elara_hp > 0:
+            elara_hp = max(0, elara_hp - e_d)
+            call battle_trigger_ally_hit 2, (elara_hp == 0)
+        if goldinela_joined && !goldinela_fallen && goldinela_hp > 0:
+            goldinela_hp = max(0, goldinela_hp - g_d)
+            call battle_trigger_ally_hit 3, (goldinela_hp == 0)
+        damage_number = "-"+r_d+" ALL"
+        effect = "inferno"
+        effect_ticks = 16
+        battle_note = enemy_intent+" sweeps the entire company!"
+    else:
+        # Targets an alive party member cycling by round
+        let target = (round - 1) % 4
+        if target == 3 && (!goldinela_joined || goldinela_fallen || goldinela_hp <= 0):
+            target = 0
+        if target == 2 && (!elara_joined || elara_hp <= 0):
+            target = 0
+        if target == 1 && (!bound_pyrope || pyrope_hp <= 0):
+            target = 0
+        if target == 0 && hp <= 0:
+            target = pyrope_hp > 0 ? 1 : (elara_hp > 0 ? 2 : 3)
+        if target == 0:
+            let dealt = max(1, floor((base_dmg - floor(def * 0.55)) * (defending ? 0.35 : 1.0)))
+            hp = max(0, hp - dealt)
+            call battle_trigger_ally_hit 0, (hp == 0)
+            damage_number = "-"+dealt
+            battle_note = enemy_intent+" hits Rowan for "+dealt+" damage!"
+        else if target == 1:
+            let dealt = max(1, floor((base_dmg - floor(pyrope_def * 0.55)) * (echoes_pyrope_guard ? 0.35 : 1.0)))
+            pyrope_hp = max(0, pyrope_hp - dealt)
+            call battle_trigger_ally_hit 1, (pyrope_hp == 0)
+            damage_number = "-"+dealt
+            battle_note = pyrope_hp == 0 ? "Pyrope is knocked out!" : enemy_intent+" hits Pyrope for "+dealt+" damage!"
+        else if target == 2:
+            let dealt = max(1, floor((base_dmg - floor(elara_def * 0.55)) * (echoes_elara_guard ? 0.35 : 1.0)))
+            elara_hp = max(0, elara_hp - dealt)
+            call battle_trigger_ally_hit 2, (elara_hp == 0)
+            damage_number = "-"+dealt
+            battle_note = elara_hp == 0 ? "Elara is knocked out!" : enemy_intent+" hits Elara for "+dealt+" damage!"
+        else:
+            let dealt = max(1, floor((base_dmg - floor(goldinela_def * 0.55)) * (echoes_goldinela_guard ? 0.35 : 1.0)))
+            goldinela_hp = max(0, goldinela_hp - dealt)
+            call battle_trigger_ally_hit 3, (goldinela_hp == 0)
+            damage_number = "-"+dealt
+            battle_note = goldinela_hp == 0 ? "Goldinela is knocked out!" : enemy_intent+" hits Goldinela for "+dealt+" damage!"
+        effect = "claw"
+        effect_ticks = 16
+
+action echoes_finish_battle:
+    let foe = echoes_encounters[encounter]
+    call open_victory_screen foe.name, foe.xp, foe.gold, "echoes_finish"
+
+action echoes_finish_after_victory:
+    call echoes_play_field_theme 0.7
+    if encounter == "echoes_beetle":
+        echoes_beetle_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_wraith":
+        echoes_wraith_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_golem":
+        echoes_golem_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_stalker":
+        echoes_stalker_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_mire_pack":
+        echoes_mire_pack_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_bog_swarm":
+        echoes_bog_swarm_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_peat_pack":
+        echoes_peat_pack_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_fen_horde":
+        echoes_fen_horde_cleared = true
+        call open_dialogue echoes_battle_victory_lines, "field"
+    else if encounter == "echoes_colossus":
+        echoes_colossus_cleared = true
+        has_soul_compass = true
+        call open_dialogue echoes_colossus_victory_lines, "echoes_chapter_end"
+
+action echoes_battle_click(x, y):
+    let q_ok = (turn == "windup" || turn == "recover") && ((hp > 0 && atb_rowan >= 100) || (bound_pyrope && pyrope_hp > 0 && atb_pyrope >= 100) || (elara_joined && elara_hp > 0 && atb_elara >= 100) || (goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && atb_goldinela >= 100))
+    stop when turn != "e_rowan" && turn != "e_pyrope" && turn != "e_elara" && turn != "e_goldinela" && !q_ok
+    # Click party HUD card to target ally for Heal / Provision
+    if x >= 22 && x <= 528 && y >= 18 && y <= 116:
+        let col = x >= 274 ? 1 : 0
+        let row = y >= 68 ? 1 : 0
+        let idx = row * 2 + col
+        let ok = (idx == 0 && hp > 0) || (idx == 1 && bound_pyrope && pyrope_hp > 0) || (idx == 2 && elara_joined && elara_hp > 0) || (idx == 3 && goldinela_joined && !goldinela_fallen && goldinela_hp > 0)
+        if ok:
+            battle_target_ally = idx
+            battle_focus_zone = "allies"
+            let anames = ["Rowan","Pyrope","Elara","Goldinela"]
+            battle_note = "Selected Ally: "+anames[idx]+" (for Heal / Provision)."
+            call refresh_stage
+            stop
+    # Tap party member sprites directly to select ally
+    if x >= 90 && x <= 380 && y >= 240 && y <= 410:
+        let ax = [258, 326, 134, 184]
+        let ay = [344, 382, 314, 396]
+        let aok = [hp > 0, bound_pyrope && pyrope_hp > 0, elara_joined && elara_hp > 0, goldinela_joined && !goldinela_fallen && goldinela_hp > 0]
+        let anames = ["Rowan","Pyrope","Elara","Goldinela"]
+        for i in range(0, 4):
+            if aok[i] && abs(x - ax[i]) < 36 && abs(y - ay[i]) < 48:
+                battle_target_ally = i
+                battle_focus_zone = "allies"
+                battle_note = "Selected Ally: "+anames[i]+"."
+                call refresh_stage
+                stop
+    # Click any living enemy in the pack to lock enemy target
+    if x >= 520 && y >= 220 && y <= 415:
+        if battle_foe_count == 1:
+            battle_target_enemy = 0
+            battle_focus_zone = "enemies"
+            call refresh_stage
+            stop
+        let gx = [586, 654, 722, 790, 616, 686, 756, 824]
+        let gy = [322, 358, 326, 362, 394, 386, 398, 344]
+        for i in range(0, battle_foe_hps.length):
+            if battle_foe_hps[i] > 0 && abs(x - gx[i]) < 36 && abs(y - gy[i]) < 42:
+                battle_target_enemy = i
+                battle_focus_zone = "enemies"
+                battle_note = "Selected: "+echoes_encounters[encounter].name+" #"+(i+1)+" ("+battle_foe_hps[i]+" HP)"
+                call refresh_stage
+                stop
+    if y >= 471 && y <= 513 && x >= 40 && x < 920 && echoes_party_cmds.length > 0:
+        battle_focus_zone = "commands"
+        let span = floor(890 / echoes_party_cmds.length)
+        let slot = floor((x - 40) / span)
+        if slot >= 0 && slot < echoes_party_cmds.length:
+            call echoes_choose_cmd slot
+
+action echoes_animate_battle:
+    let bob = sin(clock * 6) * 3.5
+    let act_p = (turn == "e_rowan_act" || turn == "e_pyrope_act" || turn == "e_elara_act" || turn == "e_goldinela_act") ? clamp((15 - turn_timer) / 15, 0, 1) : 0
+    let arc = sin(act_p * 180)
+    let recoil = turn == "recover" ? turn_timer / 18 : 0
+    let hit = (turn == "recover" && enemy_damage > 0) ? sin(recoil * 90) : 0
+    # Rowan full overhead sword swing & dash animation (matching Prologue/Chapter 1)
+    let r_strike = turn == "e_rowan_act" && echoes_party_move == "rowan_strike"
+    let r_cast = turn == "e_rowan_act" && (echoes_party_move == "rowan_ice" || echoes_party_move == "rowan_heal")
+    let r_atk = r_strike ? arc : 0
+    let r_arm = r_strike ? (-2.35 + act_p * 4.65) : r_cast ? (-1.6 * arc) : (defending ? -0.62 : -0.16)
+    let r_lean = r_atk * 0.22 - hit * (defending ? 0.08 : 0.22)
+    let r_x = 258 + r_atk * 285 - hit * (defending ? 7 : 18)
+    # Pyrope full diagonal trot dash & leaping fiery pounce
+    let p_strike = turn == "e_pyrope_act" && echoes_party_move == "pyrope_fang"
+    let p_moat = turn == "e_pyrope_act" && echoes_party_move == "pyrope_moat"
+    let p_atk = p_strike ? arc : 0
+    let p_x = 326 + p_atk * 245 - hit * 12
+    let p_y = 382 - p_atk * 34 - (p_moat ? arc * 22 : 0)
+    # Elara full levitation glide & staff cast lean
+    let e_cast = turn == "e_elara_act" && (echoes_party_move == "elara_ray" || echoes_party_move == "elara_mend" || echoes_party_move == "elara_ward" || echoes_party_move == "elara_channel")
+    let e_atk = e_cast ? arc : 0
+    let e_x = 134 + e_atk * 68 - hit * 10
+    let e_y = 314 - e_atk * 22 + bob * 0.4
+    # Queen Goldinela full soaring winged dive-charge
+    let g_strike = turn == "e_goldinela_act" && echoes_party_move == "goldinela_stinger"
+    let g_rally = turn == "e_goldinela_act" && echoes_party_move == "goldinela_rally"
+    let g_atk = g_strike ? arc : 0
+    let g_x = 184 + g_atk * 340 - hit * 10
+    let g_y = 396 - (g_strike ? (sin(act_p * 180) * 68 + (act_p < 0.45 ? act_p * 60 : 0)) : g_rally ? arc * 36 : 0)
+    # Draw all 4 party members in battle formation (with animated fall to ground & KO poses)
+    if elara_joined:
+        if elara_hp > 0:
+            let ef = battle_ally_flash_ticks.length > 2 ? battle_ally_flash_ticks[2] : 0
+            let e_fa = ef > 0 && ef % 2 == 1 ? 0.35 : 1
+            actors.push({"sprite":"shadow","x":e_x,"y":318,"sx":0.85,"sy":0.52,"alpha":0.42})
+            actors.push({"sprite":"elara","x":e_x,"y":e_y,"scale":1.14,"rot":e_atk * 0.08,"flip_x":false,"alpha":e_fa})
+        else:
+            let ef_p = battle_ally_fall_ticks.length > 2 ? clamp(battle_ally_fall_ticks[2] / 18, 0, 1) : 1
+            actors.push({"sprite":"shadow","x":134,"y":334,"sx":1.0,"sy":0.42,"alpha":0.35})
+            actors.push({"sprite":"elara","x":134 - ef_p * 14,"y":314 + ef_p * 24,"scale":1.1,"rot":-ef_p * 1.48,"flip_x":false,"alpha":0.78})
+    if goldinela_joined && !goldinela_fallen:
+        if goldinela_hp > 0:
+            call pose_goldinela g_x, g_y, 0.82, false, g_strike || g_rally ? 1 : 0.25, (clock * (g_strike ? 28 : 16)) % 360
+        else:
+            let gf_p = battle_ally_fall_ticks.length > 3 ? clamp(battle_ally_fall_ticks[3] / 18, 0, 1) : 1
+            if gf_p < 0.55:
+                call pose_goldinela 184 - gf_p * 18, 396 + gf_p * 10, 0.82, false, 0, 0
+            else:
+                actors.push({"sprite":"goldinela/fallen","x":168,"y":404,"scale":0.82,"flip_x":true,"alpha":0.82})
+    else if encounter == "echoes_colossus" && goldinela_fallen:
+        actors.push({"sprite":"goldinela/fallen","x":164,"y":404,"scale":0.84,"flip_x":true})
+    if hp > 0:
+        call pose_rowan {"x":r_x,"y":344 - r_atk * 8,"scale":1.3,"look":"side","flip":false,
+            "gait":0,"phase":0,"stride":r_atk,"bob":r_atk * 10,"lean":r_lean,
+            "arm":r_arm,"shield":defending ? 1.15 : 0,"sword":!r_cast}
+    else:
+        let rf_p = battle_ally_fall_ticks.length > 0 ? clamp(battle_ally_fall_ticks[0] / 18, 0, 1) : 1
+        if rf_p < 0.55:
+            call pose_rowan {"x":258 - rf_p * 22,"y":344 + rf_p * 10,"scale":1.3,"look":"side","flip":false,
+                "gait":0,"phase":0,"stride":rf_p * 1.4,"bob":0,"lean":-rf_p * 1.1,"arm":0.5,"shield":0.2,"sword":false}
+        else:
+            actors.push({"sprite":"rowan/fallen","x":236,"y":356,"scale":1.26})
+    if bound_pyrope:
+        if pyrope_hp > 0:
+            let pf = battle_ally_flash_ticks.length > 1 ? battle_ally_flash_ticks[1] : 0
+            let p_fa = pf > 0 && pf % 2 == 1 ? 0.35 : 1
+            call pose_pyrope {"x":p_x,"y":p_y,"scale":0.98,"face":1,"gait":p_strike ? 1 : 0,"phase":(clock * (p_strike ? 28 : 14)) % 360,"alpha":p_fa}
+        else:
+            let pf_p = battle_ally_fall_ticks.length > 1 ? clamp(battle_ally_fall_ticks[1] / 18, 0, 1) : 1
+            actors.push({"sprite":"shadow","x":318,"y":394,"sx":1.05,"sy":0.42,"alpha":0.35})
+            actors.push({"sprite":"pyrope/body","x":326 - pf_p * 12,"y":382 + pf_p * 12,"scale":0.94,"rot":-pf_p * 1.38,"flip_x":false,"alpha":0.76})
+    # Draw enemy pack (4 to 8 enemies in Chapter 2, or 1 towering Crystal Colossus)
+    let foe = echoes_encounters[encounter]
+    let e_prog = turn == "windup" ? 1 - turn_timer / max(1, windup_ticks) : 0
+    let e_dash = turn == "windup" ? pow(max(0, e_prog - 0.28) / 0.72, 2) : (turn == "recover" ? recoil * recoil : 0)
+    let fade = turn == "victory" ? turn_timer / 16 : 1
+    let cnt = foe.count != null ? foe.count : 1
+    if cnt == 1:
+        if enemy_hp > 0 || turn != "victory":
+            let cf = battle_foe_flash_ticks.length > 0 ? battle_foe_flash_ticks[0] : 0
+            let c_fa = cf > 0 && cf % 2 == 1 ? 0.4 : 1
+            actors.push({"sprite":foe.sprite,"x":706 - 140 * e_dash,"y":356 + bob * 0.6,"scale":foe.scale,"flip_x":true,"alpha":clamp(fade * c_fa, 0, 1)})
+    else:
+        let gx = [586, 654, 722, 790, 616, 686, 756, 824]
+        let gy = [322, 358, 326, 362, 394, 386, 398, 344]
+        for i in range(0, cnt):
+            let fhp = i < battle_foe_hps.length ? battle_foe_hps[i] : enemy_hp
+            let diss = i < battle_foe_dissolve_ticks.length ? battle_foe_dissolve_ticks[i] : 0
+            if fhp > 0 || diss > 0:
+                let f_bob = sin(clock * 7 + i * 47) * 4.5
+                let is_actor = fhp > 0 && i == battle_acting_enemy
+                let d_off = is_actor ? ((enemy_style == "dash" ? 165 : 60) * e_dash) : 0
+                let ff = i < battle_foe_flash_ticks.length ? battle_foe_flash_ticks[i] : 0
+                let f_fa = ff > 0 && ff % 2 == 1 ? 0.35 : 1
+                let d_alpha = fhp > 0 ? fade : (diss / 24)
+                let d_rise = fhp > 0 ? 0 : (1 - diss / 24) * 24
+                actors.push({"sprite":foe.sprite,"x":gx[i] - d_off,"y":gy[i] + f_bob - d_rise,"scale":foe.scale * (0.96 - (i % 3) * 0.04),"flip_x":true,"alpha":clamp(d_alpha * f_fa, 0, 1)})
+
+action echoes_draw_battle_effects:
+    if echoes_lava_moat > 0:
+        effects.push({"kind":"ellipse","x":248,"y":386,"rx":156,"ry":24,"stroke":"#ff8e3c","width":3,"alpha":0.72})
+        effects.push({"kind":"ellipse","x":248,"y":386,"rx":142,"ry":19,"stroke":"#ffe07a","width":1.6,"alpha":0.55})
+    if echoes_ward_turns > 0:
+        effects.push({"kind":"ellipse","x":240,"y":356,"rx":168,"ry":62,"stroke":"#9ef5d8","width":2,"alpha":0.42})
+    # Shimmering impenetrable prismatic barrier around the Crystal Colossus until Goldinela jams its joints
+    if encounter == "echoes_colossus" && enemy_hp > 0:
+        let pulse = 0.55 + sin(clock * 7) * 0.3
+        if !echoes_refract_ready:
+            effects.push({"kind":"ring","x":706,"y":286,"r":108 + pulse * 6,"stroke":"#a8eeff","width":3.2,"alpha":0.62})
+            effects.push({"kind":"ring","x":706,"y":286,"r":94 - pulse * 4,"stroke":"#ffffff","width":1.6,"alpha":0.42})
+            effects.push({"kind":"ellipse","x":706,"y":358,"rx":112,"ry":22,"stroke":"#7cd6ff","width":2.2,"alpha":0.5})
+        else:
+            # Cracked golden opening after Goldinela's sacrifice
+            effects.push({"kind":"ring","x":706,"y":286,"r":96 + pulse * 14,"stroke":"#ffe078","width":3.6,"alpha":0.78})
+            effects.push({"kind":"line","x1":640,"y1":230,"x2":772,"y2":340,"stroke":"#fff4b8","width":2.2,"alpha":0.7})
+            effects.push({"kind":"line","x1":768,"y1":232,"x2":644,"y2":338,"stroke":"#ffbe5c","width":2,"alpha":0.65})
+        # Show growing Guardian Light refraction charge between Elara, Pyrope, and Rowan's shield
+        if echoes_sacrifice_triggered && echoes_refract_charge > 0:
+            let c_ratio = min(1, echoes_refract_charge / echoes_refract_target)
+            effects.push({"kind":"line","x1":154,"y1":290,"x2":284,"y2":316,"stroke":"#9ef5e8","width":2 + c_ratio * 5,"alpha":0.35 + c_ratio * 0.5})
+            effects.push({"kind":"ring","x":284,"y":316,"r":14 + c_ratio * 18 + pulse * 5,"stroke":echoes_refract_ready ? "#ffe478" : "#9ef5ff","width":2.4,"alpha":0.55 + c_ratio * 0.4})
+        if goldinela_fallen:
+            for i in range(0, 6):
+                let ry = (clock * 1.3 + i * 17) % 62
+                let ex = 126 + (i * 19) % 72 + sin(clock * 4 + i * 29) * 4
+                effects.push({"kind":"circle","x":ex,"y":392 - ry,"r":1.5,"fill":i % 2 == 0 ? "#ffe694" : "#ffad4c","alpha":(1 - ry / 62) * 0.72})
+    # Hit flashes, lethal dissolve particles, KO tags, and floating HP bars
+    let ax_bar = [258, 326, 134, 184]
+    let ay_bar = [276, 328, 250, 324]
+    let ahps = [hp, pyrope_hp, elara_hp, goldinela_hp]
+    let amhps = [max_hp, pyrope_max_hp, elara_max_hp, goldinela_max_hp]
+    let ajoined = [true, bound_pyrope, elara_joined, goldinela_joined && !goldinela_fallen]
+    for i in range(0, 4):
+        if i < battle_ally_flash_ticks.length && battle_ally_flash_ticks[i] > 0:
+            call draw_hit_flash_fx ax_bar[i], ay_bar[i] + 46, battle_ally_flash_ticks[i], "#ff8678"
+        if i < battle_ally_hit_ticks.length && battle_ally_hit_ticks[i] > 0:
+            call draw_floating_hp_bar ax_bar[i], ay_bar[i], ahps[i], amhps[i], battle_ally_hit_ticks[i], "#8bd09d"
+        if i > 0 && ajoined[i] && ahps[i] <= 0:
+            effects.push({"kind":"text","x":ax_bar[i],"y":ay_bar[i] + 18,"text":"KO","size":12,"align":"center","fill":"#ff9a8a","alpha":0.9})
+    let gx_bar = [586, 654, 722, 790, 616, 686, 756, 824]
+    let gy_bar = [322, 358, 326, 362, 394, 386, 398, 344]
+    if battle_foe_count == 1:
+        if battle_foe_flash_ticks.length > 0 && battle_foe_flash_ticks[0] > 0:
+            call draw_hit_flash_fx 706, 320, battle_foe_flash_ticks[0], "#ffd98a"
+        if battle_foe_hit_ticks.length > 0 && battle_foe_hit_ticks[0] > 0 && battle_foe_hps.length > 0:
+            call draw_floating_hp_bar 706, 218, battle_foe_hps[0], battle_foe_max_hps[0], battle_foe_hit_ticks[0], "#78ccf0"
+    else:
+        for i in range(0, battle_foe_hit_ticks.length):
+            if i < 8:
+                if i < battle_foe_flash_ticks.length && battle_foe_flash_ticks[i] > 0:
+                    call draw_hit_flash_fx gx_bar[i], gy_bar[i] - 8, battle_foe_flash_ticks[i], "#ffd98a"
+                if i < battle_foe_dissolve_ticks.length && battle_foe_dissolve_ticks[i] > 0:
+                    call draw_dissolve_fx gx_bar[i], gy_bar[i] - 8, battle_foe_dissolve_ticks[i], "#9eeeff"
+                if battle_foe_hit_ticks[i] > 0 && i < battle_foe_hps.length:
+                    call draw_floating_hp_bar gx_bar[i], gy_bar[i] - 46, battle_foe_hps[i], battle_foe_max_hps[i], battle_foe_hit_ticks[i], "#78ccf0"
+    # Multi-enemy target reticle with accessible focus highlight
+    let focused_e = battle_focus_zone == "enemies"
+    let focused_a = battle_focus_zone == "allies"
+    if (turn == "e_rowan" || turn == "e_pyrope" || turn == "e_elara" || turn == "e_goldinela"):
+        let ti = clamp(battle_target_enemy, 0, max(0, battle_foe_hps.length - 1))
+        if battle_foe_count == 1 && enemy_hp > 0 && !focused_a:
+            let tp = 0.65 + sin(clock * 10) * 0.35
+            effects.push({"kind":"ellipse","x":706,"y":372,"rx":64 + tp * 5,"ry":16 + tp * 2,"stroke":"#ffe48f","width":focused_e ? 3.2 : 2.0,"alpha":focused_e ? 0.96 : 0.72})
+            effects.push({"kind":"text","x":706,"y":204,"text":focused_e ? "▼ TARGET [ENTER]" : "▼ TARGET","size":12,"align":"center","fill":"#ffe89e","alpha":0.95})
+        else if battle_foe_count > 1 && ti < battle_foe_hps.length && battle_foe_hps[ti] > 0:
+            let tp = 0.65 + sin(clock * 10) * 0.35
+            effects.push({"kind":"ellipse","x":gx_bar[ti],"y":gy_bar[ti] + 20,"rx":32 + tp * 4,"ry":10 + tp * 2,"stroke":"#ffe48f","width":focused_e ? 3.2 : 2.0,"alpha":focused_e ? 0.96 : 0.78})
+            effects.push({"kind":"text","x":gx_bar[ti],"y":gy_bar[ti] - 58,"text":focused_e ? "▼ #"+(ti+1)+" [ENTER]" : "▼ #"+(ti+1),"size":11,"align":"center","fill":"#ffe89e","alpha":0.95})
+    # Ally heal reticle when focused on allies or hovering Heal/Provision
+    if focused_a || (turn == "e_rowan" && selected < echoes_party_cmds.length && (echoes_party_cmds[selected] == "heal" || echoes_party_cmds[selected] == "item")):
+        let ai = clamp(battle_target_ally, 0, 3)
+        let tp = 0.65 + sin(clock * 10) * 0.35
+        effects.push({"kind":"ellipse","x":ax_bar[ai],"y":ay_bar[ai] + 74,"rx":30 + tp * 4,"ry":9 + tp * 2,"stroke":"#98f5b4","width":focused_a ? 3.2 : 2.0,"alpha":focused_a ? 0.96 : 0.78})
+        effects.push({"kind":"text","x":ax_bar[ai],"y":ay_bar[ai] - 10,"text":focused_a ? "▼ HEAL [ENTER]" : "▼ HEAL","size":11,"align":"center","fill":"#98f5b4","alpha":0.95})
+    # Active spell cast trails for Elara's Guardian Ray & Rowan's Ice Chains
+    if turn == "e_elara_act" && echoes_party_move == "elara_ray" && turn_timer > 4 && turn_timer < 12:
+        effects.push({"kind":"line","x1":196,"y1":286,"x2":686,"y2":334,"stroke":"#9ef5d8","width":14,"alpha":0.72})
+        effects.push({"kind":"line","x1":196,"y1":286,"x2":686,"y2":334,"stroke":"#ffffff","width":6,"alpha":0.92})
+    if turn == "e_rowan_act" && echoes_party_move == "rowan_ice" && turn_timer > 8:
+        call draw_frost_cast
+    if effect_ticks > 0:
+        let age = 1 - effect_ticks / 16
+        let tx = (effect == "claw" || effect == "inferno" || effect == "guard" || effect == "heal") ? 260 : 684
+        let ty = 326
+        let col = effect == "colossus_deflect" ? "#d6f6ff" : effect == "ice" ? "#a6f0ff" : effect == "cinder" ? "#ff9848" : effect == "heal" ? "#98f0b0" : effect == "guard" ? "#9ad8f0" : "#ffdf8c"
+        if effect == "colossus_deflect":
+            effects.push({"kind":"ring","x":tx,"y":ty - 20,"r":24 + age * 72,"stroke":"#ffffff","width":4.2 * (1 - age),"alpha":1 - age})
+            effects.push({"kind":"ring","x":tx,"y":ty - 20,"r":14 + age * 96,"stroke":"#7ad8ff","width":2.4 * (1 - age),"alpha":(1 - age) * 0.8})
+        else if effect == "slash" || effect == "cinder" || effect == "claw":
+            call draw_swipe tx, age, col
+        else if effect == "ice":
+            call draw_frost_impact tx, age
+        else if effect == "heal":
+            call draw_bloom_effect tx, age
+        else:
+            effects.push({"kind":"ring","x":tx,"y":ty,"r":18 + age * 52,"stroke":col,"width":3.2 * (1 - age),"alpha":1 - age})
+        effects.push({"kind":"text","x":tx,"y":ty - 24 - age * 26,"text":damage_number,"size":22,"align":"center","fill":col,"alpha":min(1, (1 - age) * 1.4)})
+
+action echoes_draw_battle_hud:
+    # Top-left: 4-Party compact status bar with FF4 ATB gauges
+    call panel 22, 18, 506, 102
+    let names = ["ROWAN","PYROPE","ELARA","GOLDINELA"]
+    let hps = [hp, pyrope_hp, elara_hp, goldinela_hp]
+    let mhps = [max_hp, pyrope_max_hp, elara_max_hp, goldinela_max_hp]
+    let atbs = [atb_rowan, atb_pyrope, atb_elara, atb_goldinela]
+    let res = ["F:"+focus, "E:"+pyrope_ember, "F:"+elara_focus, "F:"+goldinela_focus]
+    let active_flags = [true, bound_pyrope, elara_joined, goldinela_joined && !goldinela_fallen]
+    for i in range(0, 4):
+        let cx = 32 + (i % 2) * 248
+        let cy = 34 + floor(i / 2) * 44
+        let is_cur = echoes_active_member == i && (turn == "e_rowan" || turn == "e_pyrope" || turn == "e_elara" || turn == "e_goldinela")
+        let is_heal_t = battle_target_ally == i && turn == "e_rowan" && selected < echoes_party_cmds.length && (echoes_party_cmds[selected] == "heal" || echoes_party_cmds[selected] == "item")
+        if active_flags[i]:
+            if hps[i] <= 0:
+                call text_label cx, cy, names[i]+" · KO", 11, "#ff9a8a"
+                call text_label cx, cy + 16, "Revive at Shrine of Light", 9, "#b99a98"
+            else:
+                call text_label cx, cy, (is_heal_t ? "▸" : "") + names[i], 11, is_heal_t ? "#98f5b4" : (is_cur ? "#ffe38c" : "#e8dfd2")
+                call draw_meter cx + 74, cy - 7, 72, hps[i] / max(1, mhps[i]), "#8bd09d"
+                call text_label cx + 150, cy, hps[i]+"/"+mhps[i], 10, "#eae6db"
+                call text_label cx + 214, cy, res[i], 10, "#9ad8e8"
+                call text_label cx, cy + 16, "ATB", 9, atbs[i] >= 100 ? "#ffe38c" : "#8ecae0"
+                call draw_meter cx + 26, cy + 10, 120, atbs[i] / 100, atbs[i] >= 100 ? "#ffe38c" : "#68c8f0"
+                if atbs[i] >= 100:
+                    call text_label cx + 150, cy + 16, "READY", 9, "#ffe38c"
+        else:
+            call text_label cx, cy, names[i]+" (Fallen)", 10, "#7b7f94"
+    # Top-right: Selected enemy HP preview & individual ATB gauge
+    let foe = echoes_encounters[encounter]
+    let cnt = foe.count != null ? foe.count : 1
+    let alive = 0
+    for i in range(0, battle_foe_hps.length):
+        if battle_foe_hps[i] > 0:
+            alive += 1
+    if battle_foe_hps.length == 0:
+        alive = enemy_hp > 0 ? 1 : 0
+    let ti = clamp(battle_target_enemy, 0, max(0, battle_foe_hps.length - 1))
+    let sel_hp = ti < battle_foe_hps.length ? battle_foe_hps[ti] : enemy_hp
+    let sel_max = ti < battle_foe_max_hps.length ? battle_foe_max_hps[ti] : echoes_enemy_max_hp
+    let sel_atb = ti < battle_foe_atbs.length ? battle_foe_atbs[ti] : atb_enemy
+    call panel 544, 18, 394, 102
+    let boss_tag = (encounter == "echoes_colossus" && !echoes_refract_ready) ? "  ·  IMPENETRABLE" : (encounter == "echoes_colossus" && echoes_refract_ready) ? "  ·  CORE EXPOSED!" : (cnt > 1 ? " #"+(ti+1)+"  (×"+alive+")" : "")
+    call text_label 562, 40, foe.name + boss_tag, 14, (encounter == "echoes_colossus" && echoes_refract_ready) ? "#ffe38c" : "#f1cc94"
+    call draw_meter 562, 56, 248, sel_hp / max(1, sel_max), "#78ccf0"
+    call text_label 824, 60, sel_hp+"/"+sel_max+" HP", 12, "#eae6db"
+    if turn != "victory":
+        if encounter == "echoes_colossus" && echoes_sacrifice_triggered:
+            let ch_label = echoes_refract_ready ? "REFRACT: READY!" : "REFRACT: "+echoes_refract_charge+" / "+echoes_refract_target
+            call text_label 562, 84, ch_label, 12, echoes_refract_ready ? "#ffe888" : "#9ef5ff"
+            call draw_meter 720, 78, 198, echoes_refract_charge / max(1, echoes_refract_target), echoes_refract_ready ? "#ffe078" : "#8cf0ff"
+        else:
+            call text_label 562, 84, "NEXT · "+enemy_intent, 11, enemy_damage >= 34 ? "#ffa888" : "#d8c1af"
+            call draw_meter 772, 78, 146, sel_atb / 100, "#e89b6b"
+        if cnt > 1:
+            call text_label 562, 104, "↑ + ←/→ OR TAP FOE TO SELECT", 10, "#ffe38c"
+    # Bottom command bar
+    call panel 26, 406, 908, 120
+    let who = turn == "e_rowan" ? "ROWAN'S TURN" : turn == "e_pyrope" ? "PYROPE'S TURN" : turn == "e_elara" ? "ELARA'S TURN" : turn == "e_goldinela" ? "GOLDINELA'S TURN" : turn == "e_atb" ? "ACTIVE TIME" : turn == "victory" ? "VICTORY" : foe.name
+    call text_label 42, 425, "ROUND "+round+" · "+who, 12, "#a8dcae"
+    if turn == "e_rowan" || turn == "e_pyrope" || turn == "e_elara" || turn == "e_goldinela":
+        let nav_hint = battle_focus_zone == "commands" ? "↑ TARGET  ·  ←/→ CMD  ·  ENTER ACT" : (battle_focus_zone == "enemies" ? "←/→ PICK ENEMY  ·  ↓ CMD  ·  ENTER ACT" : "←/→ PICK ALLY  ·  ↓ CMD  ·  ENTER ACT")
+        call text_label 560, 425, nav_hint, 10, battle_focus_zone == "commands" ? "#c2c9dc" : "#ffe38c"
+    call text_label 42, 449, battle_note, 13, "#fff0d1"
+    let q_ready_hud = (turn == "windup" || turn == "recover") && ((hp > 0 && atb_rowan >= 100) || (bound_pyrope && pyrope_hp > 0 && atb_pyrope >= 100) || (elara_joined && elara_hp > 0 && atb_elara >= 100) || (goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && atb_goldinela >= 100))
+    if (turn == "e_rowan" || turn == "e_pyrope" || turn == "e_elara" || turn == "e_goldinela" || q_ready_hud) && echoes_party_cmds.length > 0:
+        let span = floor(890 / echoes_party_cmds.length)
+        for i in range(0, echoes_party_cmds.length):
+            let c = echoes_party_cmds[i]
+            let bx = 40 + i * span
+            let bw = span - 10
+            let is_q = battle_queued_cmd != "" && battle_queued_slot == i
+            let sel = selected == i || is_q
+            let label = c == "refract" ? "REFRACT LIGHT!" : c == "channel_refract" ? "CHANNEL LIGHT (+1)" : c == "strike" ? "STRIKE" : c == "ice" ? "ICE CHAINS (1F)" : c == "guard" ? "GUARD (+1F)" : c == "heal" ? "HEAL (1F)" : c == "item" ? "PROVISION" : c == "lava_moat" ? "LAVA MOAT (1E)" : c == "cinder_fang" ? "CINDER FANG" : c == "ember_guard" ? "EMBER GUARD" : c == "guardian_ray" ? "GUARDIAN RAY (1F)" : c == "bloom_mend" ? "BLOOM MEND (1F)" : c == "ward_light" ? "WARD LIGHT (+1F)" : c == "royal_stinger" ? "ROYAL STINGER" : c == "hive_rally" ? "HIVE RALLY (1F)" : "WING GUARD (+1F)"
+            hud.push({"kind":"rect","x":bx,"y":471,"w":bw,"h":42,"r":4,
+                "fill":is_q ? "#4b3b24" : ((c == "refract" || c == "channel_refract") ? "#4b3824" : (sel ? "#373046" : "#1d2336")),
+                "stroke":is_q ? "#ffe38c" : ((c == "refract" || c == "channel_refract") ? "#ffe38c" : (sel ? "#f2c683" : "#5a5368")),"width":sel ? 1.8 : 1.1})
+            call centered bx + bw / 2, 493, is_q ? "QUEUED · "+label : (i + 1)+". "+label, 11, is_q ? "#ffe38c" : ((c == "refract" || c == "channel_refract") ? "#fff0b5" : (sel ? "#fff0cf" : "#c6cad8"))

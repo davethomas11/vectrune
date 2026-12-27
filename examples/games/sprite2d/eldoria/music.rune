@@ -294,3 +294,69 @@ wave = sine
 sequence = D4:120ms, A4:120ms, E5:130ms, F#5:140ms, A5:260ms
 attack = 18ms
 volume = 0.11
+
+@Sound/eldoria_xp_tick
+wave = triangle
+freq = 540 -> 760
+attack = 2ms
+duration = 45ms
+volume = 0.06
+
+@Music/eldoria_victory
+type = synth
+tempo = 104
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.12
+instruments = {
+    "lead":"voice:eldoria/felt",
+    "harp":"voice:eldoria/frost_harp",
+    "bell":"voice:eldoria/copper_bell",
+    "bass":"voice:eldoria/round_bass"
+}
+effects = {"reverb":{"decay":1.6,"wet":0.22,"filter":4200}}
+track_effects = {"lead":{"reverb":0.34},"harp":{"reverb":0.44},"bell":{"reverb":0.52},"bass":{"reverb":0}}
+lead:
+    F4:8 A4:8 C5:4 D5:4 C5:4 |
+    A4:8 G4:8 F4:4 A4:2 |
+    G4:8 Bb4:8 D5:4 C5:4 A4:4 |
+    C5:4 G4:4 F4:2
+harp:
+    R:4 F5:8 A5:8 C6:4 R:4 |
+    R:4 C5:8 F5:8 A5:4 R:4 |
+    R:4 G5:8 Bb5:8 A5:4 R:4 |
+    R:4 E5:8 G5:8 F5:2
+bell:
+    R:2 F5:4 E5:4 | R:2 C5:2 |
+    R:2 D5:4 C5:4 | R:2 F5:2
+bass:
+    [F3,A3]:1 | [D3,A3]:1 | [Bb2,F3]:2 [C3,G3]:2 | [F3,C4]:2 F3:2
+
+@Sound/eldoria_enemy_hit
+wave = noise
+filter = lowpass 2600 -> 420
+attack = 2ms
+duration = 115ms
+volume = 0.14
+
+@Sound/eldoria_ally_hit
+wave = triangle
+freq = 185 -> 64
+attack = 3ms
+duration = 145ms
+volume = 0.16
+
+@Sound/eldoria_enemy_dissolve
+wave = noise
+filter = bandpass 1650 -> 380
+attack = 12ms
+duration = 360ms
+volume = 0.11
+
+@Sound/eldoria_ally_fall
+wave = triangle
+freq = 152 -> 46
+attack = 6ms
+duration = 230ms
+volume = 0.14

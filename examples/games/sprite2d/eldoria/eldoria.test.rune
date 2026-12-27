@@ -53,6 +53,12 @@ run:
     invoke finish_dialogue
     assert state.talked_mara == true
     assert state.mode == "field"
+    invoke open_reedbank_provisions_shop
+    invoke tick_shop {"down": true}
+    invoke tick_shop {}
+    invoke shop_buy_selected
+    assert state.camp_supplies == 1
+    invoke close_shop
     invoke travel_ticks [215,{"right":true,"sprint":true}]
     assert state.mode == "transition"
     assert state.trans_dir == "right"
@@ -189,7 +195,7 @@ run:
     assert state.rime_cleared == true
     invoke finish_dialogue
     invoke travel_ticks [55,{"right":true}]
-    assert state.nearby == "Rest & Save at the Glowing Circle"
+    assert state.nearby == "Pray & Save at the Shrine of Light"
     invoke interact_key
     assert state.has_save == true
     assert state.hp == state.max_hp
@@ -639,9 +645,22 @@ type = logic
 page = eldoria
 run:
     invoke prepare_save_test
-    assert state.nearby == "Rest & Save at the Glowing Circle"
+    assert state.nearby == "Pray & Save at the Shrine of Light"
+    assert state.camp_supplies == 0
     invoke interact_key
     assert state.has_save == true
+    assert state.hp == 12
+    assert state.focus == 0
+    invoke finish_dialogue
+    invoke open_reedbank_provisions_shop
+    assert state.mode == "shop"
+    invoke tick_shop {"down": true}
+    invoke tick_shop {}
+    invoke shop_buy_selected
+    assert state.camp_supplies == 1
+    invoke close_shop
+    invoke interact_key
+    assert state.camp_supplies == 0
     assert state.hp == state.max_hp
     assert state.focus == state.max_focus
     invoke finish_dialogue
@@ -1469,9 +1488,11 @@ action walk_ticks(ticks, input):
         call tick input
 
 action settle_turn:
-    for i in range(0,62):
-        if mode == "battle":
+    for i in range(0,115):
+        if mode == "battle" && turn != "player":
             call tick_battle {}
+    if mode == "victory_screen":
+        call confirm_victory_screen
     call refresh_stage
 
 action settle_transition:
@@ -1569,6 +1590,7 @@ action prepare_amber_caves_test:
     atk = 15
     mag = 19
     def = 6
+    agi = 14
     region = "glen"
     player.x = 770
     player.y = 354
@@ -1576,14 +1598,18 @@ action prepare_amber_caves_test:
     call refresh_stage
 
 action win_cave_battle_for_test:
-    for r in range(0, 8):
+    for r in range(0, 28):
         if mode == "battle":
             if turn == "player":
                 call strike
                 call settle_hive_phase
-            if mode == "battle" && turn == "pyrope":
+            else if turn == "pyrope":
                 call choose 1
-                call settle_hive_round
+                call settle_hive_phase
+            else:
+                call settle_hive_phase
+    if mode == "victory_screen":
+        call confirm_victory_screen
 
 action prepare_hive_chapter_test:
     status = "playing"
@@ -1602,6 +1628,7 @@ action prepare_hive_chapter_test:
     atk = 33
     mag = 33
     def = 13
+    agi = 21
     weapon_name = "Amber-Edged Blade"
     region = "glen"
     player.x = 770
@@ -1610,15 +1637,17 @@ action prepare_hive_chapter_test:
     call refresh_stage
 
 action settle_hive_phase:
-    for i in range(0, 40):
+    for i in range(0, 56):
         if mode == "battle" && turn != "player" && turn != "pyrope":
             call tick_battle {}
     call refresh_stage
 
 action settle_hive_round:
-    for i in range(0, 80):
+    for i in range(0, 130):
         if mode == "battle" && turn != "player":
             call tick_battle {}
+    if mode == "victory_screen":
+        call confirm_victory_screen
     call refresh_stage
 
 action settle_hive_cutscene:
@@ -1642,3 +1671,410 @@ action inspect_pyrope_leg_stretch:
         if actor.sprite == "pyrope/hindleg" || actor.sprite == "pyrope/foreleg" || actor.sprite == "pyrope/shin":
             if actor.sy > max_pyrope_leg_stretch:
                 max_pyrope_leg_stretch = actor.sy
+
+action settle_echoes_turn:
+    for i in range(0, 120):
+        if mode == "battle" && turn != "e_rowan" && turn != "e_pyrope" && turn != "e_elara" && turn != "e_goldinela":
+            call tick_battle {}
+    call refresh_stage
+
+action settle_echoes_cutscene:
+    for i in range(0, 140):
+        if mode == "echoes_cutscene":
+            call tick_echoes_cutscene
+    call refresh_stage
+
+action win_echoes_battle_for_test:
+    for r in range(0, 80):
+        if mode == "battle":
+            if turn == "e_rowan":
+                if hp < 60 && focus > 0 && echoes_party_cmds.length > 3 && echoes_party_cmds[3] == "heal":
+                    battle_target_ally = 0
+                    call choose 3
+                else:
+                    call choose 0
+                call settle_echoes_turn
+            else if turn == "e_pyrope":
+                call choose 1
+                call settle_echoes_turn
+            else if turn == "e_elara":
+                if hp < 75 && elara_focus > 0 && echoes_party_cmds.length > 1 && echoes_party_cmds[1] == "bloom_mend":
+                    call choose 1
+                else if elara_focus == 0:
+                    call choose 2
+                else:
+                    call choose 0
+                call settle_echoes_turn
+            else if turn == "e_goldinela":
+                call choose 0
+                call settle_echoes_turn
+            else:
+                call settle_echoes_turn
+    if mode == "victory_screen":
+        call confirm_victory_screen
+    call refresh_stage
+
+action survive_colossus_to_refract_for_test:
+    for r in range(0, 18):
+        if mode == "battle" && (!echoes_refract_ready || turn != "e_rowan"):
+            if turn == "e_rowan":
+                call choose 2
+                call settle_echoes_turn
+            else if turn == "e_pyrope":
+                call choose 2
+                call settle_echoes_turn
+            else if turn == "e_elara":
+                call choose 0
+                call settle_echoes_turn
+            else:
+                call settle_echoes_turn
+    call refresh_stage
+
+@Test/Eldoria/ChapterTwoDwarfCityShopsAndPauseEquipment
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke enter_chapter_echoes
+    assert state.loading_error == ""
+    assert partitions.echoes.status == "loaded"
+    assert state.region == "echoes_khazad_gate"
+    assert state.elara_joined == true
+    assert state.goldinela_joined == true
+    assert state.gold >= 240
+    invoke finish_dialogue
+    assert state.mode == "field"
+    invoke echoes_enter_area ["echoes_dwarf_city", 560, 354, false]
+    assert state.region == "echoes_dwarf_city"
+    invoke grant_gold 800
+    invoke echoes_open_provisions_shop
+    assert state.mode == "shop"
+    invoke shop_buy_selected
+    assert state.potions >= 1
+    invoke close_shop
+    assert state.mode == "field"
+    invoke echoes_open_weapons_shop
+    invoke shop_buy_selected
+    invoke tick_shop {"down":true}
+    invoke tick_shop {}
+    invoke shop_buy_selected
+    invoke close_shop
+    invoke echoes_open_armor_shop
+    invoke shop_buy_selected
+    invoke close_shop
+    invoke toggle_pause
+    assert state.mode == "pause"
+    assert state.pause_tab == 0
+    invoke walk_ticks [10, {}]
+    assert state.pause_tab == 0
+    invoke walk_ticks [5, {"right": true}]
+    assert state.pause_tab == 1
+    invoke walk_ticks [2, {}]
+    invoke set_pause_tab 0
+    invoke inspect_mouth "portrait/goldinela"
+    assert state.mouth_patch_visible == true
+    invoke set_pause_tab 1
+    assert state.pause_tab == 1
+    invoke rpg_equip_weapon [0, "khazad_steel_blade"]
+    assert state.weapon_name == "Khazad Steel Blade"
+    assert state.atk >= 16
+    invoke set_pause_member 1
+    assert state.pause_member == 1
+    invoke rpg_equip_weapon [1, "forge_ember_fangs"]
+    assert state.pyrope_atk >= 23
+    invoke set_pause_tab 2
+    assert state.pause_tab == 2
+    invoke rpg_equip_armor [0, "dwarven_mail_coat"]
+    assert state.armor_name == "Dwarven Mail Coat"
+    assert state.def >= 7
+    invoke set_pause_tab 4
+    invoke save_to_slot 2
+    invoke toggle_pause
+    assert state.mode == "field"
+    invoke load_from_slot 2
+    assert state.weapon_name == "Khazad Steel Blade"
+    assert state.armor_name == "Dwarven Mail Coat"
+
+@Test/Eldoria/ChapterTwoOpenUnderworldMultiPartyLevelingAndColossus
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke enter_chapter_echoes
+    assert state.loading_error == ""
+    assert state.active_scene_partial == "DwarfCityVista"
+    assert partials.DwarfCityVista.status == "loaded"
+    invoke finish_dialogue
+    assert partials.DwarfCityVista.status == "unloaded"
+    invoke echoes_enter_area ["echoes_crossroads", 122, 354, false]
+    assert state.region == "echoes_crossroads"
+    invoke finish_dialogue
+    invoke echoes_enter_area ["echoes_aqueduct", 204, 374, false]
+    assert state.region == "echoes_aqueduct"
+    invoke echoes_begin_battle "echoes_beetle"
+    assert state.turn == "e_rowan"
+    invoke win_echoes_battle_for_test
+    assert state.echoes_beetle_cleared == true
+    invoke finish_dialogue
+    invoke grant_xp 600
+    assert state.level > 1
+    assert state.pyrope_level > 12
+    assert state.elara_level > 12
+    assert state.goldinela_level > 12
+    invoke echoes_interact "Open the sunken crystal coffer"
+    invoke finish_dialogue
+    assert state.echoes_aqueduct_chest_opened == true
+    invoke echoes_interact "Attune Echo Relay I"
+    invoke finish_dialogue
+    assert state.echoes_relay_1 == true
+    invoke echoes_enter_area ["echoes_basalt_ward", 204, 374, false]
+    invoke echoes_interact "Open the sealed forge chest"
+    invoke finish_dialogue
+    assert state.echoes_basalt_chest_opened == true
+    invoke echoes_interact "Attune Echo Relay II"
+    invoke finish_dialogue
+    assert state.echoes_relay_2 == true
+    invoke echoes_enter_area ["echoes_crossroads", 1740, 354, false]
+    invoke echoes_interact "Unseal the Cathedral Gate"
+    invoke finish_dialogue
+    assert state.echoes_cathedral_gate_open == true
+    invoke echoes_enter_area ["echoes_cathedral", 122, 354, false]
+    assert state.region == "echoes_cathedral"
+    invoke echoes_interact "Challenge the Crystal Colossus"
+    assert state.active_scene_partial == "ColossusAwakens"
+    assert partials.ColossusAwakens.status == "loaded"
+    invoke finish_dialogue
+    assert partials.ColossusAwakens.status == "unloaded"
+    invoke echoes_begin_battle "echoes_colossus"
+    invoke win_echoes_battle_for_test
+    assert state.echoes_sacrifice_triggered == true
+    assert state.goldinela_fallen == true
+    assert state.echoes_refract_ready == false
+    assert state.echoes_refract_charge == 0
+    assert state.active_scene_partial == "GoldinelaSacrifice"
+    assert partials.GoldinelaSacrifice.status == "loaded"
+    invoke finish_dialogue
+    assert partials.GoldinelaSacrifice.status == "unloaded"
+    assert state.mode == "echoes_cutscene"
+    assert state.echoes_cutscene_kind == "goldinela_fall"
+    invoke settle_echoes_cutscene
+    assert state.mode == "battle"
+    assert state.turn == "e_rowan"
+    invoke survive_colossus_to_refract_for_test
+    assert state.echoes_refract_charge == 3
+    assert state.echoes_refract_ready == true
+    assert state.turn == "e_rowan"
+    invoke choose 0
+    assert state.mode == "echoes_cutscene"
+    assert state.echoes_cutscene_kind == "colossus_shatter"
+    invoke settle_echoes_cutscene
+    assert state.mode == "victory_screen"
+    assert state.current_score == "eldoria_victory"
+    assert state.victory_xp == 620
+    assert state.victory_gold == 320
+    assert state.victory_ticks == 0
+    invoke walk_ticks [20, {}]
+    assert state.victory_ticks == 20
+    invoke confirm
+    assert state.echoes_colossus_cleared == true
+    assert state.has_soul_compass == true
+    assert state.active_scene_partial == "ElaraFarewell"
+    assert partials.ElaraFarewell.status == "loaded"
+    invoke finish_dialogue
+    assert partials.ElaraFarewell.status == "unloaded"
+    assert state.echoes_chapter_complete == true
+    assert state.mode == "echoes_end"
+
+@Test/Eldoria/VictoryScreenAndKuldgemarkDrillArc
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke enter_chapter_echoes
+    invoke finish_dialogue
+    invoke echoes_enter_area ["echoes_tunnel", 600, 354, false]
+    assert state.region == "echoes_tunnel"
+    invoke echoes_interact "Inspect the collapsed quartz tunnel"
+    invoke finish_dialogue
+    assert state.echoes_tunnel_seen == true
+    invoke echoes_enter_area ["echoes_dwarf_city", 1020, 354, false]
+    invoke echoes_interact "Ask Thrain about the Collapsed Tunnel"
+    invoke finish_dialogue
+    assert state.echoes_drill_quest_started == true
+    invoke echoes_enter_area ["echoes_spinela_hut", 520, 354, false]
+    assert state.region == "echoes_spinela_hut"
+    invoke echoes_interact "Speak with Dwarf Witch Spinela"
+    invoke finish_dialogue
+    assert state.echoes_spinela_met == true
+    invoke echoes_enter_area ["echoes_kuldgemark_edge", 122, 354, false]
+    assert state.region == "echoes_kuldgemark_edge"
+    invoke finish_dialogue
+    invoke echoes_interact "Open the sunken bog coffer"
+    invoke finish_dialogue
+    assert state.echoes_swamp_chest_opened == true
+    invoke echoes_enter_area ["echoes_kuldgemark_deep", 1400, 354, false]
+    assert state.region == "echoes_kuldgemark_deep"
+    invoke echoes_begin_battle "echoes_fen_horde"
+    assert state.echoes_encounters.echoes_fen_horde.count == 8
+    invoke win_echoes_battle_for_test
+    assert state.echoes_fen_horde_cleared == true
+    invoke finish_dialogue
+    invoke echoes_interact "Harvest Lumina Peat Fuel"
+    invoke finish_dialogue
+    assert state.has_lumina_fuel == true
+    invoke echoes_enter_area ["echoes_dwarf_city", 1020, 354, false]
+    invoke echoes_interact "Give Thrain the Lumina Peat Fuel"
+    invoke finish_dialogue
+    assert state.echoes_tunnel_cleared == true
+    invoke echoes_enter_area ["echoes_tunnel", 840, 354, false]
+    invoke echoes_interact "Enter the Chamber of Echoes"
+    assert state.region == "echoes_cathedral"
+
+@Logic/eldoria
+state:
+    hud_sprite_found = false
+
+action inspect_hud_sprite(name):
+    hud_sprite_found = false
+    for item in hud:
+        if item.sprite == name:
+            hud_sprite_found = true
+
+action hurt_pyrope_for_test(amount):
+    pyrope_hp = max(1, pyrope_max_hp - amount)
+
+@Test/Eldoria/GoldinelaPortraitAndATBTargetingAcrossAllChapters
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke begin_battle "sunskip"
+    assert state.atb_rowan == 100
+    assert state.battle_foe_count == 1
+    assert state.battle_foe_hps.length == 1
+    invoke strike
+    assert state.atb_rowan == 0
+    invoke settle_turn
+    assert state.turn == "player"
+    assert state.atb_rowan == 100
+    assert state.battle_foe_hps[0] == state.enemy_hp
+    invoke prepare_amber_caves_test
+    invoke confirm
+    invoke finish_dialogue
+    invoke hive_begin_battle "cave_mites"
+    assert state.battle_foe_count == 3
+    assert state.battle_foe_hps.length == 3
+    assert state.battle_target_enemy == 0
+    assert state.atb_rowan == 100
+    invoke battle_cycle_enemy_target 1
+    assert state.battle_target_enemy == 1
+    invoke strike
+    assert state.atb_rowan == 0
+    invoke settle_hive_phase
+    assert state.turn == "pyrope"
+    assert state.atb_pyrope == 100
+    assert state.battle_foe_hps[0] == state.battle_foe_max_hps[0]
+    assert state.battle_foe_hps[1] < state.battle_foe_max_hps[1]
+    invoke enter_chapter_echoes
+    invoke finish_dialogue
+    assert partitions.hive.status == "unloaded"
+    assert partitions.echoes.status == "loaded"
+    invoke toggle_pause
+    invoke inspect_hud_sprite "portrait/goldinela"
+    assert state.hud_sprite_found == true
+    invoke toggle_pause
+    invoke echoes_begin_battle "echoes_mire_pack"
+    assert state.battle_foe_count == 6
+    assert state.battle_foe_hps.length == 6
+    assert state.battle_foe_atbs.length == 6
+    assert state.atb_rowan == 100
+    assert state.battle_focus_zone == "commands"
+    assert state.agi >= 10
+    assert state.goldinela_agi > state.elara_agi
+    invoke tick_battle {"up": true}
+    assert state.battle_focus_zone == "enemies"
+    assert state.atb_pyrope > 76
+    assert state.atb_elara > 42
+    invoke tick_battle {}
+    invoke tick_battle {"right": true}
+    assert state.battle_target_enemy == 1
+    invoke tick_battle {}
+    invoke tick_battle {"down": true}
+    assert state.battle_focus_zone == "commands"
+    invoke hurt_pyrope_for_test 40
+    invoke battle_cycle_ally_target 1
+    assert state.battle_target_ally == 1
+    invoke battle_heal_targeted_ally 25
+    assert state.pyrope_hp > 90
+    assert state.pyrope_hp < state.pyrope_max_hp
+    assert state.battle_ally_hit_ticks[1] > 0
+    invoke choose 0
+    assert state.atb_rowan == 0
+    invoke settle_echoes_turn
+    assert state.battle_foe_hps[0] == state.battle_foe_max_hps[0]
+    assert state.battle_foe_hps[1] < state.battle_foe_max_hps[1]
+    assert state.battle_foe_hit_ticks[1] > 0
+    invoke begin_battle "sunskip"
+    invoke trigger_enemy_windup_for_test
+    assert state.turn == "windup"
+    assert state.atb_rowan == 100
+    invoke choose 0
+    assert state.battle_queued_cmd == "strike"
+    invoke walk_ticks [30, {}]
+    assert state.battle_queued_cmd == ""
+    assert state.atb_rowan < 100
+
+@Logic/eldoria
+action trigger_enemy_windup_for_test:
+    turn = "windup"
+    turn_timer = 10
+
+action ko_pyrope_for_test:
+    pyrope_hp = 0
+    call battle_trigger_ally_hit 1, true
+
+action ko_rowan_for_test:
+    hp = 0
+    call battle_trigger_ally_hit 0, true
+    mode = "defeat"
+
+@Test/Eldoria/HitFlashDissolveKOAndShrineOfLightRevive
+type = logic
+page = eldoria
+run:
+    invoke initialize
+    invoke begin_battle "sunskip"
+    assert state.battle_lethal_encounter == false
+    invoke battle_damage_targeted_enemy [50, 0]
+    assert state.battle_foe_flash_ticks[0] == 10
+    assert state.battle_foe_dissolve_ticks[0] == 0
+    invoke begin_battle "briar"
+    assert state.battle_lethal_encounter == true
+    invoke battle_damage_targeted_enemy [80, 0]
+    assert state.battle_foe_flash_ticks[0] == 10
+    assert state.battle_foe_dissolve_ticks[0] == 24
+    invoke enter_chapter_echoes
+    invoke finish_dialogue
+    assert state.fallen_potions >= 1
+    invoke use_save_spot
+    invoke finish_dialogue
+    assert state.has_save == true
+    invoke echoes_begin_battle "echoes_mire_pack"
+    invoke ko_pyrope_for_test
+    assert state.pyrope_hp == 0
+    assert state.battle_ally_flash_ticks[1] == 10
+    assert state.battle_ally_fall_ticks[1] == 1
+    invoke rpg_full_heal_party
+    assert state.pyrope_hp == 0
+    invoke rpg_use_provision_in_pause ["fallen_potion", 1]
+    assert state.pyrope_hp == 0
+    invoke ko_rowan_for_test
+    assert state.mode == "defeat"
+    invoke confirm
+    assert state.mode == "field"
+    assert state.hp > 0
+    invoke ko_pyrope_for_test
+    assert state.pyrope_hp == 0
+    invoke use_save_spot
+    assert state.pyrope_hp == state.pyrope_max_hp
+    assert state.fallen_potions == 0

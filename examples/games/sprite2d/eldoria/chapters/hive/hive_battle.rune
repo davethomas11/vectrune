@@ -20,43 +20,43 @@ state:
     ]
     hive_cave_encounters = {
         "cave_crawler": {
-            "name":"AMBER CRAWLER", "sprite":"cave_crawler", "scale":1.35, "hp":68, "xp":260,
-            "intro":"An Amber Crawler blocks the cavern! Fight together with Pyrope.",
+            "name":"AMBER CRAWLERS", "sprite":"cave_crawler", "scale":1.22, "count":2, "hp":68, "xp":260,
+            "intro":"A pair of Amber Crawlers block the cavern! Fight together with Pyrope.",
             "moves":[
-                ["Amber Pinch",12,"dash",14,"The crawler snaps its amber mandibles."],
-                ["Burrow Slam",18,"surge",19,"The crawler coils for a heavy charge!"],
-                ["Coiling Shell",0,"rest",14,"The crawler pulls back. Rowan and Pyrope have an opening."]
+                ["Amber Pinch",12,"dash",14,"The crawlers snap their amber mandibles in unison."],
+                ["Burrow Slam",18,"surge",19,"Both crawlers coil for a heavy charge!"],
+                ["Coiling Shell",0,"rest",14,"The crawlers pull back. Rowan and Pyrope have an opening."]
             ]
         },
         "cave_mites": {
-            "name":"GLOOM MITE SWARM", "sprite":"cave_mites", "scale":1.36, "hp":92, "xp":320,
-            "intro":"Gloom Mites dart from the ceiling! Lava Moat singes diving foes.",
+            "name":"GLOOM MITE PACK", "sprite":"cave_mites", "scale":1.18, "count":3, "hp":92, "xp":320,
+            "intro":"Three Gloom Mite clusters swoop down! Lava Moat singes diving foes.",
             "moves":[
                 ["Mite Flurry",15,"dash",14,"The mites swoop in a dark cloud."],
-                ["Chitter Dive",22,"surge",19,"The whole swarm dives at once!"],
+                ["Chitter Dive",22,"surge",19,"The whole pack dives at once!"],
                 ["Scattering",0,"rest",14,"The mites scatter briefly. Strike now!"]
             ]
         },
         "cave_stalker": {
-            "name":"CINDER STALKER", "sprite":"cave_stalker", "scale":1.34, "hp":114, "xp":360,
-            "intro":"A Cinder Stalker leaps from the chasm ledge!",
+            "name":"CINDER STALKERS", "sprite":"cave_stalker", "scale":1.20, "count":2, "hp":114, "xp":360,
+            "intro":"Two Cinder Stalkers leap from the chasm ledge!",
             "moves":[
-                ["Quartz Claw",18,"dash",14,"The stalker slashes with crystal claws."],
-                ["Shadow Pounce",26,"surge",19,"The stalker crouches low for a fierce pounce!"],
-                ["Stalking Low",0,"rest",14,"The stalker circles warily. An opening!"]
+                ["Quartz Claw",18,"dash",14,"The stalkers slash with crystal claws."],
+                ["Shadow Pounce",26,"surge",19,"The stalkers crouch low for a fierce pounce!"],
+                ["Stalking Low",0,"rest",14,"The stalkers circle warily. An opening!"]
             ]
         },
         "cave_carapace": {
-            "name":"OBSIDIAN CARAPACE", "sprite":"cave_carapace", "scale":1.34, "hp":138, "xp":400,
-            "intro":"An Obsidian Carapace guards the thermal vent!",
+            "name":"OBSIDIAN CARAPACES", "sprite":"cave_carapace", "scale":1.18, "count":3, "hp":138, "xp":400,
+            "intro":"Three Obsidian Carapaces guard the thermal vent!",
             "moves":[
-                ["Obsidian Ram",21,"dash",15,"The heavy beetle lowers its horned crest."],
-                ["Amber Quake",30,"surge",20,"Tremors build beneath its obsidian plates!"],
-                ["Settling Plates",0,"rest",14,"Its shell settles. Rowan and Pyrope have an opening."]
+                ["Obsidian Ram",21,"dash",15,"The heavy beetles lower their horned crests."],
+                ["Amber Quake",30,"surge",20,"Tremors build beneath their obsidian plates!"],
+                ["Settling Plates",0,"rest",14,"Their shells settle. Rowan and Pyrope have an opening."]
             ]
         },
         "cave_goliath": {
-            "name":"CAVERN GOLIATH", "sprite":"cave_goliath", "scale":1.24, "hp":195, "xp":560,
+            "name":"CAVERN GOLIATH", "sprite":"cave_goliath", "scale":1.24, "count":1, "hp":195, "xp":560,
             "intro":"The Cavern Goliath guards the third Resonance Crystal!",
             "moves":[
                 ["Monolith Fist",25,"dash",15,"The Goliath swings a massive stone arm."],
@@ -74,7 +74,8 @@ action hive_begin_battle(kind):
     mode = "battle"
     let is_swarm = encounter == "hive_swarm"
     call play_theme (is_swarm ? "eldoria_hive_battle" : "eldoria_duel"), 0.35
-    hp = max_hp
+    if hp <= 0:
+        hp = max_hp
     focus = max_focus
     hive_pyrope_ember = hive_pyrope_max_ember
     hive_lava_moat_turns = 0
@@ -99,12 +100,26 @@ action hive_begin_battle(kind):
         hive_queen_hp = hive_queen_max_hp
         enemy_hp = hive_queen_hp
         hive_target = 0
+        call battle_init_foe_group 2, hive_swarm_max_hp + hive_queen_max_hp
+        battle_lethal_encounter = false
+        battle_foe_hps = [hive_swarm_max_hp, hive_queen_max_hp]
+        battle_foe_max_hps = [hive_swarm_max_hp, hive_queen_max_hp]
+        battle_foe_atbs = [62, 0]
+        battle_foe_agi = 16
         battle_note = "Lv.12 Trial! Lava Moat holds the Swarm; Ice Chains pin the Queen."
     else:
         let foe = hive_cave_encounters[encounter]
+        let cnt = foe.count != null ? foe.count : 1
         enemy_hp = foe.hp
         hive_target = 0
+        call battle_init_foe_group cnt, foe.hp
+        battle_lethal_encounter = true
+        battle_foe_agi = 11
         battle_note = foe.intro
+    atb_rowan = 100
+    atb_pyrope = 74
+    atb_enemy = battle_foe_atbs.length > 0 ? battle_foe_atbs[0] : 28
+    battle_focus_zone = "commands"
     call hive_read_swarm_intent
     call refresh_stage
 
@@ -147,9 +162,44 @@ action hive_choose_cmd(slot):
         stop when slot < 0 || slot >= hive_pyrope_cmds.length
         selected = slot
         call hive_perform_pyrope_cmd hive_pyrope_cmds[slot]
+    else if (turn == "windup" || turn == "recover") && atb_rowan >= 100:
+        stop when slot < 0 || slot >= battle_cmds.length
+        selected = slot
+        battle_queued_actor = 0
+        battle_queued_cmd = battle_cmds[slot]
+        battle_queued_slot = slot
+        battle_focus_zone = "commands"
+        battle_note = "Queued Rowan's "+battle_cmds[slot]+" — will fire right after enemy attack!"
+        call refresh_stage
+    else if (turn == "windup" || turn == "recover") && atb_pyrope >= 100:
+        stop when slot < 0 || slot >= hive_pyrope_cmds.length
+        selected = slot
+        battle_queued_actor = 1
+        battle_queued_cmd = hive_pyrope_cmds[slot]
+        battle_queued_slot = slot
+        battle_focus_zone = "commands"
+        battle_note = "Queued Pyrope's "+hive_pyrope_cmds[slot]+" — will fire right after enemy attack!"
+        call refresh_stage
 
 action hive_perform_cmd(cmd):
     stop when mode != "battle"
+    if (turn == "windup" || turn == "recover") && atb_rowan >= 100:
+        battle_queued_actor = 0
+        battle_queued_cmd = cmd
+        battle_queued_slot = selected
+        battle_focus_zone = "commands"
+        battle_note = "Queued Rowan's "+cmd+" — will fire right after enemy attack!"
+        call refresh_stage
+        stop
+    if (turn == "windup" || turn == "recover") && atb_pyrope >= 100:
+        let pcmd = cmd == "strike" ? "lava_moat" : cmd == "ice" ? "cinder_fang" : "ember_guard"
+        battle_queued_actor = 1
+        battle_queued_cmd = pcmd
+        battle_queued_slot = selected
+        battle_focus_zone = "commands"
+        battle_note = "Queued Pyrope's "+pcmd+" — will fire right after enemy attack!"
+        call refresh_stage
+        stop
     if turn == "pyrope":
         if cmd == "strike":
             call hive_perform_pyrope_cmd "lava_moat"
@@ -201,6 +251,7 @@ action hive_perform_cmd(cmd):
         hero_move = "heal"
         sound.play "eldoria_bloom_chime"
         hp += healed
+        call battle_flash_ally_bar 0
         bloom_ready = focus > 0
         effect = "heal"
         effect_ticks = 16
@@ -218,6 +269,7 @@ action hive_perform_cmd(cmd):
         hero_move = "heal"
         sound.play "eldoria_bloom_chime"
         hp += healed
+        call battle_flash_ally_bar 0
         effect = "heal"
         effect_ticks = 16
         damage_number = "+"+healed
@@ -226,6 +278,8 @@ action hive_perform_cmd(cmd):
         stop
     turn = "hero"
     turn_timer = 16
+    atb_rowan = 0
+    battle_focus_zone = "commands"
     call refresh_stage
 
 action hive_perform_pyrope_cmd(cmd):
@@ -260,6 +314,8 @@ action hive_perform_pyrope_cmd(cmd):
         stop
     turn = "pyrope_act"
     turn_timer = 16
+    atb_pyrope = 0
+    battle_focus_zone = "commands"
     call refresh_stage
 
 action hive_hit_target(damage, kind):
@@ -267,6 +323,9 @@ action hive_hit_target(damage, kind):
         if hive_target == 0 && hive_swarm_hp > 0:
             let dealt = min(damage, hive_swarm_hp)
             hive_swarm_hp -= dealt
+            battle_foe_hps = [hive_swarm_hp, hive_queen_hp]
+            call battle_flash_foe_bar 0
+            sound.play "eldoria_enemy_hit"
             damage_number = "-"+dealt
             effect = kind
             effect_ticks = 16
@@ -276,30 +335,104 @@ action hive_hit_target(damage, kind):
             let dealt = min(damage, max(0, hive_queen_hp - 1))
             hive_queen_hp -= dealt
             enemy_hp = hive_queen_hp
+            battle_foe_hps = [hive_swarm_hp, hive_queen_hp]
+            call battle_flash_foe_bar 1
+            sound.play "eldoria_enemy_hit"
             damage_number = "-"+dealt
             effect = kind
             effect_ticks = 16
     else:
-        let dealt = min(damage, enemy_hp)
-        enemy_hp -= dealt
-        damage_number = "-"+dealt
+        call battle_damage_targeted_enemy damage, 0
         effect = kind
         effect_ticks = 16
 
 action hive_tick_swarm_battle(input):
-    let switch_t = input.up || input.down
-    let left_cmd = input.left
-    let right_cmd = input.right
-    if (turn == "player" || turn == "pyrope") && !direction_held:
-        if switch_t && encounter == "hive_swarm":
-            call hive_toggle_target
-        else if left_cmd || right_cmd:
-            let max_slot = (turn == "player" ? battle_cmds.length : hive_pyrope_cmds.length) - 1
-            selected = clamp(selected + (right_cmd ? 1 : 0) - (left_cmd ? 1 : 0), 0, max_slot)
-    direction_held = switch_t || left_cmd || right_cmd
+    call battle_tick_hit_bars
+    let up_k = input.up == true
+    let down_k = input.down == true
+    let left_cmd = input.left == true
+    let right_cmd = input.right == true
+    let q_actor = (turn == "windup" || turn == "recover") ? (atb_rowan >= 100 ? 0 : (atb_pyrope >= 100 ? 1 : -1)) : -1
+    let can_nav = turn == "player" || turn == "pyrope" || q_actor >= 0
+    if can_nav && !direction_held:
+        let is_rowan_menu = turn == "player" || q_actor == 0
+        if battle_focus_zone == "commands":
+            if up_k:
+                let cur_c = is_rowan_menu && selected < battle_cmds.length ? battle_cmds[selected] : ""
+                if is_rowan_menu && (cur_c == "heal" || cur_c == "item"):
+                    battle_focus_zone = "allies"
+                else:
+                    battle_focus_zone = "enemies"
+            else if left_cmd || right_cmd:
+                let max_slot = (is_rowan_menu ? battle_cmds.length : hive_pyrope_cmds.length) - 1
+                selected = clamp(selected + (right_cmd ? 1 : 0) - (left_cmd ? 1 : 0), 0, max_slot)
+        else if battle_focus_zone == "enemies":
+            if down_k:
+                battle_focus_zone = "commands"
+            else if left_cmd || right_cmd:
+                if encounter == "hive_swarm":
+                    call hive_toggle_target
+                else if battle_foe_count > 1:
+                    call battle_cycle_enemy_target (right_cmd ? 1 : -1)
+                    let thp = battle_target_enemy < battle_foe_hps.length ? battle_foe_hps[battle_target_enemy] : enemy_hp
+                    battle_note = "Selected Foe #"+(battle_target_enemy+1)+" ("+thp+" HP)."
+        else:
+            if down_k:
+                battle_focus_zone = "commands"
+    direction_held = up_k || down_k || left_cmd || right_cmd
     if effect_ticks > 0:
         effect_ticks -= 1
-    stop when turn == "player" || turn == "pyrope"
+    let r_rate = clamp(2.6 + agi * 0.30, 3.2, 9.6) * 0.75
+    let p_rate = clamp(2.4 + pyrope_agi * 0.28, 3.0, 9.2) * 0.75
+    let f_scale = 1 + max(0, battle_foe_count - 1) * 0.24
+    let f_rate = clamp((2.0 + battle_foe_agi * 0.24) / f_scale, 1.8, 7.6) * 0.75
+    # Active ATB: all party gauges & individual enemy gauges tick even while choosing commands!
+    if turn == "player" || turn == "pyrope":
+        if turn != "player":
+            atb_rowan = min(100, atb_rowan + r_rate)
+        if turn != "pyrope":
+            atb_pyrope = min(100, atb_pyrope + p_rate)
+        call battle_tick_foe_atbs f_rate
+        call battle_find_ready_enemy
+        if battle_acting_enemy >= 0:
+            call battle_reset_enemy_atb battle_acting_enemy
+            turn = "windup"
+            turn_timer = windup_ticks
+            if encounter == "hive_swarm":
+                battle_note = battle_acting_enemy == 0 ? "The Bee Lion Swarm dives forward!" : enemy_cue
+            else:
+                battle_note = "Foe #"+(battle_acting_enemy+1)+": "+enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+        stop
+    if turn == "hive_atb":
+        atb_rowan = min(100, atb_rowan + r_rate)
+        atb_pyrope = min(100, atb_pyrope + p_rate)
+        call battle_tick_foe_atbs f_rate
+        call battle_find_ready_enemy
+        if atb_rowan >= 100:
+            turn = "player"
+            selected = 0
+            battle_focus_zone = "commands"
+            hero_move = ""
+        else if atb_pyrope >= 100:
+            turn = "pyrope"
+            selected = 0
+            battle_focus_zone = "commands"
+            hive_pyrope_move = ""
+            hive_pyrope_guarding = false
+            battle_note = "PYROPE'S TURN — Cast Lava Moat, Cinder Fang, or Ember Guard!"
+        else if battle_acting_enemy >= 0:
+            call battle_reset_enemy_atb battle_acting_enemy
+            turn = "windup"
+            turn_timer = windup_ticks
+            if encounter == "hive_swarm":
+                battle_note = battle_acting_enemy == 0 ? "The Bee Lion Swarm dives forward!" : enemy_cue
+            else:
+                battle_note = "Foe #"+(battle_acting_enemy+1)+": "+enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+        stop
     turn_timer -= 1
     if turn == "hero" && turn_timer == 8:
         if hero_move == "slash":
@@ -335,9 +468,7 @@ action hive_tick_swarm_battle(input):
             turn_timer = 18
             battle_note = encounter == "hive_swarm" ? "The hive falls silent. Queen Goldinela lowers her wings." : "The cavern foe yields!"
         else:
-            turn = "pyrope"
-            selected = 0
-            battle_note = "PYROPE'S TURN — Cast Lava Moat, Cinder Fang, or Ember Guard!"
+            turn = "hive_atb"
         stop
     if turn == "pyrope_act":
         let won = encounter == "hive_swarm" ? (hive_queen_hp <= 1 && hive_swarm_hp == 0) : enemy_hp == 0
@@ -346,11 +477,7 @@ action hive_tick_swarm_battle(input):
             turn_timer = 18
             battle_note = encounter == "hive_swarm" ? "The swarm breaks! Queen Goldinela signals a parley." : "Pyrope finishes the encounter!"
         else:
-            turn = "windup"
-            turn_timer = windup_ticks
-            battle_note = (encounter == "hive_swarm" && hive_swarm_hp > 0) ? "The Bee Lion Swarm dives alongside Queen Goldinela!" : enemy_cue
-            if enemy_style == "surge":
-                sound.play "eldoria_spell_surge"
+            turn = "hive_atb"
         stop
     if turn == "windup":
         call hive_swarm_enemy_turn
@@ -363,15 +490,28 @@ action hive_tick_swarm_battle(input):
         current_score = ""
         music.stop()
         stop
-    if hive_lava_moat_turns > 0:
+    if hive_lava_moat_turns > 0 && (encounter != "hive_swarm" || battle_acting_enemy == 0 || hive_swarm_hp == 0):
         hive_lava_moat_turns -= 1
     round += 1
-    turn = "player"
-    selected = 0
     hero_move = ""
     hive_pyrope_move = ""
     hive_pyrope_guarding = false
     call hive_read_swarm_intent
+    if battle_queued_cmd != "":
+        let q_act = battle_queued_actor
+        let q_c = battle_queued_cmd
+        battle_queued_actor = -1
+        battle_queued_cmd = ""
+        battle_queued_slot = -1
+        if q_act == 0 && atb_rowan >= 100:
+            turn = "player"
+            call hive_perform_cmd q_c
+            stop
+        else if q_act == 1 && atb_pyrope >= 100:
+            turn = "pyrope"
+            call hive_perform_pyrope_cmd q_c
+            stop
+    turn = "hive_atb"
     if encounter == "hive_swarm" && round == 2 && hive_lava_moat_turns == 0 && hive_swarm_hp > 0:
         battle_note = "Tip: Cast Lava Moat to singe the Swarm, then Ice Chains on Goldinela!"
 
@@ -399,6 +539,10 @@ action hive_swarm_enemy_turn:
         let mult = defending ? 0.35 : hive_pyrope_guarding ? 0.55 : 1.0
         let dealt = min(max(1, floor(after_def * mult)), hp)
         hp -= dealt
+        call battle_trigger_ally_hit 0, (hp == 0)
+        battle_foe_hps = [hive_swarm_hp, hive_queen_hp]
+        if moat_burned:
+            call battle_flash_foe_bar 0
         damage_number = "-"+dealt
         effect = defending ? "block" : enemy_style == "surge" ? "inferno" : "claw"
         effect_ticks = 16
@@ -412,7 +556,7 @@ action hive_swarm_enemy_turn:
             stop
         let moat_burned = hive_lava_moat_turns > 0 && enemy_style == "dash"
         if moat_burned:
-            enemy_hp = max(0, enemy_hp - moat_burn)
+            call battle_damage_all_enemies moat_burn, 0
             sound.play "eldoria_lava_moat"
         let bonus_def = max(0, def - 2)
         let raw = max(1, enemy_damage - bonus_def)
@@ -420,6 +564,7 @@ action hive_swarm_enemy_turn:
         let mult = defending ? 0.32 : hive_pyrope_guarding ? 0.55 : 1.0
         let dealt = min(max(1, floor(raw * moat_mult * mult)), hp)
         hp -= dealt
+        call battle_trigger_ally_hit 0, (hp == 0)
         damage_number = "-"+dealt
         effect = defending ? "block" : enemy_style == "surge" ? "inferno" : "claw"
         effect_ticks = 16
@@ -431,14 +576,16 @@ action hive_swarm_enemy_turn:
 action hive_finish_swarm_battle:
     if encounter == "hive_swarm":
         hive_parley_won = true
-        call grant_xp 320
-        hp = max_hp
-        focus = max_focus
+        call open_victory_screen "QUEEN GOLDINELA & HIVE SWARM", 320, 180, "hive_finish"
+    else:
+        let foe = hive_cave_encounters[encounter]
+        call open_victory_screen foe.name, foe.xp, floor(foe.xp / 2), "hive_finish"
+
+action hive_finish_after_victory:
+    if encounter == "hive_swarm":
         call play_theme "eldoria_hive", 0.8
         call open_dialogue hive_parley_lines, "hive_parley_done"
     else:
-        let foe = hive_cave_encounters[encounter]
-        call grant_xp foe.xp
         call hive_play_field_theme 0.7
         if encounter == "cave_crawler":
             cave_crawler_cleared = true
@@ -471,11 +618,35 @@ action hive_battle_click(x, y):
                 battle_note = "Target: Queen Goldinela."
                 call refresh_stage
             stop
+        if x >= 500 && x <= 660 && y >= 240 && y <= 410 && hive_swarm_hp > 0:
+            hive_target = 0
+            battle_focus_zone = "enemies"
+            battle_note = "Target: Bee Lion Swarm."
+            call refresh_stage
+            stop
+        if x >= 665 && x <= 825 && y >= 220 && y <= 410:
+            hive_target = 1
+            battle_focus_zone = "enemies"
+            battle_note = "Target: Queen Goldinela."
+            call refresh_stage
+            stop
         if x >= 764 && x <= 916 && y >= 416 && y <= 446:
             call hive_toggle_target
             stop
+    else if turn == "player" || turn == "pyrope" || ((turn == "windup" || turn == "recover") && (atb_rowan >= 100 || atb_pyrope >= 100)):
+        let gx = [612, 704, 780]
+        let gy = [350, 384, 336]
+        for i in range(0, battle_foe_hps.length):
+            if battle_foe_hps[i] > 0 && abs(x - gx[i]) <= 54 && abs(y - gy[i]) <= 72:
+                battle_target_enemy = i
+                battle_focus_zone = "enemies"
+                battle_note = "Selected Foe #"+(i+1)+" ("+battle_foe_hps[i]+" HP)."
+                call refresh_stage
+                stop
     if y >= 471 && y <= 513 && x >= 40 && x < 920:
-        let count = turn == "pyrope" ? hive_pyrope_cmds.length : battle_cmds.length
+        battle_focus_zone = "commands"
+        let is_p_bar = turn == "pyrope" || ((turn == "windup" || turn == "recover") && atb_rowan < 100 && atb_pyrope >= 100)
+        let count = is_p_bar ? hive_pyrope_cmds.length : battle_cmds.length
         let span = floor(890 / count)
         let slot = floor((x - 40) / span)
         if x < 40 + span * (slot + 1) - 10:
@@ -498,11 +669,17 @@ action hive_animate_swarm_battle:
     if hive_lava_moat_turns > 0:
         actors.push({"sprite":"lava_moat_ring","x":248,"y":376,"sx":1.18+sin(clock*8)*0.04,"sy":1.08,"alpha":0.92})
     let p_lunge = (turn == "pyrope_act" && hive_pyrope_move == "cinder_fang") ? sin(pyrope_progress * 180) : 0
-    let p_target_x = is_swarm ? (hive_target == 0 ? 548 : 696) : 610
+    let gx_t = [612, 704, 780]
+    let cave_tx = battle_target_enemy >= 0 && battle_target_enemy < 3 ? gx_t[battle_target_enemy] : 612
+    let p_target_x = is_swarm ? (hive_target == 0 ? 548 : 696) : cave_tx - 16
     call pose_pyrope {"x":186 + p_lunge * (p_target_x - 240),"y":382 - p_lunge * 18,"scale":1.24,"face":1,"gait":p_lunge,"phase":clock * 18,"alpha":1}
-    let r_target_x = is_swarm ? (hive_target == 0 ? 540 : 684) : 600
+    let r_target_x = is_swarm ? (hive_target == 0 ? 540 : 684) : cave_tx - 24
     if hp == 0:
-        actors.push({"sprite":"rowan/fallen","x":248,"y":368,"scale":1.42})
+        let rf = battle_ally_fall_ticks.length > 0 ? clamp(battle_ally_fall_ticks[0] / 18, 0, 1) : 1
+        if rf < 0.55:
+            call pose_rowan {"x":268 - rf * 24,"y":368,"scale":1.48,"look":"side","flip":false,"gait":0,"phase":0,"stride":rf * 1.4,"bob":0,"lean":-rf * 1.1,"arm":0.5,"shield":0.2,"sword":false}
+        else:
+            actors.push({"sprite":"rowan/fallen","x":248,"y":368,"scale":1.42})
     else:
         call pose_rowan {"x":274 + attack * (r_target_x - 310) - hit * (guarding ? 8 : 24),"y":368,"scale":1.48,
             "look":"side","flip":false,"gait":0,"phase":0,"stride":attack,"bob":attack*10,"lean":lean,"arm":arm,
@@ -512,25 +689,71 @@ action hive_animate_swarm_battle:
     if is_swarm:
         if hive_swarm_hp > 0:
             let s_bob = sin(clock * 9) * 6
-            actors.push({"sprite":"bee_lion_guard","x":568 - 190 * dash,"y":342 + s_bob,"scale":1.02,"flip_x":true,"alpha":fade})
-            actors.push({"sprite":"bee_lion_sentry","x":622 - 155 * dash,"y":378 - s_bob * 0.7,"scale":0.92,"flip_x":true,"alpha":fade * 0.92})
+            let s_dash = battle_acting_enemy == 0 ? dash : 0
+            let sf = battle_foe_flash_ticks.length > 0 ? battle_foe_flash_ticks[0] : 0
+            let s_fa = sf > 0 && sf % 2 == 1 ? 0.35 : 1
+            actors.push({"sprite":"bee_lion_guard","x":568 - 190 * s_dash,"y":342 + s_bob,"scale":1.02,"flip_x":true,"alpha":fade * s_fa})
+            actors.push({"sprite":"bee_lion_sentry","x":622 - 155 * s_dash,"y":378 - s_bob * 0.7,"scale":0.92,"flip_x":true,"alpha":fade * 0.92 * s_fa})
         let q_bob = sin(clock * 6) * 5
-        let q_dash = (enemy_style == "dash" ? dash : 0)
-        actors.push({"sprite":"queen_goldinela","x":736 - 210 * q_dash,"y":348 + q_bob,"scale":1.28,"flip_x":true,"alpha":1})
+        let q_dash = (battle_acting_enemy == 1 && enemy_style == "dash") ? dash : 0
+        let qf = battle_foe_flash_ticks.length > 1 ? battle_foe_flash_ticks[1] : 0
+        let q_fa = qf > 0 && qf % 2 == 1 ? 0.35 : 1
+        actors.push({"sprite":"queen_goldinela","x":736 - 210 * q_dash,"y":348 + q_bob,"scale":1.28,"flip_x":true,"alpha":q_fa})
     else:
         let foe = hive_cave_encounters[encounter]
-        let f_bob = sin(clock * 7) * 4
-        let f_dash = (enemy_style == "dash" ? dash : 0)
-        actors.push({"sprite":foe.sprite,"x":644 - 220 * f_dash,"y":362 + f_bob,"scale":foe.scale,"flip_x":false,"alpha":fade})
+        let gx = [612, 704, 780]
+        let gy = [350, 384, 336]
+        for i in range(0, battle_foe_hps.length):
+            let diss = i < battle_foe_dissolve_ticks.length ? battle_foe_dissolve_ticks[i] : 0
+            if battle_foe_hps[i] > 0 || diss > 0:
+                let f_bob = sin(clock * 7 + i * 55) * 4
+                let f_dash = (battle_foe_hps[i] > 0 && i == battle_acting_enemy && enemy_style == "dash") ? dash : 0
+                let ff = i < battle_foe_flash_ticks.length ? battle_foe_flash_ticks[i] : 0
+                let f_fa = ff > 0 && ff % 2 == 1 ? 0.35 : 1
+                let d_alpha = battle_foe_hps[i] > 0 ? fade : (diss / 24)
+                let d_rise = battle_foe_hps[i] > 0 ? 0 : (1 - diss / 24) * 22
+                actors.push({"sprite":foe.sprite,"x":gx[i] - 210 * f_dash,"y":gy[i] + f_bob - d_rise,"scale":foe.scale * (1 - i * 0.05),"flip_x":false,"alpha":clamp(d_alpha * f_fa, 0, 1)})
 
 action hive_draw_swarm_effects:
     let is_swarm = encounter == "hive_swarm"
+    let gx_fx = [612, 704, 780]
+    let gy_fx = [350, 384, 336]
+    # Hit flashes, lethal dissolve particles, and floating HP bars
+    if battle_ally_flash_ticks.length > 0 && battle_ally_flash_ticks[0] > 0:
+        call draw_hit_flash_fx 274, 330, battle_ally_flash_ticks[0], "#ff8678"
+    if battle_ally_hit_ticks.length > 0 && battle_ally_hit_ticks[0] > 0:
+        call draw_floating_hp_bar 274, 260, hp, max_hp, battle_ally_hit_ticks[0], "#8bd09d"
+    if is_swarm:
+        if battle_foe_flash_ticks.length > 0 && battle_foe_flash_ticks[0] > 0:
+            call draw_hit_flash_fx 584, 340, battle_foe_flash_ticks[0], "#ffd98a"
+        if battle_foe_flash_ticks.length > 1 && battle_foe_flash_ticks[1] > 0:
+            call draw_hit_flash_fx 736, 332, battle_foe_flash_ticks[1], "#ffd98a"
+        if battle_foe_hit_ticks.length > 0 && battle_foe_hit_ticks[0] > 0:
+            call draw_floating_hp_bar 584, 260, hive_swarm_hp, hive_swarm_max_hp, battle_foe_hit_ticks[0], "#e8a848"
+        if battle_foe_hit_ticks.length > 1 && battle_foe_hit_ticks[1] > 0:
+            call draw_floating_hp_bar 736, 248, hive_queen_hp, hive_queen_max_hp, battle_foe_hit_ticks[1], "#e87e54"
+    else:
+        for i in range(0, battle_foe_hit_ticks.length):
+            if i < 3:
+                if i < battle_foe_flash_ticks.length && battle_foe_flash_ticks[i] > 0:
+                    call draw_hit_flash_fx gx_fx[i], gy_fx[i] - 10, battle_foe_flash_ticks[i], "#ffd98a"
+                if i < battle_foe_dissolve_ticks.length && battle_foe_dissolve_ticks[i] > 0:
+                    call draw_dissolve_fx gx_fx[i], gy_fx[i] - 10, battle_foe_dissolve_ticks[i], "#ffb86c"
+                if battle_foe_hit_ticks[i] > 0 && i < battle_foe_hps.length:
+                    call draw_floating_hp_bar gx_fx[i], gy_fx[i] - 64, battle_foe_hps[i], battle_foe_max_hps[i], battle_foe_hit_ticks[i], "#e08e5c"
+    let focused_e = battle_focus_zone == "enemies"
     if is_swarm && (turn == "player" || turn == "pyrope"):
         let tx = hive_target == 0 && hive_swarm_hp > 0 ? 584 : 736
         let ty = hive_target == 0 && hive_swarm_hp > 0 ? 356 : 344
         let pulse = 0.65 + sin(clock * 10) * 0.35
-        effects.push({"kind":"ellipse","x":tx,"y":ty + 28,"rx":48 + pulse * 6,"ry":14 + pulse * 2,"stroke":"#ffe48f","width":2.4,"alpha":0.85})
-        effects.push({"kind":"text","x":tx,"y":ty - 88,"text":"▼ TARGET","size":12,"align":"center","fill":"#ffe89e","alpha":0.92})
+        effects.push({"kind":"ellipse","x":tx,"y":ty + 28,"rx":48 + pulse * 6,"ry":14 + pulse * 2,"stroke":"#ffe48f","width":focused_e ? 3.2 : 2.2,"alpha":focused_e ? 0.96 : 0.78})
+        effects.push({"kind":"text","x":tx,"y":ty - 88,"text":focused_e ? "▼ TARGET [ENTER]" : "▼ TARGET","size":12,"align":"center","fill":"#ffe89e","alpha":0.95})
+    else if !is_swarm && (turn == "player" || turn == "pyrope") && battle_target_enemy >= 0 && battle_target_enemy < battle_foe_hps.length && battle_foe_hps[battle_target_enemy] > 0:
+        let tx = gx_fx[battle_target_enemy]
+        let ty = gy_fx[battle_target_enemy]
+        let pulse = 0.65 + sin(clock * 10) * 0.35
+        effects.push({"kind":"ellipse","x":tx,"y":ty + 24,"rx":40 + pulse * 5,"ry":12 + pulse * 2,"stroke":"#ffe48f","width":focused_e ? 3.2 : 2.0,"alpha":focused_e ? 0.96 : 0.78})
+        effects.push({"kind":"text","x":tx,"y":ty - 78,"text":focused_e ? "▼ #"+(battle_target_enemy+1)+" [ENTER]" : "▼ #"+(battle_target_enemy+1),"size":12,"align":"center","fill":"#ffe89e","alpha":0.95})
     if hive_lava_moat_turns > 0:
         for i in range(0, 10):
             let ang = i * 36 + clock * 4
@@ -545,7 +768,8 @@ action hive_draw_swarm_effects:
         call draw_frost_cast
     stop when effect_ticks <= 0
     let age = 1 - effect_ticks / 16
-    let t_x = (effect == "slash" || effect == "ice" || effect == "cinder") ? (is_swarm ? (hive_target == 0 && hive_swarm_hp > 0 ? 584 : 736) : 644) : 262
+    let cave_fx_x = battle_target_enemy >= 0 && battle_target_enemy < 3 ? gx_fx[battle_target_enemy] : 644
+    let t_x = (effect == "slash" || effect == "ice" || effect == "cinder") ? (is_swarm ? (hive_target == 0 && hive_swarm_hp > 0 ? 584 : 736) : cave_fx_x) : 262
     let shade = effect == "ice" || effect == "guard" || effect == "block" ? "#a5e4eb" : effect == "heal" ? "#c7e8a2" : effect == "lava_moat" || effect == "cinder" ? "#ff9e4a" : "#ffb786"
     if effect == "slash" || effect == "claw" || effect == "cinder":
         call draw_swipe t_x, age, shade
@@ -564,62 +788,88 @@ action hive_draw_swarm_effects:
 
 action hive_draw_swarm_hud:
     let is_swarm = encounter == "hive_swarm"
-    call panel 24, 22, 368, 92
-    call text_label 40, 42, "ROWAN · LV "+level, 14, turn == "player" ? "#fff0b8" : "#d9cbb8"
-    call draw_meter 40, 56, 152, hp / max_hp, "#8bd09d"
-    call text_label 202, 60, hp+"/"+max_hp+" HP · F "+focus+"/"+max_focus, 12, "#eae6db"
-    call text_label 40, 82, "PYROPE", 14, turn == "pyrope" ? "#ffb870" : "#d9b095"
-    call draw_meter 114, 78, 96, hive_pyrope_ember / hive_pyrope_max_ember, "#ff9147"
-    let moat_txt = hive_lava_moat_turns > 0 ? "LAVA MOAT ("+hive_lava_moat_turns+"t)" : "EMBER "+hive_pyrope_ember+"/"+hive_pyrope_max_ember
-    call text_label 220, 82, moat_txt, 12, hive_lava_moat_turns > 0 ? "#ffd97d" : "#f0c8a8"
+    call panel 24, 20, 412, 104
+    call text_label 40, 38, "ROWAN · LV "+level, 13, turn == "player" ? "#fff0b8" : "#d9cbb8"
+    call draw_meter 40, 50, 132, hp / max_hp, "#8bd09d"
+    call text_label 180, 54, hp+"/"+max_hp+" HP · F"+focus, 11, "#eae6db"
+    call draw_meter 316, 50, 74, atb_rowan / 100, atb_rowan >= 100 ? "#ffe38c" : "#7ad8f5"
+    call text_label 396, 54, atb_rowan >= 100 ? "RDY" : "", 9, "#ffe38c"
+    call text_label 40, 78, "PYROPE", 13, turn == "pyrope" ? "#ffb870" : "#d9b095"
+    call draw_meter 40, 90, 112, hive_pyrope_ember / hive_pyrope_max_ember, "#ff9147"
+    let moat_txt = hive_lava_moat_turns > 0 ? "MOAT ("+hive_lava_moat_turns+"t)" : "EMB "+hive_pyrope_ember+"/"+hive_pyrope_max_ember
+    call text_label 160, 94, moat_txt, 11, hive_lava_moat_turns > 0 ? "#ffd97d" : "#f0c8a8"
+    call draw_meter 316, 90, 74, atb_pyrope / 100, atb_pyrope >= 100 ? "#ffe38c" : "#7ad8f5"
+    call text_label 396, 94, atb_pyrope >= 100 ? "RDY" : "", 9, "#ffe38c"
     if is_swarm:
-        call panel 520, 22, 416, 92
-        let s_sel = hive_target == 0 && hive_swarm_hp > 0
-        call text_label 538, 42, (s_sel ? "▸ " : "  ")+"BEE LION SWARM", 13, s_sel ? "#ffe896" : "#bfa995"
-        call draw_meter 538, 55, 220, hive_swarm_hp / hive_swarm_max_hp, "#e8a848"
-        call text_label 770, 58, hive_swarm_hp > 0 ? hive_swarm_hp+"/"+hive_swarm_max_hp+" HP" : "DRIVEN BACK", 12, "#eae6db"
-        let q_sel = hive_target == 1 || hive_swarm_hp == 0
-        call text_label 538, 80, (q_sel ? "▸ " : "  ")+"QUEEN GOLDINELA", 13, q_sel ? "#ffe896" : "#d8c1af"
-        call draw_meter 538, 93, 220, hive_queen_hp / hive_queen_max_hp, "#e87e54"
-        call text_label 770, 96, hive_queen_hp+"/"+hive_queen_max_hp+" · "+enemy_intent, 11, enemy_damage >= 28 ? "#ffa888" : "#e3ceb8"
+        call panel 520, 20, 416, 104
+        let show_swarm = hive_target == 0 && hive_swarm_hp > 0
+        let sel_name = show_swarm ? "BEE LION SWARM" : "QUEEN GOLDINELA"
+        let sel_hp = show_swarm ? hive_swarm_hp : hive_queen_hp
+        let sel_max = show_swarm ? hive_swarm_max_hp : hive_queen_max_hp
+        let sel_atb = show_swarm ? (battle_foe_atbs.length > 0 ? battle_foe_atbs[0] : 0) : (battle_foe_atbs.length > 1 ? battle_foe_atbs[1] : 0)
+        call text_label 538, 40, "TARGET · "+sel_name, 14, "#ffe896"
+        call draw_meter 538, 56, 236, sel_hp / max(1, sel_max), show_swarm ? "#e8a848" : "#e87e54"
+        call text_label 784, 60, sel_hp+"/"+sel_max+" HP", 12, "#eae6db"
+        call draw_meter 538, 82, 150, sel_atb / 100, "#e89b6b"
+        call text_label 696, 86, "NEXT: "+enemy_intent, 11, enemy_damage >= 28 ? "#ffa888" : "#e3ceb8"
+        call text_label 538, 106, hive_swarm_hp > 0 ? "↑ + ←/→ OR TAP TO SWITCH TARGET" : "SWARM DRIVEN BACK · PIN THE QUEEN!", 10, "#cbb8a2"
     else:
         let foe = hive_cave_encounters[encounter]
-        call panel 539, 26, 394, 78
-        call text_label 558, 48, foe.name, 15, "#f1cc94"
-        call draw_meter 558, 64, 254, enemy_hp / foe.hp, "#e08e5c"
-        call text_label 824, 68, enemy_hp+"/"+foe.hp+" HP", 13, "#eae6db"
+        let alive = 0
+        for i in range(0, battle_foe_hps.length):
+            if battle_foe_hps[i] > 0:
+                alive += 1
+        let ti = clamp(battle_target_enemy, 0, max(0, battle_foe_hps.length - 1))
+        let sel_hp = ti < battle_foe_hps.length ? battle_foe_hps[ti] : enemy_hp
+        let sel_max = ti < battle_foe_max_hps.length ? battle_foe_max_hps[ti] : foe.hp
+        let sel_atb = ti < battle_foe_atbs.length ? battle_foe_atbs[ti] : atb_enemy
+        call panel 520, 20, 416, 104
+        let title_txt = battle_foe_count > 1 ? foe.name+" #"+(ti+1)+"  (×"+alive+")" : foe.name
+        call text_label 538, 40, title_txt, 14, "#f1cc94"
+        call draw_meter 538, 56, 236, sel_hp / max(1, sel_max), "#e08e5c"
+        call text_label 784, 60, sel_hp+"/"+sel_max+" HP", 12, "#eae6db"
         if turn != "victory":
-            call text_label 558, 88, "NEXT  "+enemy_intent, 13, enemy_damage >= 24 ? "#ffa888" : "#d8c1af"
+            call draw_meter 538, 82, 150, sel_atb / 100, "#e89b6b"
+            call text_label 696, 86, "NEXT: "+enemy_intent, 11, enemy_damage >= 24 ? "#ffa888" : "#d8c1af"
+            if battle_foe_count > 1:
+                call text_label 538, 106, "↑ + ←/→ OR TAP FOE TO TARGET", 10, "#ffe38c"
     call panel 26, 406, 908, 120
-    let phase_text = turn == "player" ? "ROUND "+round+" · ROWAN'S TURN" : turn == "pyrope" ? "ROUND "+round+" · PYROPE'S TURN" : turn == "victory" ? (is_swarm ? "PARLEY WON" : "ENCOUNTER WON") : (is_swarm ? "THE HIVE SWARM" : hive_cave_encounters[encounter].name)
-    let phase_col = turn == "player" ? "#a8dcae" : turn == "pyrope" ? "#ffb870" : "#efac89"
+    let phase_text = turn == "player" ? "ROUND "+round+" · ROWAN'S TURN" : turn == "pyrope" ? "ROUND "+round+" · PYROPE'S TURN" : turn == "hive_atb" ? "ROUND "+round+" · ACTIVE TIME" : turn == "victory" ? (is_swarm ? "PARLEY WON" : "ENCOUNTER WON") : (is_swarm ? "THE HIVE SWARM" : hive_cave_encounters[encounter].name)
+    let phase_col = turn == "player" ? "#a8dcae" : turn == "pyrope" ? "#ffb870" : turn == "hive_atb" ? "#8ad6e6" : "#efac89"
     call text_label 42, 425, phase_text, 12, phase_col
+    if turn == "player" || turn == "pyrope":
+        let nav_hint = battle_focus_zone == "commands" ? "↑ TARGET  ·  ←/→ CMD  ·  ENTER ACT" : "←/→ PICK TARGET  ·  ↓ CMD  ·  ENTER ACT"
+        call text_label 520, 425, nav_hint, 10, battle_focus_zone == "commands" ? "#c2c9dc" : "#ffe38c"
     if is_swarm && (turn == "player" || turn == "pyrope"):
         hud.push({"kind":"rect","x":764,"y":416,"w":152,"h":28,"r":4,"fill":"#2c273b","stroke":"#e8b86b","width":1.4})
-        call centered 840, 431, "↑/↓ TARGET: "+(hive_target == 0 ? "SWARM" : "QUEEN"), 11, "#ffe6a6"
+        call centered 840, 431, "TAP: "+(hive_target == 0 ? "SWARM" : "QUEEN"), 11, "#ffe6a6"
     call text_label 42, 449, battle_note, 14, "#f2e6d7"
-    if turn == "pyrope":
+    let show_pyrope_bar = turn == "pyrope" || ((turn == "windup" || turn == "recover") && atb_rowan < 100 && atb_pyrope >= 100)
+    let can_pick_rowan = turn == "player" || ((turn == "windup" || turn == "recover") && atb_rowan >= 100)
+    if show_pyrope_bar:
         let span = floor(890 / hive_pyrope_cmds.length)
         for i in range(0, hive_pyrope_cmds.length):
             let cmd = hive_pyrope_cmds[i]
             let x = 40 + i * span
             let avail = cmd != "lava_moat" || hive_pyrope_ember > 0
-            let active = i == selected
-            hud.push({"kind":"rect","x":x,"y":471,"w":span - 10,"h":42,"r":3,"fill":active ? "#47302e" : "#241e2e","stroke":active ? "#ffb066" : "#6b504d","width":active ? 2 : 1})
+            let is_q = battle_queued_actor == 1 && battle_queued_slot == i
+            let active = i == selected || is_q
+            hud.push({"kind":"rect","x":x,"y":471,"w":span - 10,"h":42,"r":3,"fill":is_q ? "#4b3b24" : (active ? "#47302e" : "#241e2e"),"stroke":is_q ? "#ffe38c" : (active ? "#ffb066" : "#6b504d"),"width":active ? 2 : 1})
             let label = cmd == "lava_moat" ? "Lava Moat" : cmd == "cinder_fang" ? "Cinder Fang" : "Ember Guard"
-            let detail = cmd == "lava_moat" ? "3t ring · "+(14+level)+" burn · 1 Ember" : cmd == "cinder_fang" ? (12 + level * 2)+" fire dmg" : "+1 Ember · shield Rowan"
-            call text_label x + 9, 483, (i + 1)+"  "+label, 14, avail ? "#fff0d3" : "#a4a1b4"
-            call text_label x + 9, 501, detail, 11, avail ? "#f2b885" : "#a4a1b4"
+            let detail = is_q ? "QUEUED · NEXT" : (cmd == "lava_moat" ? "3t ring · "+(14+level)+" burn · 1 Ember" : cmd == "cinder_fang" ? (12 + level * 2)+" fire dmg" : "+1 Ember · shield Rowan")
+            call text_label x + 9, 483, (i + 1)+"  "+label, 14, avail || is_q ? "#fff0d3" : "#a4a1b4"
+            call text_label x + 9, 501, detail, 11, is_q ? "#ffe38c" : (avail ? "#f2b885" : "#a4a1b4")
     else:
         let span = floor(890 / battle_cmds.length)
         let heal_amt = 18 + (level - 1) * 3
         for i in range(0, battle_cmds.length):
             let cmd = battle_cmds[i]
             let x = 40 + i * span
-            let avail = turn == "player" && (cmd != "ice" || focus > 0) && (cmd != "heal" || (focus > 0 && hp < max_hp)) && (cmd != "item" || (potions > 0 && hp < max_hp))
-            let active = i == selected && turn == "player"
-            hud.push({"kind":"rect","x":x,"y":471,"w":span - 10,"h":42,"r":3,"fill":active ? "#3e3545" : "#222537","stroke":active ? "#fac887" : "#615467","width":active ? 2 : 1})
+            let avail = can_pick_rowan && (cmd != "ice" || focus > 0) && (cmd != "heal" || (focus > 0 && hp < max_hp)) && (cmd != "item" || (potions > 0 && hp < max_hp))
+            let is_q = battle_queued_actor == 0 && battle_queued_slot == i
+            let active = (i == selected && can_pick_rowan) || is_q
+            hud.push({"kind":"rect","x":x,"y":471,"w":span - 10,"h":42,"r":3,"fill":is_q ? "#4b3b24" : (active ? "#3e3545" : "#222537"),"stroke":is_q ? "#ffe38c" : (active ? "#fac887" : "#615467"),"width":active ? 2 : 1})
             let label = cmd == "strike" ? "Strike" : cmd == "ice" ? "Ice Chains" : cmd == "guard" ? "Guard" : cmd == "heal" ? "Heal" : "Item"
-            let detail = cmd == "strike" ? atk+" dmg" : cmd == "ice" ? (is_swarm && hive_target == 1 ? "Pin wings · 1 focus" : mag+" dmg · 1 focus") : cmd == "guard" ? "+1 focus · block" : cmd == "heal" ? "Heal "+heal_amt+" · 1 focus" : (potions > 0 ? "Potion ×"+potions+" · +16 HP" : "Empty · 0 left")
-            call text_label x + 9, 483, (i + 1)+"  "+label, 14, avail ? "#fff0d3" : "#a4a1b4"
-            call text_label x + 9, 501, detail, 11, avail ? "#e3ba95" : "#a4a1b4"
+            let detail = is_q ? "QUEUED · NEXT" : (cmd == "strike" ? atk+" dmg" : cmd == "ice" ? (is_swarm && hive_target == 1 ? "Pin wings · 1 focus" : mag+" dmg · 1 focus") : cmd == "guard" ? "+1 focus · block" : cmd == "heal" ? "Heal "+heal_amt+" · 1 focus" : (potions > 0 ? "Potion ×"+potions+" · +16 HP" : "Empty · 0 left"))
+            call text_label x + 9, 483, (i + 1)+"  "+label, 14, avail || is_q ? "#fff0d3" : "#a4a1b4"
+            call text_label x + 9, 501, detail, 11, is_q ? "#ffe38c" : (avail ? "#e3ba95" : "#a4a1b4")

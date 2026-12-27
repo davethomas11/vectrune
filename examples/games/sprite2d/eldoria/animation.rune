@@ -252,13 +252,16 @@ action animate_battle(binding):
         let impact = effect == "slash" || effect == "ice" ? max(0,(effect_ticks-8)/8) : 0
         let sparring = enemy.sparring
         let bob = sparring ? -abs(sin(clock*9))*12 : sin(clock*8)*3
-        let fade = turn == "victory" ? turn_timer/15 : 1
-        let rise = (1-fade)*(sparring ? 14 : 37)
+        let foe_flash = battle_foe_flash_ticks.length > 0 ? battle_foe_flash_ticks[0] : 0
+        let foe_diss = battle_foe_dissolve_ticks.length > 0 ? battle_foe_dissolve_ticks[0] : 0
+        let fade = turn == "victory" ? (sparring ? turn_timer/15 : foe_diss/24) : 1
+        let flash_alpha = foe_flash > 0 && foe_flash % 2 == 1 ? 0.35 : 1
+        let rise = (1-fade)*(sparring ? 14 : 26)
         let pose = {"sprite":enemy.sprite,"x":624-287*dash+impact*17+(sparring ? 1-fade : 0)*44,
             "y":370+bob-sin(dash*180)*(sparring ? 39 : 21)+impact*3-rise,
-            "sx":enemy.scale*(1+dash*0.11+blast_charge*0.09),
-            "sy":enemy.scale*(1-dash*0.12+blast_charge*0.09),
-            "rot":-dash*(sparring ? 0.56 : 0.29)+impact*0.16,"flip_x":true,"alpha":fade}
+            "sx":enemy.scale*(1+dash*0.11+blast_charge*0.09+(battle_lethal_encounter && turn == "victory" ? (1-fade)*0.18 : 0)),
+            "sy":enemy.scale*(1-dash*0.12+blast_charge*0.09-(battle_lethal_encounter && turn == "victory" ? (1-fade)*0.18 : 0)),
+            "rot":-dash*(sparring ? 0.56 : 0.29)+impact*0.16,"flip_x":true,"alpha":clamp(fade*flash_alpha,0,1)}
         if sparring:
             call draw_creature_pose pose, (turn == "windup" || turn == "victory") && clock%9 < 5
         else:
@@ -303,6 +306,28 @@ action animate_binding:
         effects.push({"kind":"ring","x":624,"y":297,"r":16+age*168,"stroke":"#ff7c47","width":4-age*3,"alpha":(1-age)*0.85})
 
 action draw_battle_effects:
+    # Floating HP bars, hit flashes, and lethal dissolve particles
+    if battle_foe_flash_ticks.length > 0 && battle_foe_flash_ticks[0] > 0:
+        call draw_hit_flash_fx 624, 326, battle_foe_flash_ticks[0], "#ffd98a"
+    if battle_ally_flash_ticks.length > 0 && battle_ally_flash_ticks[0] > 0:
+        call draw_hit_flash_fx 262, 330, battle_ally_flash_ticks[0], "#ff8678"
+    if battle_foe_dissolve_ticks.length > 0 && battle_foe_dissolve_ticks[0] > 0:
+        call draw_dissolve_fx 624, 330, battle_foe_dissolve_ticks[0], "#9eeeff"
+    if battle_foe_hit_ticks.length > 0 && battle_foe_hit_ticks[0] > 0 && battle_foe_hps.length > 0:
+        call draw_floating_hp_bar 624, 256, battle_foe_hps[0], battle_foe_max_hps[0], battle_foe_hit_ticks[0], "#e88b5a"
+    if battle_ally_hit_ticks.length > 0 && battle_ally_hit_ticks[0] > 0:
+        call draw_floating_hp_bar 262, 260, hp, max_hp, battle_ally_hit_ticks[0], "#8bd09d"
+    if turn == "player":
+        let cur_c = selected >= 0 && selected < battle_cmds.length ? battle_cmds[selected] : ""
+        let pulse = 0.65 + sin(clock * 10) * 0.35
+        let focused_e = battle_focus_zone == "enemies"
+        let focused_a = battle_focus_zone == "allies"
+        if focused_a || cur_c == "heal" || cur_c == "item":
+            effects.push({"kind":"ellipse","x":262,"y":382,"rx":36 + pulse * 4,"ry":10 + pulse * 2,"stroke":"#98f5b4","width":focused_a ? 3.2 : 2.0,"alpha":focused_a ? 0.96 : 0.72})
+            effects.push({"kind":"text","x":262,"y":240,"text":focused_a ? "▼ HEAL [ENTER]" : "▼ HEAL","size":12,"align":"center","fill":"#98f5b4","alpha":0.95})
+        else:
+            effects.push({"kind":"ellipse","x":624,"y":382,"rx":44 + pulse * 5,"ry":12 + pulse * 2,"stroke":"#ffe48f","width":focused_e ? 3.2 : 2.0,"alpha":focused_e ? 0.96 : 0.72})
+            effects.push({"kind":"text","x":624,"y":238,"text":focused_e ? "▼ TARGET [ENTER]" : "▼ TARGET","size":12,"align":"center","fill":"#ffe89e","alpha":0.95})
     if turn == "windup" && enemy_damage > 0:
         call draw_enemy_windup
     if turn == "hero" && hero_move == "ice" && turn_timer > 8:

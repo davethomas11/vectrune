@@ -1,0 +1,124 @@
+#!RUNE
+@Logic/eldoria
+state:
+    echoes_arrival_lines = [
+        ["", "Descending below the Village of the Sun, the honeyed air gives way", "to cool stone and the distant ring of hammers on anvils."],
+        ["ROWAN", "Look across the viaduct—lanterns carved right into the cliff!", "There's a whole city down here beneath the trials."],
+        ["ELARA", "Khazad-Deep. The dwarven lantern-wrights settled these vaults", "generations ago to trade with travelers walking the deep roads."],
+        ["QUEEN GOLDINELA", "Stock provisions and forge better steel here before we venture", "into the Sunken Crossroads. The Crystal Colossus is unforgiving."]
+    ]
+    echoes_bram_lines = [
+        ["GATEKEEPER BRAM", "By the hearth! A surface warlock, a fire-drake, a forest", "guardian, AND the Bee Lion Queen all on one bridge?"],
+        ["GATEKEEPER BRAM", "Step east into Khazad-Deep! Maren sells provisions, Thrain", "forges weapons for every hand, and Helga fits subterranean armor."],
+        ["ROWAN", "Thank you, Bram. We'll outfit the whole company before we", "head out into the deeper cities."]
+    ]
+    echoes_dori_lines = [
+        ["LOREKEEPER DORI", "Most surface folk think the trials are just three rooms.", "Truth is, a whole buried world lies east of our city gate!"],
+        ["LOREKEEPER DORI", "From the Sunken Crossroads, paths branch north to the Luminous", "Aqueducts and the Obsidian Terrace. Attune both Echo Relays there."],
+        ["ELARA", "Once both relays sing in harmony, the Cathedral Gate will unseal", "and let us enter the Chamber of Echoes."]
+    ]
+    echoes_inn_lines = [
+        ["DWARVEN HEARTH", "Warm stew, fresh oil, and a crackling forge fire restore", "the entire company's HP, Focus, and Ember!"]
+    ]
+    echoes_crossroads_arrival_lines = [
+        ["", "Beyond Khazad-Deep's eastern arch opens a vast subterranean sky—", "ruined towers, crystal canals, and glowing bridges stretching into the dark."],
+        ["ROWAN", "A whole world beneath the mountain... Where do we start?"],
+        ["ELARA", "The northern bridge leads to the Luminous Aqueducts, and the", "eastern terrace drops toward the Obsidian Forge Ruins."],
+        ["QUEEN GOLDINELA", "Explore freely, train our company together, and return to", "Khazad-Deep whenever we need new blades, armor, or tonics."]
+    ]
+    echoes_gate_locked_lines = [
+        ["CATHEDRAL GATE", "Two silent quartz sockets frame the arch to the Chamber of Echoes."],
+        ["ELARA", "We must attune both Echo Relays—one in the Luminous Aqueducts", "and one in the Obsidian Terrace—before this seal will open."]
+    ]
+    echoes_gate_open_lines = [
+        ["", "Both Echo Relays resonate across the cavern! The quartz arch", "shimmers open, revealing the silent Chamber of Echoes beyond."],
+        ["QUEEN GOLDINELA", "The way is clear. Check our weapons and armor in the Pause", "menu whenever you are ready—then step east into the Cathedral."]
+    ]
+    echoes_relay_1_lines = [
+        ["", "Elara touches the crystal obelisk beside the glowing canal.", "A silver-blue chord echoes across the entire underworld!"],
+        ["ELARA", "Echo Relay I is attuned! The Luminous Aqueducts answer our call."]
+    ]
+    echoes_relay_2_lines = [
+        ["", "Pyrope breathes ember across the obsidian tuning pillar.", "A deep resonant bell rings all the way back to the Sunken Crossroads!"],
+        ["ROWAN", "Echo Relay II is attuned! That should open the Cathedral Gate."]
+    ]
+    echoes_aqueduct_chest_lines = [
+        ["", "Inside the sunken crystal coffer gleam the Starlight Bough", "(for Elara), an Echo Tuning Prism charm, and 160 Gold!"],
+        ["ELARA", "A relic of the old crystal-shapers. Equip it from Pause → WEAPONS", "and ARMOR whenever you're ready, Rowan."]
+    ]
+    echoes_basalt_chest_lines = [
+        ["", "Inside the sealed forge chest lie the Sunforged Pike", "(for Goldinela), Runed Echo Saber (for Rowan), and 180 Gold!"],
+        ["QUEEN GOLDINELA", "Masterwork subterranean steel! Equip our new blades in the", "Pause menu before we challenge the Chamber of Echoes."]
+    ]
+    echoes_chest_empty_lines = [
+        ["", "The subterranean chest is empty now."]
+    ]
+    echoes_cathedral_intro_lines = [
+        ["", "Silence falls heavy inside the Chamber of Echoes—a cathedral of", "natural quartz where every breath rings like a struck bell."],
+        ["", "Atop the diamond pedestal, a towering statue of translucent", "stone shudders awake. The Crystal Colossus rises!"],
+        ["ELARA", "Its crystalline armor is immense! Coordinate every turn—", "Rowan, Pyrope, Goldinela, and I must fight as one!"]
+    ]
+    echoes_sacrifice_lines = [
+        ["ELARA", "It's too dense! Its blade-arm is swinging straight for Rowan!"],
+        ["QUEEN GOLDINELA", "Not while I still have wings! Hold your shield ready, lampkeeper!"],
+        ["", "With a defiant hum that shakes the cathedral, Queen Goldinela", "dives straight into the Colossus's crystalline joints, jamming them fast!"],
+        ["", "A sickening crack echoes through the quartz. Goldinela falls,", "buying Rowan, Pyrope, and Elara one priceless, blazing opening."],
+        ["ROWAN", "Goldinela—NO! ...Wait. The Book of Many Tomes—light refraction!", "Pyrope! Heat my shield! Elara—channel Guardian Light into it NOW!"]
+    ]
+    echoes_colossus_victory_lines = [
+        ["", "White-hot dragonfire and Elara's Guardian Light converge on", "Rowan's heated buckler—erupting straight into the Colossus's core!"],
+        ["", "With a sound like a thousand mirrors breaking at once, the", "Crystal Colossus shatters into harmless, drifting starlight."],
+        ["", "Silence returns to the cathedral. Rowan, Pyrope, and Elara", "kneel beside Queen Goldinela as the quartz walls weep soft light."],
+        ["ELARA", "She gave everything for a journey that wasn't even her own.", "The hive is leaderless now... remember that young Bee Lion?"],
+        ["ELARA", "I will return to the Village of the Sun and guide them, Rowan.", "Take this Soul Compass Orb—it carries the bonds we forged here."],
+        ["", "Received the Soul Compass Orb! Ahead lies the Mirror of the Void..."]
+    ]
+    echoes_battle_victory_lines = [
+        ["", "The underground pack scatters into the stone.", "The company catches its breath and presses onward."]
+    ]
+    echoes_tunnel_blocked_lines = [
+        ["", "A massive granite-and-quartz cave-in seals the tunnel ahead,", "cutting off the final passage to the Chamber of Echoes!"],
+        ["ROWAN", "The Cathedral Gate opened, but the whole tunnel beyond it", "has collapsed! We can't move these boulders by hand."],
+        ["QUEEN GOLDINELA", "Not even my stinger or Pyrope's flame can crack solid", "mountain quartz this thick. We need dwarven mining craft."],
+        ["ELARA", "Return to Khazad-Deep and speak with Thrain at the Forge.", "If anyone can bore through living crystal, it is the dwarves."]
+    ]
+    echoes_drill_quest_lines = [
+        ["THRAIN", "A quartz cave-in blocking the Chamber of Echoes? Aye, our", "Diamond-Tipped Bore Drill can chew right through it—"],
+        ["THRAIN", "—EXCEPT the fuel tank's bone dry! Regular coal won't burn", "hot enough to spin a diamond bore."],
+        ["ROWAN", "What kind of fuel does the Diamond Drill need?"],
+        ["THRAIN", "Lumina Peat Fuel! Only grows deep in the Swamps of", "Kuldgemark below the Sunken Crossroads."],
+        ["THRAIN", "Careful, though—the mire's full of shifting bogs and packs", "of swamp beasts. Seek out the Dwarf Witch Spinela first."],
+        ["ELARA", "Spinela? Where can we find her?"],
+        ["THRAIN", "Take the middle trail north from the Sunken Crossroads to", "Spinela's Hollow. Only she knows the safe way through Kuldgemark!"]
+    ]
+    echoes_spinela_lines = [
+        ["DWARF WITCH SPINELA", "Heh-heh! Four bright lanterns wandering into my hollow—", "a warlock, a fire-drake, a forest spirit, and a Bee Queen!"],
+        ["ROWAN", "Are you Spinela? Thrain said only you know the path deep", "into the Swamps of Kuldgemark for Lumina Peat Fuel."],
+        ["DWARF WITCH SPINELA", "Aye, the Diamond Drill's hungry again, is it? The deep mire", "swallows anyone who steps off the sunken stone causeways."],
+        ["DWARF WITCH SPINELA", "Take my Mire-Light Ward. Follow the glowing causeway east", "through Outer Kuldgemark into the Deep Peat Basin."],
+        ["DWARF WITCH SPINELA", "Watch your backs—down there, creatures hunt in packs of", "six to eight! Keep your weapons sharp and tonics handy."],
+        ["", "Received Spinela's Mire-Light Ward! The eastern swamp path to Kuldgemark is open!"]
+    ]
+    echoes_spinela_after_lines = [
+        ["DWARF WITCH SPINELA", "Follow the causeway east into Kuldgemark and harvest the", "glowing Lumina Peat Vein in the Deep Peat Basin!"]
+    ]
+    echoes_kuldgemark_arrival_lines = [
+        ["", "Emerald spore-clouds drift over black subterranean waters.", "Spinela's Mire-Light Ward illuminates a sunken stone causeway."],
+        ["QUEEN GOLDINELA", "Stay sharp—eyes glint in the reeds on every side.", "Swamp packs hunt in large numbers down here!"]
+    ]
+    echoes_swamp_chest_lines = [
+        ["", "Inside the sunken bog coffer rest the Drakeforge Barding", "(for Pyrope), Aegis Chitin Mail (for Goldinela), and 220 Gold!"],
+        ["ROWAN", "Masterwork armor! Check Pause → ARMOR to equip it!"]
+    ]
+    echoes_fuel_harvest_lines = [
+        ["", "Rowan fills the brass canister with radiant, crackling", "Lumina Peat Fuel from the glowing subterranean vein!"],
+        ["ROWAN", "That's it—enough Lumina Peat Fuel to power the Diamond Drill!", "Let's bring this straight back to Thrain in Khazad-Deep!"]
+    ]
+    echoes_drill_powered_lines = [
+        ["THRAIN", "By the anvil—pure Lumina Peat Fuel! Still humming with heat!", "I'll haul the Diamond Drill to the Collapsed Tunnel right now!"],
+        ["", "With a thunderous roar of spinning diamond and steam, Thrain's", "crew bores straight through the cave-in east of Sunken Crossroads!"],
+        ["THRAIN", "The tunnel to the Chamber of Echoes is wide open! Good luck", "in there, friends—stock up at the shops before you step through."]
+    ]
+    echoes_tunnel_cleared_lines = [
+        ["", "The Dwarven Diamond Drill sits steaming beside a cleanly", "bored arch. Ahead lies the silent Chamber of Echoes."]
+    ]

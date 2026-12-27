@@ -1,0 +1,142 @@
+#!RUNE
+
+@Voice/eldoria/dwarf_anvil
+volume = 0.2
+envelope = {"attack":0.002,"decay":0.32,"sustain":0.04,"release":0.42}
+layers:
+    oscillator triangle ratio=1 level=0.52
+    oscillator sine ratio=2.76 level=0.28
+    oscillator sine ratio=5.4 level=0.14
+
+@Voice/eldoria/crystal_chime
+volume = 0.2
+envelope = {"attack":0.01,"decay":0.55,"sustain":0.16,"release":0.72}
+filter = {"type":"lowpass","start":4200,"cutoff":2400,"attack":0.25,"q":0.8}
+layers:
+    oscillator sine ratio=1 level=0.6
+    oscillator triangle ratio=2 level=0.22
+    oscillator sine ratio=3.02 level=0.12
+
+@Music/eldoria_dwarf_city
+type = synth
+tempo = 94
+time_signature = 4/4
+bars = 8
+loop = true
+volume = 0.14
+instruments = {
+    "lead":"voice:eldoria/hollow_reed",
+    "anvil":"voice:eldoria/dwarf_anvil",
+    "pad":"voice:eldoria/felt",
+    "bass":"voice:eldoria/round_bass"
+}
+effects = {
+    "reverb":{"decay":1.8,"wet":0.22,"filter":2600}
+}
+track_effects = {
+    "lead":{"reverb":0.32},
+    "anvil":{"reverb":0.44},
+    "pad":{"reverb":0.38},
+    "bass":{"reverb":0}
+}
+lead:
+    D4:4 F4:4 A4:4 G4:4 | F4:4 E4:4 D4:2 |
+    A4:4 C5:4 B4:4 A4:4 | G4:4 F4:4 E4:2 |
+    D4:4 F4:4 A4:4 C5:4 | B4:4 A4:4 G4:2 |
+    F4:4 E4:4 F4:4 G4:4 | A4:2 D4:2
+anvil:
+    R:4 A5:8 R:8 R:4 A5:8 R:8 | R:4 E5:8 R:8 R:2 |
+    R:4 A5:8 R:8 R:4 C6:8 R:8 | R:4 G5:8 R:8 R:2 |
+    R:4 A5:8 R:8 R:4 A5:8 R:8 | R:4 G5:8 R:8 R:2 |
+    R:4 F5:8 R:8 R:4 G5:8 R:8 | A5:4 R:4 D5:2
+pad:
+    [D3,F3,A3]:1 | [C3,E3,G3]:1 | [F3,A3,C4]:1 | [E3,G3,B3]:1 |
+    [D3,F3,A3]:1 | [G3,B3,D4]:1 | [C3,E3,G3]:1 | [D3,F3,A3]:1
+bass:
+    D2:2 A2:2 | C2:2 G2:2 | F2:2 C3:2 | E2:2 B2:2 |
+    D2:2 A2:2 | G2:2 D3:2 | C2:2 G2:2 | D2:1
+
+@Music/eldoria_underworld
+type = synth
+tempo = 76
+time_signature = 4/4
+bars = 8
+loop = true
+volume = 0.14
+instruments = {
+    "lead":"voice:eldoria/crystal_chime",
+    "pad":"voice:eldoria/bowed_glass",
+    "bass":"voice:eldoria/round_bass"
+}
+effects = {
+    "reverb":{"decay":2.8,"wet":0.32,"filter":3000},
+    "delay":{"time":0.3947,"feedback":0.24,"wet":0.16,"damping":2000}
+}
+track_effects = {
+    "lead":{"reverb":0.5,"delay":0.36},
+    "pad":{"reverb":0.55,"delay":0},
+    "bass":{"reverb":0,"delay":0}
+}
+lead:
+    E5:4 B4:4 G4:4 B4:4 | A4:2 E4:2 |
+    C5:4 B4:4 G4:4 A4:4 | B4:2 R:2 |
+    E5:4 F#5:4 G5:4 E5:4 | D5:2 B4:2 |
+    C5:4 A4:4 B4:4 G4:4 | E4:1
+pad:
+    [E3,B3]:1 | [A2,E3]:1 | [C3,G3]:1 | [B2,F#3]:1 |
+    [E3,B3]:1 | [G3,D4]:1 | [A2,E3]:1 | [E3,B3]:1
+bass:
+    E2:1 | A1:1 | C2:1 | B1:1 | E2:1 | G2:1 | A1:1 | E2:1
+
+@Music/eldoria_colossus_battle
+type = synth
+tempo = 122
+time_signature = 4/4
+bars = 8
+loop = true
+volume = 0.15
+instruments = {
+    "lead":"voice:eldoria/ember_bow",
+    "chime":"voice:eldoria/crystal_chime",
+    "bass":"voice:eldoria/round_bass"
+}
+effects = {
+    "reverb":{"decay":2.0,"wet":0.22,"filter":2800}
+}
+track_effects = {
+    "lead":{"reverb":0.3},
+    "chime":{"reverb":0.42},
+    "bass":{"reverb":0}
+}
+lead:
+    E4:8 E4:8 G4:8 A4:8 B4:4 G4:4 | A4:8 G4:8 F#4:8 E4:8 D4:2 |
+    E4:8 E4:8 G4:8 B4:8 D5:4 C5:4 | B4:2 R:2 |
+    E5:4 D5:4 C5:4 B4:4 | A4:4 G4:4 F#4:2 |
+    G4:8 A4:8 B4:8 C5:8 B4:4 A4:4 | E4:1
+chime:
+    E5:4 R:4 B5:4 R:4 | A5:4 R:4 D5:4 R:4 |
+    E5:4 R:4 G5:4 R:4 | F#5:2 B4:2 |
+    E5:4 B5:4 C6:4 G5:4 | A5:4 E5:4 D5:2 |
+    G5:4 B5:4 F#5:4 A5:4 | E5:1
+bass:
+    E2:8 E2:8 E2:8 E2:8 G2:4 G2:4 | A2:4 A2:4 D2:2 |
+    E2:8 E2:8 E2:8 E2:8 C2:4 C2:4 | B1:2 B1:2 |
+    C2:4 C2:4 G2:4 G2:4 | A2:4 A2:4 D2:2 |
+    G2:4 G2:4 B1:4 B1:4 | E2:1
+
+@Sound/eldoria_refract_blast
+type = synth
+duration = 0.95
+volume = 0.34
+layers:
+    tone sine 520->1480 0.45 envelope=0.02/0.45
+    tone triangle 260->880 0.72 envelope=0.05/0.68
+    noise 0.55 filter=highpass 1400 envelope=0.04/0.5
+
+@Sound/eldoria_relay_chime
+type = synth
+duration = 0.6
+volume = 0.28
+layers:
+    tone sine 587->880 0.45 envelope=0.01/0.45
+    tone triangle 1174 0.55 envelope=0.02/0.52

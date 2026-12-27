@@ -1,0 +1,1029 @@
+#!RUNE
+import "echoes_art.rune"
+import "echoes_music.rune"
+import "echoes_story.rune"
+import "echoes_battle.rune"
+
+@Logic/eldoria
+state:
+    echoes_partition_version = 1
+    echoes_gate_entered = false
+    echoes_crossroads_entered = false
+    echoes_relay_1 = false
+    echoes_relay_2 = false
+    echoes_cathedral_gate_open = false
+    echoes_tunnel_seen = false
+    echoes_drill_quest_started = false
+    echoes_spinela_met = false
+    echoes_kuldgemark_entered = false
+    echoes_swamp_chest_opened = false
+    echoes_tunnel_cleared = false
+    echoes_mire_pack_cleared = false
+    echoes_bog_swarm_cleared = false
+    echoes_peat_pack_cleared = false
+    echoes_fen_horde_cleared = false
+    echoes_aqueduct_chest_opened = false
+    echoes_basalt_chest_opened = false
+    echoes_beetle_cleared = false
+    echoes_wraith_cleared = false
+    echoes_golem_cleared = false
+    echoes_stalker_cleared = false
+    echoes_colossus_cleared = false
+    echoes_chapter_complete = false
+    echoes_instruction = ""
+    echoes_cutscene_kind = ""
+    echoes_cutscene_ticks = 0
+    # Natural follower state for Elara & Goldinela (like Pyrope)
+    elara_x = 46
+    elara_y = 358
+    elara_flip = false
+    elara_phase = 0
+    elara_blend = 0
+    goldinela_x = 24
+    goldinela_y = 366
+    goldinela_flip = false
+    goldinela_phase = 0
+    goldinela_blend = 0
+
+action on_echoes_loaded(part_name):
+    call echoes_register_locations
+    call rpg_unlock_full_party
+    region = "echoes_khazad_gate"
+    region_width = 960
+    mode = "field"
+    loading_partition = ""
+    player.x = 156
+    player.y = 354
+    player.flip_x = false
+    companion.x = 96
+    companion.y = 368
+    companion.flip_x = false
+    companion_paws = []
+    companion_blend = 0
+    elara_x = 58
+    elara_y = 358
+    elara_flip = false
+    elara_phase = 0
+    elara_blend = 0
+    goldinela_x = 32
+    goldinela_y = 366
+    goldinela_flip = false
+    goldinela_phase = 0
+    goldinela_blend = 0
+    facing = "side"
+    goal_x = -1
+    moving = false
+    walk_blend = 0
+    drawn_region = ""
+    call echoes_play_field_theme 0.8
+    call update_camera true
+    if !echoes_gate_entered:
+        echoes_gate_entered = true
+        call open_dialogue echoes_arrival_lines, "echoes_city_vista"
+    else:
+        call refresh_stage
+
+action echoes_register_locations:
+    location_names.echoes_khazad_gate = "Ch.2 · Khazad-Deep Gate"
+    location_names.echoes_dwarf_city = "Ch.2 · Khazad-Deep City"
+    location_names.echoes_crossroads = "Ch.2 · Sunken Crossroads"
+    location_names.echoes_aqueduct = "Ch.2 · Luminous Aqueducts"
+    location_names.echoes_basalt_ward = "Ch.2 · Obsidian Terrace"
+    location_names.echoes_spinela_hut = "Ch.2 · Spinela's Hollow"
+    location_names.echoes_kuldgemark_edge = "Ch.2 · Kuldgemark Mire"
+    location_names.echoes_kuldgemark_deep = "Ch.2 · Deep Kuldgemark"
+    location_names.echoes_tunnel = "Ch.2 · Collapsed Tunnel"
+    location_names.echoes_cathedral = "Ch.2 · Chamber of Echoes"
+
+action echoes_play_field_theme(fade):
+    if region == "echoes_khazad_gate" || region == "echoes_dwarf_city":
+        call play_theme "eldoria_dwarf_city", fade
+    else:
+        call play_theme "eldoria_underworld", fade
+
+action echoes_enter_area(target_region, px, py, face_left):
+    region = target_region
+    region_width = (region == "echoes_dwarf_city" || region == "echoes_crossroads" || region == "echoes_aqueduct" || region == "echoes_basalt_ward" || region == "echoes_kuldgemark_edge" || region == "echoes_kuldgemark_deep") ? 1920 : 960
+    mode = "field"
+    player.x = px
+    player.y = py
+    player.flip_x = face_left
+    companion.x = clamp(face_left ? px + 62 : px - 62, 62, region_width - 62)
+    companion.y = py + 12
+    companion.flip_x = face_left
+    companion_paws = []
+    companion_blend = 0
+    elara_x = clamp(face_left ? px + 114 : px - 114, 48, region_width - 48)
+    elara_y = py + 4
+    elara_flip = face_left
+    elara_phase = 0
+    elara_blend = 0
+    goldinela_x = clamp(face_left ? px + 168 : px - 168, 48, region_width - 48)
+    goldinela_y = py + 12
+    goldinela_flip = face_left
+    goldinela_phase = 0
+    goldinela_blend = 0
+    facing = "side"
+    goal_x = -1
+    moving = false
+    walk_blend = 0
+    drawn_region = ""
+    call echoes_play_field_theme 0.8
+    call update_camera true
+    if region == "echoes_crossroads" && !echoes_crossroads_entered:
+        echoes_crossroads_entered = true
+        call open_dialogue echoes_crossroads_arrival_lines, "field"
+        stop
+    if region == "echoes_kuldgemark_edge" && !echoes_kuldgemark_entered:
+        echoes_kuldgemark_entered = true
+        call open_dialogue echoes_kuldgemark_arrival_lines, "field"
+        stop
+    call refresh_stage
+
+action echoes_open_provisions_shop:
+    let items = [
+        {"kind":"potion","id":"potion","name":"Healing Potion","price":30,"tag":"Provision · +25 HP","desc":"River-mint & subterranean moss tonic."},
+        {"kind":"camp_supplies","id":"camp_supplies","name":"Camping Supplies","price":35,"tag":"Shrine · Full Rest","desc":"Use at a Shrine of Light to restore all living allies' HP & Focus."},
+        {"kind":"hi_potion","id":"hi_potion","name":"Dwarven Tonic","price":70,"tag":"Provision · +65 HP","desc":"Strong Khazad-Deep draught for deep trials."},
+        {"kind":"fallen_potion","id":"fallen_potion","name":"Potion of Fallen Comrade","price":95,"tag":"Shrine · Revive","desc":"Revives a knocked-out ally — usable only at a Shrine of Light."},
+        {"kind":"charm","id":"hearthstone_signet","name":"Hearthstone Signet","price":120,"tag":"Charm · +4 DEF +12 HP","desc":"Dwarven ember ring equippable by any party member."}
+    ]
+    call open_shop "provisions", "MAREN'S DEEP PROVISIONS", "Maren", "Stock up before walking the Sunken Crossroads!", items
+
+action echoes_open_weapons_shop:
+    let items = [
+        {"kind":"weapon","id":"khazad_steel_blade","name":"Khazad Steel Blade","price":150,"tag":"Rowan · +9 ATK +3 MAG","desc":"Folded dwarven steel forged in Khazad-Deep."},
+        {"kind":"weapon","id":"forge_ember_fangs","name":"Forge Ember Fangs","price":140,"tag":"Pyrope · +8 ATK +5 MAG","desc":"Dwarven magma spurs that amplify dragonfire."},
+        {"kind":"weapon","id":"quartz_bloom_staff","name":"Quartz Bloom Staff","price":160,"tag":"Elara · +4 ATK +9 MAG","desc":"Crystalline rod tuned to dwarven lantern-light."},
+        {"kind":"weapon","id":"gilded_stinger_halberd","name":"Gilded Stinger Halberd","price":165,"tag":"Goldinela · +9 ATK +3 MAG","desc":"Balanced subterranean polearm for winged charges."},
+        {"kind":"weapon","id":"magma_crest_talons","name":"Magma Crest Talons","price":280,"tag":"Pyrope · +14 ATK +9 MAG","desc":"Masterwork crucible bands channeling white-hot heat."}
+    ]
+    call open_shop "weapons", "THRAIN'S ANVIL · WEAPONSMITH", "Thrain", "Fresh dwarven steel for all four of you!", items
+
+action echoes_open_armor_shop:
+    let items = [
+        {"kind":"armor","id":"dwarven_mail_coat","name":"Dwarven Mail Coat","price":130,"tag":"Rowan · +5 DEF +16 HP","desc":"Supple linked rings under a warlock cloak."},
+        {"kind":"armor","id":"tempered_basalt_harness","name":"Basalt Scale Harness","price":135,"tag":"Pyrope · +5 DEF +18 HP","desc":"Heat-proof stone plates for a fire drake."},
+        {"kind":"armor","id":"runewoven_mantle","name":"Runewoven Mantle","price":130,"tag":"Elara · +5 DEF +14 HP","desc":"Linen layered with dwarven ward-thread."},
+        {"kind":"armor","id":"bronze_hive_cuirass","name":"Bronze Hive Cuirass","price":145,"tag":"Goldinela · +6 DEF +20 HP","desc":"Dwarven-fitted breastplate for the Hive Queen."},
+        {"kind":"armor","id":"echoplate_hauberk","name":"Echoplate Hauberk","price":260,"tag":"Rowan · +10 DEF +28 HP","desc":"Quartz-plated brigandine forged for cavern tremors."}
+    ]
+    call open_shop "armor", "HELGA'S SHIELDWORKS · ARMORY", "Helga", "Good armor keeps your whole company standing!", items
+
+action echoes_check_transitions:
+    if region == "echoes_khazad_gate":
+        if player.x >= 886:
+            call echoes_enter_area "echoes_dwarf_city", 122, 354, false
+            stop
+    else if region == "echoes_dwarf_city":
+        if player.x <= 82:
+            call echoes_enter_area "echoes_khazad_gate", 836, 354, true
+            stop
+        if player.x >= 1840:
+            call echoes_enter_area "echoes_crossroads", 122, 354, false
+            stop
+    else if region == "echoes_crossroads":
+        if player.x <= 82:
+            call echoes_enter_area "echoes_dwarf_city", 1780, 354, true
+            stop
+        if abs(player.x - 680) <= 62 && player.y <= 294:
+            call echoes_enter_area "echoes_aqueduct", 204, 374, false
+            stop
+        if abs(player.x - 1010) <= 62 && player.y <= 294:
+            call echoes_enter_area "echoes_spinela_hut", 204, 374, false
+            stop
+        if abs(player.x - 1340) <= 62 && player.y <= 294:
+            call echoes_enter_area "echoes_basalt_ward", 204, 374, false
+            stop
+        if player.x >= 1840 && echoes_cathedral_gate_open:
+            call echoes_enter_area "echoes_tunnel", 122, 354, false
+            stop
+    else if region == "echoes_aqueduct":
+        if abs(player.x - 204) <= 62 && player.y >= 412:
+            call echoes_enter_area "echoes_crossroads", 680, 336, false
+            stop
+    else if region == "echoes_spinela_hut":
+        if abs(player.x - 204) <= 62 && player.y >= 412:
+            call echoes_enter_area "echoes_crossroads", 1010, 336, false
+            stop
+        if echoes_spinela_met && player.x >= 886:
+            call echoes_enter_area "echoes_kuldgemark_edge", 122, 354, false
+            stop
+    else if region == "echoes_kuldgemark_edge":
+        if player.x <= 82:
+            call echoes_enter_area "echoes_spinela_hut", 836, 354, true
+            stop
+        if player.x >= 1840:
+            call echoes_enter_area "echoes_kuldgemark_deep", 122, 354, false
+            stop
+    else if region == "echoes_kuldgemark_deep":
+        if player.x <= 82:
+            call echoes_enter_area "echoes_kuldgemark_edge", 1780, 354, true
+            stop
+    else if region == "echoes_basalt_ward":
+        if abs(player.x - 204) <= 62 && player.y >= 412:
+            call echoes_enter_area "echoes_crossroads", 1340, 336, false
+            stop
+    else if region == "echoes_tunnel":
+        if player.x <= 82:
+            call echoes_enter_area "echoes_crossroads", 1760, 354, true
+            stop
+        if echoes_tunnel_cleared && player.x >= 886:
+            call echoes_enter_area "echoes_cathedral", 122, 354, false
+            stop
+    else if region == "echoes_cathedral":
+        if player.x <= 82:
+            call echoes_enter_area "echoes_tunnel", 836, 354, true
+            stop
+
+action echoes_check_enemy_contact:
+    stop when mode != "field"
+    if region == "echoes_aqueduct":
+        if !echoes_beetle_cleared && abs(player.x - 740) <= 48 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_beetle"
+        else if !echoes_wraith_cleared && abs(player.x - 1360) <= 48 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_wraith"
+    else if region == "echoes_basalt_ward":
+        if !echoes_golem_cleared && abs(player.x - 760) <= 50 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_golem"
+        else if !echoes_stalker_cleared && abs(player.x - 1380) <= 48 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_stalker"
+    else if region == "echoes_kuldgemark_edge":
+        if !echoes_mire_pack_cleared && abs(player.x - 720) <= 50 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_mire_pack"
+        else if !echoes_bog_swarm_cleared && abs(player.x - 1360) <= 50 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_bog_swarm"
+    else if region == "echoes_kuldgemark_deep":
+        if !echoes_peat_pack_cleared && abs(player.x - 740) <= 52 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_peat_pack"
+        else if !echoes_fen_horde_cleared && abs(player.x - 1440) <= 54 && abs(player.y - 354) <= 32:
+            call queue_battle "echoes_fen_horde"
+    else if region == "echoes_cathedral":
+        if !echoes_colossus_cleared && abs(player.x - 560) <= 64 && abs(player.y - 354) <= 36:
+            call open_dialogue echoes_cathedral_intro_lines, "echoes_colossus"
+
+action echoes_update_nearby:
+    if region == "echoes_khazad_gate":
+        if abs(player.x - 620) < 76:
+            nearby = "Speak with Gatekeeper Bram"
+        else if player.x >= 836:
+            nearby = "Enter Khazad-Deep (Dwarf City)"
+    else if region == "echoes_dwarf_city":
+        if player.x <= 136:
+            nearby = "Return west to the Viaduct"
+        else if abs(player.x - 320) < 58:
+            nearby = "Rest & Save at the Dwarven Hearth"
+        else if abs(player.x - 620) < 82:
+            nearby = "Browse Maren's Provisions Shop"
+        else if abs(player.x - 1020) < 86:
+            if echoes_tunnel_seen && !echoes_drill_quest_started:
+                nearby = "Ask Thrain about the Collapsed Tunnel"
+            else if has_lumina_fuel && !echoes_tunnel_cleared:
+                nearby = "Give Thrain the Lumina Peat Fuel"
+            else:
+                nearby = "Browse Thrain's Weaponsmith"
+        else if abs(player.x - 1400) < 86:
+            nearby = "Browse Helga's Armory"
+        else if abs(player.x - 1660) < 72:
+            nearby = "Speak with Lorekeeper Dori"
+        else if player.x >= 1800:
+            nearby = "Venture east to the Sunken Crossroads"
+    else if region == "echoes_crossroads":
+        if player.x <= 136:
+            nearby = "Return west to Khazad-Deep"
+        else if abs(player.x - 380) < 56:
+            nearby = "Pray & Save at the Shrine of Light"
+        else if abs(player.x - 680) < 66:
+            nearby = "Travel north to the Luminous Aqueducts"
+        else if abs(player.x - 1010) < 66:
+            nearby = "Follow middle trail to Spinela's Hollow"
+        else if abs(player.x - 1340) < 66:
+            nearby = "Travel north to the Obsidian Terrace"
+        else if abs(player.x - 1760) < 84:
+            if echoes_cathedral_gate_open:
+                nearby = "Enter the Collapsed Quartz Tunnel"
+            else if echoes_relay_1 && echoes_relay_2:
+                nearby = "Unseal the Cathedral Gate"
+            else:
+                nearby = "Inspect the sealed Cathedral Gate"
+    else if region == "echoes_spinela_hut":
+        if abs(player.x - 204) < 64 && player.y > 372:
+            nearby = "Return south to Sunken Crossroads"
+        else if abs(player.x - 540) < 84:
+            nearby = "Speak with Dwarf Witch Spinela"
+        else if echoes_spinela_met && player.x >= 836:
+            nearby = "Enter the Swamps of Kuldgemark"
+    else if region == "echoes_kuldgemark_edge":
+        if player.x <= 136:
+            nearby = "Return west to Spinela's Hollow"
+        else if !echoes_mire_pack_cleared && abs(player.x - 720) < 78:
+            nearby = "Face the Kuldgemark Mire Pack (×6)"
+        else if !echoes_bog_swarm_cleared && abs(player.x - 1360) < 78:
+            nearby = "Face the Bog Wisp Swarm (×6)"
+        else if abs(player.x - 1600) < 68:
+            nearby = echoes_swamp_chest_opened ? "Inspect empty bog coffer" : "Open the sunken bog coffer"
+        else if player.x >= 1800:
+            nearby = "Press east into Deep Kuldgemark"
+    else if region == "echoes_kuldgemark_deep":
+        if player.x <= 136:
+            nearby = "Return west to Outer Kuldgemark"
+        else if !echoes_peat_pack_cleared && abs(player.x - 740) < 78:
+            nearby = "Face the Deep Peat Horde (×7)"
+        else if !echoes_fen_horde_cleared && abs(player.x - 1440) < 80:
+            nearby = "Face the Kuldgemark Fen Horde (×8)"
+        else if !has_lumina_fuel && abs(player.x - 1740) < 86:
+            nearby = "Harvest Lumina Peat Fuel"
+    else if region == "echoes_tunnel":
+        if player.x <= 136:
+            nearby = "Return west to Sunken Crossroads"
+        else if !echoes_tunnel_cleared && abs(player.x - 620) < 110:
+            nearby = "Inspect the collapsed quartz tunnel"
+        else if echoes_tunnel_cleared && player.x >= 836:
+            nearby = "Enter the Chamber of Echoes"
+    else if region == "echoes_aqueduct":
+        if abs(player.x - 204) < 64 && player.y > 372:
+            nearby = "Return south to Sunken Crossroads"
+        else if !echoes_beetle_cleared && abs(player.x - 740) < 76:
+            nearby = "Face the Crystal Beetle"
+        else if !echoes_wraith_cleared && abs(player.x - 1360) < 76:
+            nearby = "Face the Echo Wraith"
+        else if abs(player.x - 1580) < 68:
+            nearby = echoes_aqueduct_chest_opened ? "Inspect empty crystal coffer" : "Open the sunken crystal coffer"
+        else if !echoes_relay_1 && abs(player.x - 1750) < 76:
+            nearby = "Attune Echo Relay I"
+    else if region == "echoes_basalt_ward":
+        if abs(player.x - 204) < 64 && player.y > 372:
+            nearby = "Return south to Sunken Crossroads"
+        else if !echoes_golem_cleared && abs(player.x - 760) < 78:
+            nearby = "Face the Magma Golem"
+        else if !echoes_stalker_cleared && abs(player.x - 1380) < 76:
+            nearby = "Face the Shard Stalker"
+        else if abs(player.x - 1580) < 68:
+            nearby = echoes_basalt_chest_opened ? "Inspect empty forge chest" : "Open the sealed forge chest"
+        else if !echoes_relay_2 && abs(player.x - 1750) < 76:
+            nearby = "Attune Echo Relay II"
+    else if region == "echoes_cathedral":
+        if player.x <= 136:
+            nearby = "Return west to Sunken Crossroads"
+        else if !echoes_colossus_cleared && abs(player.x - 560) < 110:
+            nearby = "Challenge the Crystal Colossus"
+
+action echoes_interact(interaction):
+    if interaction == "Speak with Gatekeeper Bram":
+        call speak_with echoes_bram_lines, "field", 620
+        stop
+    if interaction == "Enter Khazad-Deep (Dwarf City)":
+        call echoes_enter_area "echoes_dwarf_city", 122, 354, false
+        stop
+    if interaction == "Return west to the Viaduct":
+        call echoes_enter_area "echoes_khazad_gate", 836, 354, true
+        stop
+    if interaction == "Rest & Save at the Dwarven Hearth":
+        call rpg_full_heal_party
+        call save_to_slot active_slot
+        call open_dialogue echoes_inn_lines, "field"
+        stop
+    if interaction == "Pray & Save at the Shrine of Light":
+        call rpg_full_heal_party
+        call use_save_spot
+        stop
+    if interaction == "Browse Maren's Provisions Shop":
+        call echoes_open_provisions_shop
+        stop
+    if interaction == "Browse Thrain's Weaponsmith":
+        call echoes_open_weapons_shop
+        stop
+    if interaction == "Ask Thrain about the Collapsed Tunnel":
+        echoes_drill_quest_started = true
+        call speak_with echoes_drill_quest_lines, "field", 1020
+        stop
+    if interaction == "Give Thrain the Lumina Peat Fuel":
+        echoes_tunnel_cleared = true
+        sound.play "eldoria_spell_learn"
+        call speak_with echoes_drill_powered_lines, "field", 1020
+        stop
+    if interaction == "Browse Helga's Armory":
+        call echoes_open_armor_shop
+        stop
+    if interaction == "Speak with Lorekeeper Dori":
+        call speak_with echoes_dori_lines, "field", 1660
+        stop
+    if interaction == "Venture east to the Sunken Crossroads":
+        call echoes_enter_area "echoes_crossroads", 122, 354, false
+        stop
+    if interaction == "Return west to Khazad-Deep":
+        call echoes_enter_area "echoes_dwarf_city", 1780, 354, true
+        stop
+    if interaction == "Travel north to the Luminous Aqueducts":
+        call echoes_enter_area "echoes_aqueduct", 204, 374, false
+        stop
+    if interaction == "Follow middle trail to Spinela's Hollow":
+        call echoes_enter_area "echoes_spinela_hut", 204, 374, false
+        stop
+    if interaction == "Travel north to the Obsidian Terrace":
+        call echoes_enter_area "echoes_basalt_ward", 204, 374, false
+        stop
+    if interaction == "Return south to Sunken Crossroads":
+        let rx = region == "echoes_aqueduct" ? 680 : region == "echoes_spinela_hut" ? 1010 : 1340
+        call echoes_enter_area "echoes_crossroads", rx, 336, false
+        stop
+    if interaction == "Speak with Dwarf Witch Spinela":
+        let first = !echoes_spinela_met
+        echoes_spinela_met = true
+        call speak_with (first ? echoes_spinela_lines : echoes_spinela_after_lines), "field", 540
+        stop
+    if interaction == "Enter the Swamps of Kuldgemark":
+        call echoes_enter_area "echoes_kuldgemark_edge", 122, 354, false
+        stop
+    if interaction == "Return west to Spinela's Hollow":
+        call echoes_enter_area "echoes_spinela_hut", 836, 354, true
+        stop
+    if interaction == "Press east into Deep Kuldgemark":
+        call echoes_enter_area "echoes_kuldgemark_deep", 122, 354, false
+        stop
+    if interaction == "Return west to Outer Kuldgemark":
+        call echoes_enter_area "echoes_kuldgemark_edge", 1780, 354, true
+        stop
+    if interaction == "Face the Kuldgemark Mire Pack (×6)":
+        call queue_battle "echoes_mire_pack"
+        stop
+    if interaction == "Face the Bog Wisp Swarm (×6)":
+        call queue_battle "echoes_bog_swarm"
+        stop
+    if interaction == "Face the Deep Peat Horde (×7)":
+        call queue_battle "echoes_peat_pack"
+        stop
+    if interaction == "Face the Kuldgemark Fen Horde (×8)":
+        call queue_battle "echoes_fen_horde"
+        stop
+    if interaction == "Open the sunken bog coffer":
+        echoes_swamp_chest_opened = true
+        call rpg_add_armor "drakeforge_barding"
+        call rpg_add_armor "aegis_chitin_mail"
+        call grant_gold 220
+        drawn_region = ""
+        sound.play "eldoria_spell_learn"
+        call open_dialogue echoes_swamp_chest_lines, "field"
+        stop
+    if interaction == "Inspect empty bog coffer":
+        call open_dialogue echoes_chest_empty_lines, "field"
+        stop
+    if interaction == "Harvest Lumina Peat Fuel":
+        has_lumina_fuel = true
+        drawn_region = ""
+        sound.play "eldoria_relay_chime"
+        call open_dialogue echoes_fuel_harvest_lines, "field"
+        stop
+    if interaction == "Enter the Collapsed Quartz Tunnel":
+        call echoes_enter_area "echoes_tunnel", 122, 354, false
+        stop
+    if interaction == "Inspect the collapsed quartz tunnel":
+        echoes_tunnel_seen = true
+        call open_dialogue echoes_tunnel_blocked_lines, "field"
+        stop
+    if interaction == "Inspect the sealed Cathedral Gate":
+        call open_dialogue echoes_gate_locked_lines, "field"
+        stop
+    if interaction == "Unseal the Cathedral Gate":
+        echoes_cathedral_gate_open = true
+        drawn_region = ""
+        sound.play "eldoria_relay_chime"
+        call open_dialogue echoes_gate_open_lines, "field"
+        stop
+    if interaction == "Enter the Chamber of Echoes":
+        call echoes_enter_area "echoes_cathedral", 122, 354, false
+        stop
+    if interaction == "Return west to Sunken Crossroads":
+        call echoes_enter_area "echoes_crossroads", 1760, 354, true
+        stop
+    if interaction == "Face the Crystal Beetle":
+        call queue_battle "echoes_beetle"
+        stop
+    if interaction == "Face the Echo Wraith":
+        call queue_battle "echoes_wraith"
+        stop
+    if interaction == "Face the Magma Golem":
+        call queue_battle "echoes_golem"
+        stop
+    if interaction == "Face the Shard Stalker":
+        call queue_battle "echoes_stalker"
+        stop
+    if interaction == "Open the sunken crystal coffer":
+        echoes_aqueduct_chest_opened = true
+        call rpg_add_weapon "starlight_bough"
+        call rpg_add_charm "echo_tuning_prism"
+        call grant_gold 160
+        drawn_region = ""
+        sound.play "eldoria_spell_learn"
+        call open_dialogue echoes_aqueduct_chest_lines, "field"
+        stop
+    if interaction == "Inspect empty crystal coffer" || interaction == "Inspect empty forge chest":
+        call open_dialogue echoes_chest_empty_lines, "field"
+        stop
+    if interaction == "Open the sealed forge chest":
+        echoes_basalt_chest_opened = true
+        call rpg_add_weapon "sunforged_pike"
+        call rpg_add_weapon "runed_echo_saber"
+        call grant_gold 180
+        drawn_region = ""
+        sound.play "eldoria_spell_learn"
+        call open_dialogue echoes_basalt_chest_lines, "field"
+        stop
+    if interaction == "Attune Echo Relay I":
+        echoes_relay_1 = true
+        drawn_region = ""
+        sound.play "eldoria_relay_chime"
+        call open_dialogue echoes_relay_1_lines, "field"
+        stop
+    if interaction == "Attune Echo Relay II":
+        echoes_relay_2 = true
+        drawn_region = ""
+        sound.play "eldoria_relay_chime"
+        call open_dialogue echoes_relay_2_lines, "field"
+        stop
+    if interaction == "Challenge the Crystal Colossus":
+        call open_dialogue echoes_cathedral_intro_lines, "echoes_colossus"
+        stop
+
+action echoes_after_dialogue(beat):
+    if beat == "echoes_colossus":
+        call queue_battle "echoes_colossus"
+        stop
+    if beat == "echoes_goldinela_fall":
+        call echoes_begin_cutscene "goldinela_fall"
+        stop
+    if beat == "echoes_resume_colossus":
+        mode = "battle"
+        call echoes_start_member_turn 0
+        call refresh_stage
+        stop
+    if beat == "echoes_chapter_end":
+        echoes_chapter_complete = true
+        mode = "echoes_end"
+        call refresh_stage
+        stop
+
+action echoes_begin_cutscene(kind):
+    mode = "echoes_cutscene"
+    echoes_cutscene_kind = kind
+    echoes_cutscene_ticks = 0
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    if kind == "goldinela_fall":
+        sound.play "eldoria_blade_hit"
+    else if kind == "colossus_shatter":
+        sound.play "eldoria_lava_moat"
+    call refresh_stage
+
+action tick_echoes_cutscene:
+    echoes_cutscene_ticks += 1
+    if echoes_cutscene_kind == "goldinela_fall":
+        if echoes_cutscene_ticks == 34:
+            sound.play "eldoria_relay_chime"
+        if echoes_cutscene_ticks >= 108:
+            call rpg_full_heal_party
+            mode = "battle"
+            atb_rowan = 100
+            atb_pyrope = 76
+            atb_elara = 58
+            atb_enemy = 20
+            call echoes_start_member_turn 0
+            battle_note = "SURVIVE! Keep the company standing while Elara charges Refract Light (0/3)!"
+            call refresh_stage
+    else if echoes_cutscene_kind == "colossus_shatter":
+        if echoes_cutscene_ticks == 38:
+            sound.play "eldoria_bloom_chime"
+        if echoes_cutscene_ticks == 72:
+            sound.play "eldoria_refract_blast"
+        if echoes_cutscene_ticks >= 128:
+            call echoes_finish_colossus_after_shatter
+
+action echoes_confirm_cutscene:
+    if echoes_cutscene_kind == "goldinela_fall" && echoes_cutscene_ticks >= 32:
+        call rpg_full_heal_party
+        mode = "battle"
+        atb_rowan = 100
+        atb_pyrope = 76
+        atb_elara = 58
+        atb_enemy = 20
+        call echoes_start_member_turn 0
+        battle_note = "SURVIVE! Keep the company standing while Elara charges Refract Light (0/3)!"
+        call refresh_stage
+    else if echoes_cutscene_kind == "colossus_shatter" && echoes_cutscene_ticks >= 44:
+        call echoes_finish_colossus_after_shatter
+
+action echoes_finish_colossus_after_shatter:
+    let foe = echoes_encounters["echoes_colossus"]
+    enemy_hp = 0
+    echoes_colossus_cleared = true
+    has_soul_compass = true
+    call open_victory_screen foe.name, foe.xp, foe.gold, "echoes_finish"
+
+action echoes_tick_field:
+    # Smooth natural follower physics for Elara (following Pyrope)
+    if elara_joined:
+        let edx = companion.x - elara_x
+        let edy = (player.y + 4) - elara_y
+        let e_excess = max(0, abs(edx) - 56)
+        let e_sx = clamp(e_excess * 0.20, 0, sprinting ? 7.2 : 4.9) * (edx < 0 ? -1 : 1)
+        let e_sy = clamp(edy * 0.20, -3.1, 3.1)
+        if abs(e_sx) < 0.14:
+            e_sx = 0
+        if abs(e_sy) < 0.14:
+            e_sy = 0
+        let e_dist = sqrt(e_sx * e_sx + e_sy * e_sy)
+        if e_dist == 0:
+            elara_blend = max(0, elara_blend - 0.18)
+        else:
+            let e_flip = abs(e_sx) > max(0.2, abs(e_sy) * 0.25) ? e_sx < 0 : elara_flip
+            elara_flip = e_flip
+            elara_x = clamp(elara_x + e_sx, 48, region_width - 48)
+            elara_y = clamp(elara_y + e_sy, 290, 412)
+            elara_blend = min(1, elara_blend + 0.22)
+            elara_phase = (elara_phase + 360 * e_dist / 58) % 360
+    # Smooth natural follower physics for Queen Goldinela (following Elara)
+    if goldinela_joined && !goldinela_fallen:
+        let g_target_x = elara_joined ? elara_x : companion.x
+        let gdx = g_target_x - goldinela_x
+        let gdy = (player.y + 11) - goldinela_y
+        let g_excess = max(0, abs(gdx) - 68)
+        let g_sx = clamp(g_excess * 0.19, 0, sprinting ? 7.0 : 4.7) * (gdx < 0 ? -1 : 1)
+        let g_sy = clamp(gdy * 0.19, -3.0, 3.0)
+        if abs(g_sx) < 0.14:
+            g_sx = 0
+        if abs(g_sy) < 0.14:
+            g_sy = 0
+        let g_dist = sqrt(g_sx * g_sx + g_sy * g_sy)
+        if g_dist == 0:
+            goldinela_blend = max(0, goldinela_blend - 0.18)
+        else:
+            let g_flip = abs(g_sx) > max(0.2, abs(g_sy) * 0.25) ? g_sx < 0 : goldinela_flip
+            goldinela_flip = g_flip
+            goldinela_x = clamp(goldinela_x + g_sx, 48, region_width - 48)
+            goldinela_y = clamp(goldinela_y + g_sy, 292, 416)
+            goldinela_blend = min(1, goldinela_blend + 0.22)
+            goldinela_phase = (goldinela_phase + 360 * g_dist / 64) % 360
+
+action pose_goldinela(x, y, sc, flip_x, gait, phase):
+    # Articulated Queen Goldinela: shadow, flapping translucent wings, striding paws, shaded body
+    let face = flip_x ? -1 : 1
+    let wing_beat = sin(clock * (18 + gait * 14)) * (0.22 + gait * 0.16)
+    let hover = sin(clock * 7) * 2.2 - abs(sin(phase)) * 3.8 * gait
+    let lean = face * 0.045 * gait
+    let p_a = sin(phase) * 0.34 * gait
+    let p_b = sin(phase + 180) * 0.34 * gait
+    let lift_a = max(0, -cos(phase)) * 6.5 * gait
+    let lift_b = max(0, cos(phase)) * 6.5 * gait
+    actors.push({"sprite":"shadow","x":x,"y":y + 3,"sx":1.18 * sc,"sy":0.56 * sc,"alpha":0.44})
+    # Far wing (sweeping back behind her shoulders)
+    actors.push({"sprite":"goldinela/wing","x":x - face * 6 * sc,"y":y - 66 * sc + hover,"scale":sc * 0.94,"flip_x":!flip_x,"rot":(0.34 + wing_beat) * face,"alpha":0.86})
+    # Far paws (alternating diagonal pair)
+    actors.push({"sprite":"goldinela/paw","x":x - face * 22 * sc,"y":y - 34 * sc + hover - lift_b,"scale":sc,"flip_x":flip_x,"rot":p_b * face})
+    actors.push({"sprite":"goldinela/paw","x":x + face * 24 * sc,"y":y - 32 * sc + hover - lift_a,"scale":sc,"flip_x":flip_x,"rot":p_a * face})
+    # Regal shaded body, mane & crown
+    actors.push({"sprite":"goldinela/body","x":x,"y":y + hover,"scale":sc,"flip_x":!flip_x,"rot":lean})
+    # Near paws
+    actors.push({"sprite":"goldinela/paw","x":x - face * 12 * sc,"y":y - 32 * sc + hover - lift_a,"scale":sc,"flip_x":flip_x,"rot":p_a * face})
+    actors.push({"sprite":"goldinela/paw","x":x + face * 32 * sc,"y":y - 30 * sc + hover - lift_b,"scale":sc,"flip_x":flip_x,"rot":p_b * face})
+    # Near wing (sweeping back behind her shoulders)
+    actors.push({"sprite":"goldinela/wing","x":x + face * 4 * sc,"y":y - 64 * sc + hover,"scale":sc,"flip_x":!flip_x,"rot":(0.16 - wing_beat) * face,"alpha":0.95})
+
+action tick_echoes_cutscene_unused:
+    stop
+
+action echoes_confirm_end:
+    mode = "field"
+    call refresh_stage
+
+action echoes_field_instruction:
+    let relays = (echoes_relay_1 ? 1 : 0) + (echoes_relay_2 ? 1 : 0)
+    if region == "echoes_khazad_gate":
+        echoes_instruction = "Cross east across the viaduct into Khazad-Deep"
+    else if region == "echoes_dwarf_city":
+        echoes_instruction = "Visit the Dwarf shops (P to equip), then head east"
+    else if region == "echoes_crossroads":
+        if echoes_tunnel_cleared:
+            echoes_instruction = "Tunnel cleared! Enter east to the Chamber of Echoes"
+        else if echoes_cathedral_gate_open:
+            echoes_instruction = echoes_drill_quest_started ? "Seek Spinela (middle trail) for Kuldgemark fuel" : "Step east through the unsealed Cathedral Gate"
+        else if relays == 2:
+            echoes_instruction = "Both Echo Relays lit! Unseal the Cathedral Gate east"
+        else:
+            echoes_instruction = "Explore Aqueducts & Obsidian Terrace ("+relays+"/2 Relays)"
+    else if region == "echoes_spinela_hut":
+        echoes_instruction = echoes_spinela_met ? "Follow the causeway east into Kuldgemark Swamp" : "Speak with Dwarf Witch Spinela about Kuldgemark"
+    else if region == "echoes_kuldgemark_edge":
+        echoes_instruction = "Cross the Outer Mire east toward Deep Kuldgemark"
+    else if region == "echoes_kuldgemark_deep":
+        echoes_instruction = has_lumina_fuel ? "Fuel harvested! Return to Thrain in Khazad-Deep" : "Harvest Lumina Peat Fuel in the Deep Peat Basin"
+    else if region == "echoes_tunnel":
+        echoes_instruction = echoes_tunnel_cleared ? "Drill bored through! Enter east to the Cathedral" : "Cave-in blocks the way! Ask Thrain in Khazad-Deep"
+    else if region == "echoes_aqueduct":
+        echoes_instruction = echoes_relay_1 ? "Relay I attuned! Return south to Crossroads" : "Explore the Aqueducts and attune Echo Relay I"
+    else if region == "echoes_basalt_ward":
+        echoes_instruction = echoes_relay_2 ? "Relay II attuned! Return south to Crossroads" : "Explore the Obsidian Terrace and attune Relay II"
+    else:
+        echoes_instruction = echoes_colossus_cleared ? "Chamber of Echoes complete — onward to the Mirror" : "Approach the Crystal Colossus on the pedestal"
+
+action echoes_draw_world:
+    let vl = camera.x - 220
+    let vr = camera.x + 1180
+    if region == "echoes_khazad_gate":
+        scenery = [{"sprite":"echoes_khazad_gate","x":0,"y":0}]
+    else if region == "echoes_dwarf_city":
+        scenery = [{"sprite":"echoes_dwarf_city","x":0,"y":0}, {"sprite":"echoes_dwarf_city/e","x":960,"y":0}]
+        if 320 >= vl && 320 <= vr:
+            scenery.push({"sprite":"save_circle","x":320,"y":362,"scale":1.0})
+        if 620 >= vl && 620 <= vr:
+            scenery.push({"sprite":"dwarf_shop_provisions","x":620,"y":330,"scale":1.05})
+        if 1020 >= vl && 1020 <= vr:
+            scenery.push({"sprite":"dwarf_shop_weapons","x":1020,"y":330,"scale":1.05})
+        if 1400 >= vl && 1400 <= vr:
+            scenery.push({"sprite":"dwarf_shop_armor","x":1400,"y":330,"scale":1.05})
+    else if region == "echoes_crossroads":
+        scenery = [{"sprite":"echoes_crossroads","x":0,"y":0}, {"sprite":"echoes_crossroads/e","x":960,"y":0}]
+        if 380 >= vl && 380 <= vr:
+            scenery.push({"sprite":"save_circle","x":380,"y":362,"scale":1.0})
+        if 680 >= vl && 680 <= vr:
+            scenery.push({"sprite":"north_trail/frost","x":680,"y":330,"scale":1.08})
+        if 1010 >= vl && 1010 <= vr:
+            scenery.push({"sprite":"north_trail","x":1010,"y":330,"scale":1.06})
+        if 1340 >= vl && 1340 <= vr:
+            scenery.push({"sprite":"north_trail","x":1340,"y":330,"scale":1.08})
+        if 1760 >= vl && 1760 <= vr:
+            scenery.push({"sprite":echoes_cathedral_gate_open ? "echo_gate/open" : "echo_gate","x":1760,"y":352,"scale":1.04})
+    else if region == "echoes_spinela_hut":
+        scenery = [{"sprite":"echoes_spinela_hut","x":0,"y":0}]
+    else if region == "echoes_kuldgemark_edge":
+        scenery = [{"sprite":"echoes_kuldgemark_edge","x":0,"y":0}, {"sprite":"echoes_kuldgemark_edge/e","x":960,"y":0}]
+        if 1600 >= vl && 1600 <= vr:
+            scenery.push({"sprite":echoes_swamp_chest_opened ? "underworld_chest/open" : "underworld_chest","x":1600,"y":358,"scale":1.0})
+    else if region == "echoes_kuldgemark_deep":
+        scenery = [{"sprite":"echoes_kuldgemark_deep","x":0,"y":0}, {"sprite":"echoes_kuldgemark_deep/e","x":960,"y":0}]
+        if 1740 >= vl && 1740 <= vr:
+            scenery.push({"sprite":has_lumina_fuel ? "lumina_peat_vein/harvested" : "lumina_peat_vein","x":1740,"y":356,"scale":1.05})
+    else if region == "echoes_tunnel":
+        scenery = [{"sprite":"echoes_tunnel","x":0,"y":0}]
+        if echoes_tunnel_cleared:
+            scenery.push({"sprite":"diamond_drill","x":540,"y":360,"scale":1.02})
+        else:
+            scenery.push({"sprite":"tunnel_rubble","x":680,"y":364,"scale":1.12})
+    else if region == "echoes_aqueduct":
+        scenery = [{"sprite":"echoes_aqueduct","x":0,"y":0}, {"sprite":"echoes_aqueduct/e","x":960,"y":0}]
+        if 1580 >= vl && 1580 <= vr:
+            scenery.push({"sprite":echoes_aqueduct_chest_opened ? "underworld_chest/open" : "underworld_chest","x":1580,"y":358,"scale":1.0})
+        if 1750 >= vl && 1750 <= vr:
+            scenery.push({"sprite":echoes_relay_1 ? "echo_relay/lit" : "echo_relay","x":1750,"y":348,"scale":1.04})
+    else if region == "echoes_basalt_ward":
+        scenery = [{"sprite":"echoes_basalt_ward","x":0,"y":0}, {"sprite":"echoes_basalt_ward/e","x":960,"y":0}]
+        if 1580 >= vl && 1580 <= vr:
+            scenery.push({"sprite":echoes_basalt_chest_opened ? "underworld_chest/open" : "underworld_chest","x":1580,"y":358,"scale":1.0})
+        if 1750 >= vl && 1750 <= vr:
+            scenery.push({"sprite":echoes_relay_2 ? "echo_relay/lit" : "echo_relay","x":1750,"y":348,"scale":1.04})
+    else if region == "echoes_cathedral":
+        scenery = [{"sprite":"echoes_cathedral","x":0,"y":0}]
+
+action echoes_draw_motes:
+    motestage = []
+    let warm = region == "echoes_khazad_gate" || region == "echoes_dwarf_city" || region == "echoes_basalt_ward"
+    for i in range(0, 24):
+        let x = camera.x + (i * 131 + 1920 - camera.x + clock * (i % 3 + 1) * 0.25) % 960
+        let y = 76 + (i * 67) % 340 + sin(clock * 0.05 + i) * 10
+        let col = warm ? (i % 2 == 0 ? "#ffb86b" : "#ffe49e") : (i % 2 == 0 ? "#9cf2ff" : "#d8eaff")
+        motestage.push({"kind":"circle","x":x,"y":y,"r":1.1 + (i % 3) * 0.6,"fill":col,"alpha":0.28 + sin(i + clock * 0.07) * 0.16})
+
+action echoes_draw_actors:
+    let bob = sin(clock * 6) * 3.5
+    let vl = camera.x - 140
+    let vr = camera.x + 1100
+    # Natural animated Elara & Goldinela followers
+    if elara_joined:
+        let ebob = abs(sin(elara_phase)) * 4.2 * elara_blend + sin(clock * 4) * 0.9 * (1 - elara_blend)
+        let erot = sin(elara_phase) * 0.036 * elara_blend
+        actors.push({"sprite":"shadow","x":elara_x,"y":elara_y + 3,"sx":0.86,"sy":0.52,"alpha":0.44})
+        actors.push({"sprite":"elara","x":elara_x,"y":elara_y - ebob,"scale":1.18,"rot":erot,"flip_x":elara_flip})
+    if goldinela_joined && !goldinela_fallen:
+        call pose_goldinela goldinela_x, goldinela_y, 0.78, goldinela_flip, goldinela_blend, goldinela_phase
+    # Region NPCs and enemies
+    if region == "echoes_khazad_gate":
+        actors.push({"sprite":"dwarf_guard","x":620,"y":352,"scale":1.08,"flip_x":true})
+    else if region == "echoes_dwarf_city":
+        if 620 >= vl && 620 <= vr:
+            actors.push({"sprite":"dwarf_merchant","x":620,"y":344,"scale":1.04,"flip_x":player.x < 620})
+        if 1020 >= vl && 1020 <= vr:
+            actors.push({"sprite":"dwarf_smith","x":1020,"y":344,"scale":1.06,"flip_x":player.x < 1020})
+        if 1400 >= vl && 1400 <= vr:
+            actors.push({"sprite":"dwarf_guard","x":1400,"y":344,"scale":1.06,"flip_x":player.x < 1400})
+        if 1660 >= vl && 1660 <= vr:
+            actors.push({"sprite":"dwarf_elder","x":1660,"y":348,"scale":1.04,"flip_x":player.x < 1660})
+    else if region == "echoes_aqueduct":
+        if !echoes_beetle_cleared && 740 >= vl && 740 <= vr:
+            actors.push({"sprite":"crystal_beetle","x":740,"y":354 + bob * 0.4,"scale":1.04,"flip_x":player.x > 740})
+        if !echoes_wraith_cleared && 1360 >= vl && 1360 <= vr:
+            actors.push({"sprite":"echo_wraith","x":1360,"y":344 + bob,"scale":1.02,"flip_x":player.x > 1360})
+    else if region == "echoes_basalt_ward":
+        if !echoes_golem_cleared && 760 >= vl && 760 <= vr:
+            actors.push({"sprite":"magma_golem","x":760,"y":354 + bob * 0.3,"scale":1.06,"flip_x":player.x > 760})
+        if !echoes_stalker_cleared && 1380 >= vl && 1380 <= vr:
+            actors.push({"sprite":"shard_stalker","x":1380,"y":354 + bob * 0.4,"scale":1.04,"flip_x":player.x > 1380})
+    else if region == "echoes_spinela_hut":
+        actors.push({"sprite":"dwarf_witch_spinela","x":540,"y":352,"scale":1.06,"flip_x":player.x < 540})
+    else if region == "echoes_kuldgemark_edge":
+        if !echoes_mire_pack_cleared && 720 >= vl && 720 <= vr:
+            actors.push({"sprite":"mire_toad","x":720,"y":356 + bob * 0.4,"scale":1.04,"flip_x":player.x > 720})
+        if !echoes_bog_swarm_cleared && 1360 >= vl && 1360 <= vr:
+            actors.push({"sprite":"bog_wisp","x":1360,"y":344 + bob,"scale":1.04,"flip_x":player.x > 1360})
+    else if region == "echoes_kuldgemark_deep":
+        if !echoes_peat_pack_cleared && 740 >= vl && 740 <= vr:
+            actors.push({"sprite":"mire_toad","x":740,"y":356 + bob * 0.4,"scale":1.08,"flip_x":player.x > 740})
+        if !echoes_fen_horde_cleared && 1440 >= vl && 1440 <= vr:
+            actors.push({"sprite":"bog_wisp","x":1440,"y":342 + bob,"scale":1.08,"flip_x":player.x > 1440})
+    else if region == "echoes_cathedral":
+        if !echoes_colossus_cleared:
+            actors.push({"sprite":"crystal_colossus","x":620,"y":352 + bob * 0.5,"scale":1.06,"flip_x":true})
+
+action echoes_draw_field_effects:
+    if region == "echoes_crossroads" && !echoes_cathedral_gate_open && camera.x > 720:
+        let pulse = 0.6 + sin(clock * 6) * 0.35
+        if echoes_relay_1:
+            effects.push({"kind":"circle","x":1740,"y":276,"r":8,"fill":"#9ef2ff","alpha":pulse})
+        if echoes_relay_2:
+            effects.push({"kind":"circle","x":1780,"y":276,"r":8,"fill":"#ffcf80","alpha":pulse})
+
+action echoes_draw_cutscene:
+    camera.x = 0
+    camera.y = 0
+    scenery = [{"sprite":"echoes_cathedral","x":0,"y":0}]
+    call echoes_draw_motes
+    actors = []
+    spell_sprites = []
+    effects = []
+    hud = []
+    let t = echoes_cutscene_ticks
+    if echoes_cutscene_kind == "goldinela_fall":
+        # Phase 1 (0..36): Goldinela knocked back from the Colossus; Phase 2 (36..108): Lying on the quartz floor
+        let fall_p = min(1, t / 34)
+        let ease = 1 - (1 - fall_p) * (1 - fall_p)
+        let gx = 540 + (296 - 540) * ease
+        let gy = 310 + (392 - 310) * ease - sin(fall_p * 180) * 44
+        # Towering Colossus looming right with jammed, sparking arm
+        actors.push({"sprite":"crystal_colossus","x":716,"y":356,"scale":1.14,"flip_x":true})
+        # Elara watching in grief & beginning to lift her hands for the refraction rite
+        let elara_y_off = t >= 52 ? sin((t - 52) * 8) * 1.8 : 0
+        actors.push({"sprite":"shadow","x":132,"y":334,"sx":0.86,"sy":0.52,"alpha":0.44})
+        actors.push({"sprite":"elara","x":132,"y":330 + elara_y_off,"scale":1.16,"flip_x":false})
+        # Rowan rushing close and kneeling beside Goldinela
+        let rx = t < 36 ? 210 : 210 + min(1, (t - 36) / 24) * 32
+        let r_lean = t >= 42 ? 0.14 : 0
+        call pose_rowan {"x":rx,"y":366,"scale":1.3,"look":"side","flip":false,
+            "gait":0,"phase":0,"stride":0,"bob":0,"lean":r_lean,"arm":t >= 42 ? -0.45 : -0.15,"shield":0,"sword":true}
+        # Pyrope padding quietly beside Rowan
+        let px = t < 36 ? 190 : 190 + min(1, (t - 36) / 28) * 44
+        call pose_pyrope {"x":px,"y":398,"scale":0.96,"face":1,"gait":t >= 36 && t < 64 ? 0.6 : 0,"phase":(t * 14) % 360,"alpha":1}
+        # Goldinela falling -> lying peacefully on the quartz floor
+        if t < 30:
+            call pose_goldinela gx, gy, 0.84, false, 1, (t * 24) % 360
+            effects.push({"kind":"ring","x":548,"y":310,"r":20 + fall_p * 110,"stroke":"#ffe078","width":4 * (1 - fall_p),"alpha":1 - fall_p})
+        else:
+            actors.push({"sprite":"goldinela/fallen","x":298,"y":396,"scale":0.92,"flip_x":true})
+            # Gentle rising amber embers drifting upward from Goldinela's resting wings
+            for i in range(0, 10):
+                let ry = ((t - 30) * 1.4 + i * 19) % 86
+                let ex = 248 + (i * 23) % 98 + sin(t * 5 + i * 31) * 6
+                effects.push({"kind":"circle","x":ex,"y":382 - ry,"r":1.6 + (i % 2) * 0.9,"fill":i % 2 == 0 ? "#ffe896" : "#ffad4c","alpha":(1 - ry / 86) * 0.82})
+        # Elara begins gathering pale cyan-gold light in phase 2
+        if t >= 56:
+            let ch = min(1, (t - 56) / 48)
+            effects.push({"kind":"ring","x":146,"y":282,"r":12 + ch * 26,"stroke":"#9ef5ff","width":2.2,"alpha":0.55 * ch})
+            effects.push({"kind":"circle","x":146,"y":282,"r":6 + ch * 8,"fill":"#e8fff8","alpha":0.65 * ch})
+        call panel 26, 422, 908, 90
+        if t < 36:
+            call text_label 48, 448, "THE QUEEN'S SACRIFICE", 13, "#ffe082"
+            call text_label 48, 476, "Struck by the titan's blade-arm, Queen Goldinela falls to the quartz floor!", 16, "#fff0d1"
+        else if t < 74:
+            call text_label 48, 448, "SILENCE IN THE CATHEDRAL", 13, "#ffd48a"
+            call text_label 48, 476, "Goldinela lies still upon the stone, her golden wings fading into warm sparks...", 16, "#fff0d1"
+        else:
+            call text_label 48, 448, "ELARA · SURVIVAL PHASE", 13, "#9ef5dc"
+            call text_label 48, 476, "Hold the line! Keep the company alive while Elara charges Refract Light!", 16, "#fff0d1"
+    else if echoes_cutscene_kind == "colossus_shatter":
+        # Epic 3-stage finisher: 0..38 Pyrope heats shield, 38..74 Elara refracts beam, 74..128 Colossus shatters!
+        # Goldinela rests peacefully in the foreground-left
+        actors.push({"sprite":"goldinela/fallen","x":146,"y":406,"scale":0.84,"flip_x":true})
+        actors.push({"sprite":"shadow","x":142,"y":322,"sx":0.86,"sy":0.52,"alpha":0.44})
+        actors.push({"sprite":"elara","x":142,"y":318,"scale":1.16,"flip_x":false})
+        call pose_rowan {"x":278,"y":348,"scale":1.32,"look":"side","flip":false,
+            "gait":0,"phase":0,"stride":0,"bob":0,"lean":0.06,"arm":-0.78,"shield":1,"sword":true}
+        call pose_pyrope {"x":336,"y":384,"scale":0.98,"face":1,"gait":t < 42 ? 0.5 : 0,"phase":(t * 16) % 360,"alpha":1}
+        let shield_x = 304
+        let shield_y = 312
+        let boss_x = 706
+        let boss_y = 290
+        # Draw Crystal Colossus until it shatters at tick 76
+        if t < 82:
+            let shake = t >= 42 ? sin(t * 48) * min(10, (t - 42) * 0.28) : 0
+            let alpha = t < 74 ? 1 : max(0, 1 - (t - 74) / 8)
+            actors.push({"sprite":"crystal_colossus","x":706 + shake,"y":356,"scale":1.14,"flip_x":true,"alpha":alpha})
+        # Stage 1 (0..44): Pyrope superheats Rowan's shield with white-hot dragonfire
+        if t < 54:
+            let heat = min(1, t / 34)
+            effects.push({"kind":"line","x1":356,"y1":352,"x2":shield_x,"y2":shield_y,"stroke":"#ff7e2e","width":8 + heat * 6,"alpha":0.85})
+            effects.push({"kind":"line","x1":356,"y1":352,"x2":shield_x,"y2":shield_y,"stroke":"#fff4a8","width":4 + heat * 3,"alpha":0.95})
+            effects.push({"kind":"circle","x":shield_x,"y":shield_y,"r":14 + heat * 24,"fill":"#ffe88a","alpha":0.55 + heat * 0.35})
+            effects.push({"kind":"ring","x":shield_x,"y":shield_y,"r":22 + heat * 28,"stroke":"#ffffff","width":2.6,"alpha":0.85})
+        # Stage 2 (36..80): Elara channels pure Guardian Light into the heated shield -> massive refracted solar beam!
+        if t >= 36 && t < 82:
+            let bp = min(1, (t - 36) / 14)
+            let fade_b = t < 70 ? 1 : max(0, 1 - (t - 70) / 12)
+            # Elara -> Shield ray
+            effects.push({"kind":"line","x1":162,"y1":286,"x2":shield_x,"y2":shield_y,"stroke":"#8cf5d8","width":9 * bp,"alpha":0.85 * fade_b})
+            effects.push({"kind":"line","x1":162,"y1":286,"x2":shield_x,"y2":shield_y,"stroke":"#ffffff","width":4 * bp,"alpha":0.95 * fade_b})
+            # Amplified Solar Lance: Shield -> Colossus core!
+            let tip_x = shield_x + (boss_x - shield_x) * bp
+            let tip_y = shield_y + (boss_y - shield_y) * bp
+            effects.push({"kind":"line","x1":shield_x,"y1":shield_y,"x2":tip_x,"y2":tip_y,"stroke":"#ffe478","width":28 * bp,"alpha":0.62 * fade_b})
+            effects.push({"kind":"line","x1":shield_x,"y1":shield_y,"x2":tip_x,"y2":tip_y,"stroke":"#9ef2ff","width":18 * bp,"alpha":0.78 * fade_b})
+            effects.push({"kind":"line","x1":shield_x,"y1":shield_y,"x2":tip_x,"y2":tip_y,"stroke":"#ffffff","width":9 * bp,"alpha":0.98 * fade_b})
+            # Blinding flare at shield & Colossus core
+            effects.push({"kind":"circle","x":shield_x,"y":shield_y,"r":34 * bp,"fill":"#ffffff","alpha":0.85 * fade_b})
+            if bp >= 0.8:
+                effects.push({"kind":"circle","x":boss_x,"y":boss_y,"r":26 + (t - 44) * 1.4,"fill":"#fff7cf","alpha":0.72 * fade_b})
+                # Spiderweb crack lines across the Colossus
+                effects.push({"kind":"line","x1":660,"y1":220,"x2":748,"y2":338,"stroke":"#ffffff","width":3,"alpha":0.95 * fade_b})
+                effects.push({"kind":"line","x1":754,"y1":228,"x2":654,"y2":344,"stroke":"#ffffff","width":3,"alpha":0.95 * fade_b})
+                effects.push({"kind":"line","x1":642,"y1":290,"x2":770,"y2":284,"stroke":"#ffe896","width":2.6,"alpha":0.9 * fade_b})
+        # Stage 3 (72..128): Thermal explosion into spinning crystal shards & drifting starlight!
+        if t >= 72:
+            let age = min(1, (t - 72) / 54)
+            effects.push({"kind":"ring","x":boss_x,"y":boss_y,"r":24 + age * 280,"stroke":"#ffffff","width":6 * (1 - age),"alpha":1 - age})
+            effects.push({"kind":"ring","x":boss_x,"y":boss_y,"r":16 + age * 220,"stroke":"#8cf0ff","width":4.5 * (1 - age),"alpha":(1 - age) * 0.9})
+            effects.push({"kind":"ring","x":boss_x,"y":boss_y,"r":10 + age * 170,"stroke":"#ffe488","width":3.5 * (1 - age),"alpha":(1 - age) * 0.85})
+            # 18 exploding translucent crystal shards
+            for i in range(0, 18):
+                let ang = i * 20 + 11
+                let dist = 22 + age * (140 + (i % 4) * 48)
+                let sx = boss_x + cos(ang) * dist
+                let sy = boss_y + sin(ang) * dist * 0.72 + age * age * 64
+                actors.push({"sprite":"colossus_shard","x":sx,"y":sy,"scale":0.55 + (i % 3) * 0.25,"rot":ang * 0.02 + age * (3 + i % 4),"alpha":max(0, 1 - age * 1.15)})
+            # Sparkling starlight dust lingering softly
+            for i in range(0, 20):
+                let ang = i * 18 + age * 40
+                let rad = 28 + age * (80 + (i % 5) * 32)
+                effects.push({"kind":"circle","x":boss_x + cos(ang) * rad,"y":boss_y + sin(ang) * rad * 0.65,"r":1.8 + (i % 3) * 0.7,"fill":i % 2 == 0 ? "#ffffff" : "#b8f4ff","alpha":max(0, 0.95 - age * 0.75)})
+        call panel 26, 422, 908, 90
+        if t < 38:
+            call text_label 48, 448, "PYROPE · SOLAR FORGE", 13, "#ffb464"
+            call text_label 48, 476, "Pyrope unleashes white-hot dragonfire onto Rowan's raised shield!", 16, "#fff0d1"
+        else if t < 74:
+            call text_label 48, 448, "ELARA & ROWAN · REFRACT LIGHT!", 13, "#9ef5ff"
+            call text_label 48, 476, "Guardian Light strikes the superheated buckler—piercing the Colossus's core!", 16, "#fff0d1"
+        else:
+            call text_label 48, 448, "CHAMBER OF ECHOES", 13, "#ffe89e"
+            call text_label 48, 476, "With a sound like a thousand mirrors breaking, the Crystal Colossus shatters!", 16, "#fff0d1"
+
+action echoes_draw_ending:
+    hud.push({"kind":"rect","x":0,"y":0,"w":960,"h":540,"fill":"#0d1324","alpha":0.62})
+    call panel 140, 128, 680, 284
+    call centered 480, 188, "Chamber of Echoes", 34, "#dff6ff"
+    call centered 480, 242, "Queen Goldinela's courage shattered the Crystal Colossus.", 15, "#e8dfd2"
+    call centered 480, 268, "With Elara's Soul Compass Orb, Rowan & Pyrope press onward.", 15, "#e8dfd2"
+    call centered 480, 318, "END OF CHAPTER 2 · CHAMBER OF ECHOES", 13, "#a8e6ff"
+    call centered 480, 364, "ENTER / TAP · CONTINUE EXPLORING ›", 13, "#ffd98a"
+
+action on_echoes_dev_jump(part_name):
+    call echoes_apply_dev_jump dev_pending_echoes_jump
+
+action echoes_apply_dev_jump(index):
+    call echoes_register_locations
+    call rpg_unlock_full_party
+    loading_partition = ""
+    echoes_gate_entered = true
+    echoes_crossroads_entered = index >= 2
+    echoes_relay_1 = index >= 4
+    echoes_relay_2 = index >= 4
+    echoes_cathedral_gate_open = index >= 5
+    echoes_tunnel_seen = index >= 6
+    echoes_drill_quest_started = index >= 6
+    echoes_spinela_met = index >= 7
+    echoes_tunnel_cleared = index >= 8
+    if gold < 450:
+        gold = 450
+    if index == 0:
+        call echoes_enter_area "echoes_khazad_gate", 220, 354, false
+    else if index == 1:
+        call echoes_enter_area "echoes_dwarf_city", 560, 354, false
+    else if index == 2:
+        call echoes_enter_area "echoes_crossroads", 360, 354, false
+    else if index == 3:
+        call echoes_enter_area "echoes_aqueduct", 320, 354, false
+    else if index == 4:
+        call echoes_enter_area "echoes_basalt_ward", 320, 354, false
+    else if index == 5:
+        call echoes_enter_area "echoes_tunnel", 240, 354, false
+    else if index == 6:
+        call echoes_enter_area "echoes_spinela_hut", 260, 354, false
+    else if index == 7:
+        call echoes_enter_area "echoes_kuldgemark_deep", 240, 354, false
+    else:
+        call echoes_enter_area "echoes_cathedral", 240, 354, false

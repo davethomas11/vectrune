@@ -165,13 +165,24 @@ action begin_battle(kind):
     if (kind == "hive_swarm" || kind.slice(0,5) == "cave_") && partition.loaded("hive"):
         call hive_begin_battle kind
         stop
+    if kind.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_begin_battle kind
+        stop
     encounter = kind
     let enemy = encounters[encounter]
     mode = "battle"
     call play_theme enemy.music, 0.35
-    hp = max_hp
+    if hp <= 0:
+        hp = max_hp
     focus = max_focus
     enemy_hp = enemy.hp
+    call battle_init_foe_group 1, enemy.hp
+    battle_lethal_encounter = !enemy.sparring && enemy.floor_hp == 0
+    battle_foe_agi = enemy.sparring ? 8 : 11
+    battle_foe_atbs = [58]
+    atb_rowan = 100
+    atb_enemy = 58
+    battle_focus_zone = "commands"
     bloom_ready = heal_known || met_elara
     call rebuild_battle_cmds
     round = 1
@@ -218,13 +229,28 @@ action choose(slot):
     if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
         call hive_choose_cmd slot
         stop
-    stop when mode != "battle" || turn != "player" || slot < 0 || slot >= battle_cmds.length
+    if encounter.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_choose_cmd slot
+        stop
+    let can_pick = turn == "player" || ((turn == "windup" || turn == "recover") && atb_rowan >= 100)
+    stop when mode != "battle" || !can_pick || slot < 0 || slot >= battle_cmds.length
     selected = slot
     call perform_cmd battle_cmds[slot]
 
 action perform_cmd(cmd):
     if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
         call hive_perform_cmd cmd
+        stop
+    if encounter.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_perform_cmd cmd
+        stop
+    if mode == "battle" && (turn == "windup" || turn == "recover") && atb_rowan >= 100:
+        battle_queued_actor = 0
+        battle_queued_cmd = cmd
+        battle_queued_slot = selected
+        battle_focus_zone = "commands"
+        battle_note = "Queued "+cmd+" — Rowan will act as soon as the enemy finishes!"
+        call refresh_stage
         stop
     stop when mode != "battle" || turn != "player"
     let enemy = encounters[encounter]
@@ -282,6 +308,7 @@ action perform_cmd(cmd):
         hero_move = "heal"
         sound.play "eldoria_bloom_chime"
         hp += healed
+        call battle_flash_ally_bar 0
         bloom_ready = focus > 0
         effect = "heal"
         effect_ticks = 16
@@ -299,6 +326,7 @@ action perform_cmd(cmd):
         hero_move = "heal"
         sound.play "eldoria_bloom_chime"
         hp += healed
+        call battle_flash_ally_bar 0
         effect = "heal"
         effect_ticks = 16
         damage_number = "+"+healed
@@ -307,6 +335,8 @@ action perform_cmd(cmd):
         stop
     turn = "hero"
     turn_timer = 16
+    atb_rowan = 0
+    battle_focus_zone = "commands"
     call refresh_stage
 
 action duel_note(note):
@@ -315,9 +345,7 @@ action duel_note(note):
 
 action hit_enemy(damage, kind):
     let enemy = encounters[encounter]
-    let dealt = min(damage,enemy_hp-enemy.floor_hp)
-    enemy_hp -= dealt
-    damage_number = "-"+dealt
+    call battle_damage_targeted_enemy damage, enemy.floor_hp
     effect = kind
     effect_ticks = 16
 
@@ -325,14 +353,59 @@ action tick_battle(input):
     if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
         call hive_tick_swarm_battle input
         stop
-    let backwards = input.left || input.up
-    let forwards = input.right || input.down
-    if turn == "player" && !direction_held:
-        selected = clamp(selected + (forwards ? 1 : 0) - (backwards ? 1 : 0),0,battle_cmds.length-1)
-    direction_held = backwards || forwards
+    if encounter.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_tick_battle input
+        stop
+    call battle_tick_hit_bars
+    let left_k = input.left == true
+    let right_k = input.right == true
+    let up_k = input.up == true
+    let down_k = input.down == true
+    let can_nav = turn == "player" || ((turn == "windup" || turn == "recover") && atb_rowan >= 100)
+    if can_nav && !direction_held:
+        if battle_focus_zone == "commands":
+            if up_k:
+                let cur_c = selected >= 0 && selected < battle_cmds.length ? battle_cmds[selected] : ""
+                battle_focus_zone = (cur_c == "heal" || cur_c == "item") ? "allies" : "enemies"
+            else if left_k || right_k:
+                selected = clamp(selected + (right_k ? 1 : 0) - (left_k ? 1 : 0), 0, battle_cmds.length - 1)
+        else:
+            if down_k:
+                battle_focus_zone = "commands"
+    direction_held = left_k || right_k || up_k || down_k
     if effect_ticks > 0:
         effect_ticks -= 1
-    stop when turn == "player"
+    let rowan_rate = clamp(2.4 + agi * 0.34, 3.0, 12.0) * 0.75
+    let foe_rate = clamp(2.8 + battle_foe_agi * 0.30, 3.4, 9.2) * 0.75
+    # Active ATB: enemy gauge ticks even while the player is choosing commands
+    if turn == "player":
+        call battle_tick_foe_atbs foe_rate
+        call battle_find_ready_enemy
+        if battle_acting_enemy >= 0:
+            call battle_reset_enemy_atb battle_acting_enemy
+            turn = "windup"
+            turn_timer = windup_ticks
+            if enemy_damage > 0:
+                battle_note = enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+        stop
+    if turn == "atb_wait":
+        atb_rowan = min(100, atb_rowan + rowan_rate)
+        call battle_tick_foe_atbs foe_rate
+        call battle_find_ready_enemy
+        if atb_rowan >= 100:
+            turn = "player"
+            hero_move = ""
+        else if battle_acting_enemy >= 0:
+            call battle_reset_enemy_atb battle_acting_enemy
+            turn = "windup"
+            turn_timer = windup_ticks
+            if enemy_damage > 0:
+                battle_note = enemy_cue
+            if enemy_style == "surge":
+                sound.play "eldoria_spell_surge"
+        stop
     turn_timer -= 1
     if turn == "hero" && turn_timer == 8:
         if hero_move == "slash":
@@ -347,18 +420,14 @@ action tick_battle(input):
     if turn == "hero":
         if enemy_hp == 0:
             turn = "victory"
-            turn_timer = 15
+            turn_timer = battle_lethal_encounter ? 24 : 15
             let enemy = encounters[encounter]
-            battle_note = enemy.sparring ? "The sparring partner yields." : "The wisp's light goes out."
+            battle_note = enemy.sparring ? "The sparring partner yields." : "The wisp dissolves into light."
         else:
-            turn = "windup"
-            turn_timer = windup_ticks
-            if enemy_damage > 0:
-                battle_note = enemy_cue
-            if enemy_style == "surge":
-                sound.play "eldoria_spell_surge"
+            turn = "atb_wait"
         stop
     if turn == "windup":
+        atb_enemy = 0
         call enemy_turn
         stop
     if turn == "victory":
@@ -370,9 +439,17 @@ action tick_battle(input):
         music.stop()
         stop
     round += 1
-    turn = "player"
     hero_move = ""
     call read_intent
+    if battle_queued_cmd != "" && atb_rowan >= 100:
+        let qcmd = battle_queued_cmd
+        battle_queued_actor = -1
+        battle_queued_cmd = ""
+        battle_queued_slot = -1
+        turn = "player"
+        call perform_cmd qcmd
+        stop
+    turn = "atb_wait"
     if encounter == "sunskip" && round == 2:
         battle_note = "Read NEXT. Guard softens Clover Cartwheel and restores focus."
     if encounter == "sunskip" && round == 3:
@@ -390,6 +467,7 @@ action enemy_turn:
     let damage = defending ? floor(raw*0.3) : raw
     let dealt = min(damage,max(0,hp-(enemy.sparring ? 1 : 0)))
     hp -= dealt
+    call battle_trigger_ally_hit 0, (hp == 0)
     damage_number = "-"+dealt
     effect = defending ? "block" : enemy_style == "surge" ? "inferno" : "claw"
     effect_ticks = 16
@@ -397,7 +475,9 @@ action enemy_turn:
 
 action finish_encounter:
     let enemy = encounters[encounter]
-    call grant_xp enemy.xp
+    call open_victory_screen enemy.name, enemy.xp, floor(enemy.xp / 2), "prologue_finish"
+
+action finish_encounter_after_victory:
     call play_field_theme 0.7
     if encounter == "sunskip":
         sunskip_cleared = true

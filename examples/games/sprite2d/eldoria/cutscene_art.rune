@@ -38,6 +38,26 @@ control = scene_company_hearth
 type = lazy_image_loader
 label = "The Company Formed"
 
+@Partial/DwarfCityVista
+control = scene_dwarf_city_vista
+type = lazy_image_loader
+label = "Khazad-Deep Revealed"
+
+@Partial/ColossusAwakens
+control = scene_colossus_awakens
+type = lazy_image_loader
+label = "The Crystal Colossus"
+
+@Partial/GoldinelaSacrifice
+control = scene_goldinela_sacrifice
+type = lazy_image_loader
+label = "The Queen's Sacrifice"
+
+@Partial/ElaraFarewell
+control = scene_elara_farewell
+type = lazy_image_loader
+label = "Elara's Farewell"
+
 @Sprite/scene_tower_escape
 type = png
 src = "scenes/tower_escape.png"
@@ -71,4 +91,24 @@ origin = [0, 0]
 @Sprite/scene_company_hearth
 type = png
 src = "scenes/company_hearth.png"
+origin = [0, 0]
+
+@Sprite/scene_dwarf_city_vista
+type = png
+src = "scenes/dwarf_city_vista.png"
+origin = [0, 0]
+
+@Sprite/scene_colossus_awakens
+type = png
+src = "scenes/colossus_awakens.png"
+origin = [0, 0]
+
+@Sprite/scene_goldinela_sacrifice
+type = png
+src = "scenes/goldinela_sacrifice.png"
+origin = [0, 0]
+
+@Sprite/scene_elara_farewell
+type = png
+src = "scenes/elara_farewell.png"
 origin = [0, 0]

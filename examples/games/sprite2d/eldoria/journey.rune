@@ -162,6 +162,10 @@ action confirm:
         call start
     else if mode == "pause":
         call toggle_pause
+    else if mode == "shop":
+        call shop_buy_selected
+    else if mode == "victory_screen":
+        call confirm_victory_screen
     else if mode == "awakening":
         if awakening_ticks >= 25:
             call finish_awakening
@@ -178,8 +182,15 @@ action confirm:
         call hive_confirm_cutscene
     else if mode == "hive_end" && partition.loaded("hive"):
         call hive_confirm_end
+    else if mode == "echoes_cutscene" && partition.loaded("echoes"):
+        call echoes_confirm_cutscene
+    else if mode == "echoes_end" && partition.loaded("echoes"):
+        call echoes_confirm_end
     else if mode == "defeat":
-        call begin_battle encounter
+        if has_save && save_data.slots[active_slot] != null:
+            call load_from_slot active_slot
+        else:
+            call begin_battle encounter
     else if mode == "end":
         call enter_chapter_hive
     else if mode == "loading_error":
@@ -196,6 +207,25 @@ action enter_chapter_hive:
     goal_x = -1
     call refresh_stage
     partition.load("hive", "on_hive_loaded", "on_partition_error")
+
+action enter_chapter_echoes:
+    if partition.loaded("hive"):
+        partition.unload "hive"
+    call rpg_unlock_full_party
+    if gold < 240:
+        gold = 240
+    if fallen_potions < 1:
+        fallen_potions = 1
+    if camp_supplies < 1:
+        camp_supplies = 1
+    loading_partition = "echoes"
+    loading_error = ""
+    mode = "loading"
+    moving = false
+    walk_blend = 0
+    goal_x = -1
+    call refresh_stage
+    partition.load("echoes", "on_echoes_loaded", "on_partition_error")
 
 action on_partition_error(part_name, message):
     loading_partition = ""
@@ -264,6 +294,14 @@ action open_dialogue(lines, after):
         call begin_scene_partial "StarheartRelease", "scene_starheart_release", "A CHOSEN RETURN", "With the binding shattered, Pyrope steps back by his own will"
     else if after == "hive_chapter_end":
         call begin_scene_partial "CompanyByTheHearth", "scene_company_hearth", "THE COMPANY FORMED", "Under the moss-lit arches of the Hive, four travelers share the hearth"
+    else if after == "echoes_city_vista":
+        call begin_scene_partial "DwarfCityVista", "scene_dwarf_city_vista", "KHAZAD-DEEP REVEALED", "Beyond the viaduct opens a vast lantern-lit dwarf city beneath the trials"
+    else if after == "echoes_colossus":
+        call begin_scene_partial "ColossusAwakens", "scene_colossus_awakens", "CHAMBER OF ECHOES", "Atop the diamond pedestal, the Crystal Colossus shudders awake"
+    else if after == "echoes_goldinela_fall" || after == "echoes_resume_colossus":
+        call begin_scene_partial "GoldinelaSacrifice", "scene_goldinela_sacrifice", "THE QUEEN'S SACRIFICE", "Queen Goldinela throws herself against the Colossus to shield Rowan"
+    else if after == "echoes_chapter_end":
+        call begin_scene_partial "ElaraFarewell", "scene_elara_farewell", "ELARA'S FAREWELL", "With the Soul Compass Orb in hand, Elara bids Rowan and Pyrope goodbye"
     call refresh_stage
 
 action prepare_dialogue_line:
@@ -364,6 +402,8 @@ action next_line:
         mode = "end"
     if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_after_dialogue next_beat
+    if region.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_after_dialogue next_beat
     call refresh_stage
 
 action tick(input):
@@ -374,13 +414,26 @@ action tick(input):
         call tick_pause input
         call refresh_stage
         stop
+    if mode == "shop":
+        call tick_shop input
+        call refresh_stage
+        stop
+    if mode == "victory_screen":
+        call tick_victory_screen
+        call refresh_stage
+        stop
     if mode == "field":
         call walk input
         if region.slice(0,5) == "hive_" && partition.loaded("hive"):
             call hive_tick_field
+        if region.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+            call echoes_tick_field
         call update_camera false
     else if mode == "hive_cutscene" && partition.loaded("hive"):
         call tick_hive_cutscene
+        call update_camera true
+    else if mode == "echoes_cutscene" && partition.loaded("echoes"):
+        call tick_echoes_cutscene
         call update_camera true
     else if mode == "transition":
         call tick_transition
@@ -411,7 +464,7 @@ action tick(input):
     call refresh_stage
 
 action update_camera(snap):
-    if region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine" || region == "hive_caves" || region == "hive_deep_caves":
+    if region == "reedbank" || region == "meadow" || region == "alder" || region == "shrine" || region == "hive_caves" || region == "hive_deep_caves" || region == "echoes_dwarf_city" || region == "echoes_crossroads" || region == "echoes_aqueduct" || region == "echoes_basalt_ward" || region == "echoes_kuldgemark_edge" || region == "echoes_kuldgemark_deep":
         region_width = 1920
     else:
         region_width = 960
@@ -473,9 +526,9 @@ action walk(input):
         max_x = min(max_x,1560)
     let min_y = 315
     let max_y = 398
-    if (region == "meadow" && abs(player.x-860) <= 58) || (region == "alder" && frost_way_opened && abs(player.x-640) <= 58) || (region == "hive_deep_caves" && abs(player.x-860) <= 58):
+    if (region == "meadow" && abs(player.x-860) <= 58) || (region == "alder" && frost_way_opened && abs(player.x-640) <= 58) || (region == "hive_deep_caves" && abs(player.x-860) <= 58) || (region == "echoes_crossroads" && (abs(player.x-680) <= 62 || abs(player.x-1010) <= 62 || abs(player.x-1340) <= 62)):
         min_y = 286
-    if (region == "ridge" || region == "shrine" || region == "hive_vault") && abs(player.x-204) <= 62:
+    if (region == "ridge" || region == "shrine" || region == "hive_vault" || region == "echoes_aqueduct" || region == "echoes_basalt_ward" || region == "echoes_spinela_hut") && abs(player.x-204) <= 62:
         max_y = 420
     dx = clamp(player.x+dx,62,max_x)-player.x
     dy = clamp(player.y+dy,min_y,max_y)-player.y
@@ -534,6 +587,9 @@ action tick_transition:
 action check_area_transitions:
     if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_check_transitions
+        stop
+    if region.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_check_transitions
         stop
     if region == "alder" && !vale_confronted && player.x >= 1465:
         vale_confronted = true
@@ -612,6 +668,8 @@ action check_enemy_contact:
         call queue_battle "briar"
     else if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_check_enemy_contact
+    else if region.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_check_enemy_contact
 
 action follow_player:
     let dx = player.x-companion.x
@@ -685,13 +743,13 @@ action update_nearby:
         if abs(player.x-431) < 65:
             nearby = "Speak to Mara"
         if abs(player.x-730) < 58:
-            nearby = "Speak to the netmender"
+            nearby = "Shop at Reedbank Outfitter"
         if abs(player.x-1240) < 56:
             nearby = "Read the notice board"
         if abs(player.x-1332) < 48:
-            nearby = "Rest & Save at the Glowing Circle"
+            nearby = "Pray & Save at the Shrine of Light"
         if abs(player.x-1390) < 58 && abs(player.x-1332) >= 48:
-            nearby = "Speak to the baker"
+            nearby = "Shop at Reedbank Provisions"
         if abs(player.x-1590) < 56:
             nearby = "Speak to the lantern child"
         if player.x >= 1755 && talked_mara:
@@ -735,7 +793,7 @@ action update_nearby:
         if abs(player.x-1040) < 70 && !rime_cleared:
             nearby = "Approach the Rime Wisp"
         if abs(player.x-1280) < 56:
-            nearby = "Rest & Save at the Glowing Circle"
+            nearby = "Pray & Save at the Shrine of Light"
         if abs(player.x-1520) < 76 && !glacier_boss_cleared:
             nearby = "Challenge the Glacier Warden"
         if abs(player.x-1740) < 68 && glacier_boss_cleared && !ice_known:
@@ -744,7 +802,7 @@ action update_nearby:
         if abs(player.x-525) < 68:
             nearby = met_elara ? "Speak to Elara" : "Meet Elara"
         if abs(player.x-680) < 54:
-            nearby = "Rest & Save at the Glowing Circle"
+            nearby = "Pray & Save at the Shrine of Light"
     else if region == "hollow":
         if abs(player.x-290) < 55:
             nearby = "Inspect the ferry ribbon"
@@ -752,13 +810,15 @@ action update_nearby:
             nearby = "Approach the Briar Wisp"
     else if region == "glen":
         if abs(player.x-240) < 54:
-            nearby = "Rest & Save at the Glowing Circle"
+            nearby = "Pray & Save at the Shrine of Light"
         if abs(player.x-526) < 69 && bound_pyrope && !shared_lantern:
             nearby = "Rest by the lantern"
         if player.x >= 765 && (!bound_pyrope || shared_lantern):
             nearby = bound_pyrope ? "Open the Stone Door" : "Examine the Stone Door"
     else if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_update_nearby
+    else if region.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_update_nearby
 
 action interact:
     let interaction = nearby
@@ -775,12 +835,12 @@ action interact:
             call speak_with mara_potion_lines, "mara_potions", 431
         else:
             call speak_with mara_parting_lines, "field", 431
-    else if interaction == "Speak to the netmender":
-        call speak_with netmender_lines, "field", 730
+    else if interaction == "Shop at Reedbank Outfitter":
+        call open_reedbank_outfitter_shop
     else if interaction == "Read the notice board":
         call open_dialogue notice_board_lines, "field"
-    else if interaction == "Speak to the baker":
-        call speak_with baker_lines, "field", 1390
+    else if interaction == "Shop at Reedbank Provisions":
+        call open_reedbank_provisions_shop
     else if interaction == "Speak to the lantern child":
         call speak_with child_lines, "field", 1590
     else if interaction == "Take the woodland path":
@@ -803,8 +863,9 @@ action interact:
         call open_dialogue ridge_guard_lines, "ridge_guard"
     else if interaction == "Open the lamp-tender's lockbox":
         found_charm = true
-        charm_name = "Brass Wick Charm"
-        def += 2
+        call rpg_add_charm "brass_wick_charm"
+        rowan_charm_id = "brass_wick_charm"
+        call rpg_recalc_all_stats
         sound.play "eldoria_book"
         call open_dialogue charm_found_lines, "field"
     else if interaction == "Inspect the empty lockbox":
@@ -815,7 +876,7 @@ action interact:
         call enter_region "alder", 145
     else if interaction == "Return to Alder Path":
         call enter_region "alder", 1710
-    else if interaction == "Rest & Save at the Glowing Circle":
+    else if interaction == "Pray & Save at the Shrine of Light":
         call use_save_spot
     else if interaction == "Approach the Bellcap":
         call open_dialogue bellcap_lines, "bellcap"
@@ -874,12 +935,46 @@ action interact:
         call open_dialogue threshold_lines, "end"
     else if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_interact interaction
+    else if region.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_interact interaction
+
+action open_reedbank_provisions_shop:
+    call open_shop "provisions", "REEDBANK PROVISIONS & BAKERY", "Village Baker", "Fresh loaves, healing draughts, and camping kits for the road east!", [
+        {"kind":"potion","id":"potion","name":"Healing Potion","price":25,"tag":"Provision · +25 HP","desc":"Simple herbal draught that restores HP in or out of battle."},
+        {"kind":"camp_supplies","id":"camp_supplies","name":"Camping Supplies","price":35,"tag":"Shrine · Full Rest","desc":"Bedroll & rations. Use at a Shrine of Light to restore HP & Focus."},
+        {"kind":"focus_salve","id":"focus_salve","name":"Aether Dew","price":45,"tag":"Provision · Focus","desc":"Restores party Focus & Ember in battle."},
+        {"kind":"fallen_potion","id":"fallen_potion","name":"Potion of Fallen Comrade","price":95,"tag":"Shrine · Revive","desc":"Revives a knocked-out ally — usable only at a Shrine of Light."}
+    ]
+
+action open_reedbank_outfitter_shop:
+    call open_shop "outfitter", "REEDBANK HARBOR OUTFITTER", "Harbor Netmender", "Sturdy river-steel and travel cloaks before you cross into the wilds.", [
+        {"kind":"weapon","id":"riverbank_dirk","name":"Riverbank Dirk","price":65,"tag":"Rowan · +2 ATK +1 MAG","desc":"Balanced Reedbank steel dirk."},
+        {"kind":"armor","id":"quilted_ferry_cloak","name":"Quilted Ferry Cloak","price":60,"tag":"Rowan · +2 DEF +8 HP","desc":"Warm padded Reedbank traveler's cloak."},
+        {"kind":"charm","id":"brass_wick_charm","name":"Brass Wick Charm","price":60,"tag":"Charm · +2 DEF +1 AGI","desc":"Old Watchers' Ridge ward."},
+        {"kind":"camp_supplies","id":"camp_supplies","name":"Camping Supplies","price":35,"tag":"Shrine · Full Rest","desc":"Use at a Shrine of Light to restore party HP & Focus."}
+    ]
 
 action use_save_spot:
-    hp = max_hp
-    focus = max_focus
+    let need_heal = (hp > 0 && hp < max_hp) || (focus < max_focus) || (bound_pyrope && pyrope_hp > 0 && pyrope_hp < pyrope_max_hp) || (elara_joined && elara_hp > 0 && elara_hp < elara_max_hp) || (goldinela_joined && !goldinela_fallen && goldinela_hp > 0 && goldinela_hp < goldinela_max_hp)
+    let camped = false
+    if need_heal && camp_supplies > 0:
+        camp_supplies -= 1
+        call rpg_full_heal_party
+        camped = true
+    let any_ko = (bound_pyrope && pyrope_hp <= 0) || (elara_joined && elara_hp <= 0) || (goldinela_joined && !goldinela_fallen && goldinela_hp <= 0)
+    let revived_someone = false
+    if any_ko && fallen_potions > 0:
+        call rpg_revive_fallen_at_shrine
+        revived_someone = true
     call save_to_slot active_slot
-    call open_dialogue save_spot_lines, "field"
+    if revived_someone:
+        call open_dialogue shrine_revive_lines, "field"
+    else if any_ko:
+        call open_dialogue shrine_need_potion_lines, "field"
+    else if camped:
+        call open_dialogue shrine_camp_lines, "field"
+    else:
+        call open_dialogue save_spot_lines, "field"
 
 action begin_awakening:
     ice_known = true
@@ -945,6 +1040,9 @@ action play_field_theme(fade):
     if region.slice(0,5) == "hive_" && partition.loaded("hive"):
         call hive_play_field_theme fade
         stop
+    if region.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+        call echoes_play_field_theme fade
+        stop
     let dark = region == "hollow" || region == "glen" || region == "shrine"
     call play_theme (dark ? "eldoria_glen" : "eldoria_road"), fade
 
@@ -978,6 +1076,9 @@ action onPlayClick(x, y):
     if mode == "pause":
         call onPauseClick x, y
         stop
+    if mode == "shop":
+        call onShopClick x, y
+        stop
     if mode == "summoning":
         if summon_ticks >= 30:
             call finish_summoning
@@ -994,7 +1095,7 @@ action onPlayClick(x, y):
         if y >= 406:
             call confirm
         stop
-    if mode == "end" || mode == "loading_error" || mode == "hive_cutscene" || mode == "hive_end":
+    if mode == "end" || mode == "loading_error" || mode == "hive_cutscene" || mode == "hive_end" || mode == "echoes_cutscene" || mode == "echoes_end" || mode == "victory_screen":
         call confirm
         stop
     if mode == "awakening":
@@ -1005,7 +1106,21 @@ action onPlayClick(x, y):
         if (encounter == "hive_swarm" || encounter.slice(0,5) == "cave_") && partition.loaded("hive"):
             call hive_battle_click x, y
             stop
+        if encounter.slice(0,7) == "echoes_" && partition.loaded("echoes"):
+            call echoes_battle_click x, y
+            stop
+        if x >= 520 && x <= 740 && y >= 210 && y <= 400:
+            battle_target_enemy = 0
+            battle_focus_zone = "enemies"
+            call refresh_stage
+            stop
+        if x >= 180 && x <= 340 && y >= 220 && y <= 400:
+            battle_target_ally = 0
+            battle_focus_zone = "allies"
+            call refresh_stage
+            stop
         if y >= 471 && y <= 513 && x >= 40 && x < 920:
+            battle_focus_zone = "commands"
             let span = floor(890/battle_cmds.length)
             let slot = floor((x-40)/span)
             if x < 40+span*(slot+1)-10:

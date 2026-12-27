@@ -9,6 +9,7 @@ import "story.rune"
 import "opening.rune"
 import "journey.rune"
 import "duel.rune"
+import "rpg.rune"
 import "pause.rune"
 import "dev_tools.rune"
 import "presentation.rune"
@@ -77,3 +78,7 @@ view:
 @Partition/hive
 source = "chapters/hive/hive.rune"
 label = "Chapter 1: The Hive"
+
+@Partition/echoes
+source = "chapters/echoes/echoes.rune"
+label = "Chapter 2: Chamber of Echoes"
