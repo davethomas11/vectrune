@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.4.3",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-27",
+      "github_tag": true,
+      "published_on": "2026-12-28",
       "summary": "Vectrune 0.4.3 introduces @GameModel for 3D glTF/GLB meshes and procedural terrain, @SampledVoice/@PCM for sampled audio, Highland Hunt with six live renderers and 3D touch controls, and cuts the release binary size in half.",
       "highlights": [
         {
