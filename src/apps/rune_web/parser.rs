@@ -4190,9 +4190,15 @@ fn parse_action_steps(items: &[Value]) -> Result<Vec<ActionStep>, ParseError> {
 
     for item in items {
         match item {
-            Value::String(s) => steps.push(ActionStep::Statement(
-                s.lines().map(str::trim).collect::<Vec<_>>().join(" "),
-            )),
+            Value::String(s) => {
+                let trimmed = s.trim();
+                if trimmed.is_empty() || trimmed.starts_with('#') {
+                    continue;
+                }
+                steps.push(ActionStep::Statement(
+                    s.lines().map(str::trim).collect::<Vec<_>>().join(" "),
+                ));
+            }
             Value::Map(map) => {
                 for (key, value) in map {
                     let trimmed = key.trim();
@@ -4408,6 +4414,47 @@ fn parse_callable_signature(sig: &str, prefix: &str) -> Option<(String, Vec<Stri
 mod tests {
     use super::*;
     use crate::rune_parser::parse_rune;
+
+    #[test]
+    fn comments_between_if_else_if_and_else_preserve_conditional_chain() {
+        let src = r#"
+@Page/demo
+logic = game
+view:
+    p "Hello"
+
+@Logic/game
+state:
+    out = 0
+action pick(mode):
+    if mode == "a":
+        out = 1
+    # comment before else if
+    else if mode == "b":
+        out = 2
+    # comment before else
+    else:
+        out = 3
+"#;
+        let doc = parse_rune(src).unwrap();
+        let frontend = parse_rune_web_frontend(&doc, "demo").unwrap();
+        let steps = &frontend.logic_definitions["game"].actions["pick"].steps;
+        assert_eq!(steps.len(), 1);
+        match &steps[0] {
+            ActionStep::Conditional {
+                condition,
+                else_branches,
+                else_steps,
+                ..
+            } => {
+                assert_eq!(condition, "mode == \"a\"");
+                assert_eq!(else_branches.len(), 1);
+                assert_eq!(else_branches[0].condition, "mode == \"b\"");
+                assert_eq!(else_steps.len(), 1);
+            }
+            other => panic!("expected Conditional, got {other:?}"),
+        }
+    }
 
     #[test]
     fn standalone_actions_accept_both_forms_and_reject_conflicts() {

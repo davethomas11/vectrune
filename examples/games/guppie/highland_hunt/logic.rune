@@ -55,10 +55,10 @@ state:
     camp_spit = [{"x":0.0,"y":-13.0,"z":6.0,"model":"roast_spit","angle":35,"pitch":0,"scale":1.0,"visible":false}]
     embers = [{"x":0.0,"y":-13.0,"z":7.2,"model":"ember","angle":0,"pitch":0,"scale":0.45},{"x":0.2,"y":-12.8,"z":7.8,"model":"ember","angle":90,"pitch":0,"scale":0.35},{"x":-0.2,"y":-13.1,"z":8.4,"model":"ember","angle":180,"pitch":0,"scale":0.30},{"x":0.1,"y":-13.2,"z":9.0,"model":"ember","angle":270,"pitch":0,"scale":0.24}]
     # Highland Camp at (0, -13): pavilion tent, campfire+stew pot, and jolly Chef!
-    camp = [{"x":-4.2,"y":-14.5,"z":6,"model":"camp_tent","angle":25,"pitch":0,"scale":1.05},{"x":0.0,"y":-13.0,"z":6,"model":"campfire","angle":0,"pitch":0,"scale":1.0},{"x":2.3,"y":-12.6,"z":6,"model":"chef","angle":140,"pitch":0,"scale":1.0}]
+    camp = [{"x":-6.8,"y":-15.6,"z":6,"model":"camp_tent","angle":25,"pitch":0,"scale":1.05},{"x":0.0,"y":-13.0,"z":6,"model":"campfire","angle":0,"pitch":0,"scale":1.0},{"x":3.9,"y":-12.2,"z":6,"model":"chef","angle":140,"pitch":0,"scale":1.0}]
     # Feast table & merry villagers (revealed during the camp dinner victory scene!)
-    feast_props = [{"x":3.6,"y":-15.5,"z":6,"model":"feast_table","angle":20,"pitch":0,"scale":1.0,"visible":false}]
-    dancers = [{"x":-2.2,"y":-10.6,"z":6,"model":"dancer","angle":315,"pitch":0,"scale":0.96,"visible":false},{"x":2.6,"y":-10.2,"z":6,"model":"dancer","angle":225,"pitch":0,"scale":1.0,"visible":false},{"x":-0.2,"y":-16.2,"z":6,"model":"dancer","angle":85,"pitch":0,"scale":0.98,"visible":false}]
+    feast_props = [{"x":4.8,"y":-16.2,"z":6,"model":"feast_table","angle":20,"pitch":0,"scale":1.0,"visible":false}]
+    dancers = [{"x":-2.0,"y":-11.5,"z":6,"model":"dancer","angle":315,"pitch":0,"scale":0.96,"visible":false},{"x":2.2,"y":-11.8,"z":6,"model":"dancer","angle":225,"pitch":0,"scale":1.0,"visible":false},{"x":-0.2,"y":-15.5,"z":6,"model":"dancer","angle":85,"pitch":0,"scale":0.98,"visible":false}]
     # 8 animated highland rabbits (3 pose layers: idle, mid-leap hop, and cross-eyed KO!)
     rabbits = [{"x":14,"y":5,"z":6,"model":"rabbit","angle":140,"pitch":0,"scale":1.05,"visible":true},{"x":22,"y":-4,"z":6,"model":"rabbit","angle":40,"pitch":0,"scale":1.0,"visible":true},{"x":-12,"y":18,"z":6,"model":"rabbit","angle":260,"pitch":0,"scale":1.1,"visible":true},{"x":28,"y":16,"z":6,"model":"rabbit","angle":210,"pitch":0,"scale":0.95,"visible":true},{"x":-24,"y":-8,"z":6,"model":"rabbit","angle":35,"pitch":0,"scale":1.05,"visible":true},{"x":10,"y":24,"z":6,"model":"rabbit","angle":95,"pitch":0,"scale":1.0,"visible":true},{"x":-18,"y":4,"z":6,"model":"rabbit","angle":320,"pitch":0,"scale":1.12,"visible":true},{"x":34,"y":-2,"z":6,"model":"rabbit","angle":180,"pitch":0,"scale":1.0,"visible":true}]
     rabbits_hop = [{"x":14,"y":5,"z":6,"model":"rabbit_hop","angle":140,"pitch":0,"scale":1.05,"visible":false},{"x":22,"y":-4,"z":6,"model":"rabbit_hop","angle":40,"pitch":0,"scale":1.0,"visible":false},{"x":-12,"y":18,"z":6,"model":"rabbit_hop","angle":260,"pitch":0,"scale":1.1,"visible":false},{"x":28,"y":16,"z":6,"model":"rabbit_hop","angle":210,"pitch":0,"scale":0.95,"visible":false},{"x":-24,"y":-8,"z":6,"model":"rabbit_hop","angle":35,"pitch":0,"scale":1.05,"visible":false},{"x":10,"y":24,"z":6,"model":"rabbit_hop","angle":95,"pitch":0,"scale":1.0,"visible":false},{"x":-18,"y":4,"z":6,"model":"rabbit_hop","angle":320,"pitch":0,"scale":1.12,"visible":false},{"x":34,"y":-2,"z":6,"model":"rabbit_hop","angle":180,"pitch":0,"scale":1.0,"visible":false}]
@@ -108,7 +108,7 @@ run:
         camp[c].z = ch - 0.08
     camp_spit[0].z = camp[1].z + 0.04
     lights = []
-    lights.push({"x":camp[1].x,"y":camp[1].y,"z":camp[1].z + 1.45,"radius":16.0,"intensity":1.25,"color":"#ff9638"})
+    lights.push({"x":camp[1].x,"y":camp[1].y,"z":camp[1].z + 1.45,"radius":16.0,"intensity":0.92,"color":"#ff9638"})
     # Place highland landmarks (skip index 0 mountain_ring which frames the horizon)
     for l in range(4):
         local li = l + 1
@@ -403,7 +403,7 @@ params = [input]
 run:
     tick_count += 1
     # Flickering warm campfire point light & rising glowing embers!
-    lights[0].intensity = 1.15 + sin(tick_count * 11.0) * 0.20 + sin(tick_count * 23.0) * 0.12
+    lights[0].intensity = 0.80 + sin(tick_count * 11.0) * 0.12 + sin(tick_count * 23.0) * 0.08
     for e in range(4):
         local et = ((tick_count * 2.4 + e * 25.0) % 100.0) / 100.0
         local ea = tick_count * 4.5 + e * 90.0
@@ -435,8 +435,8 @@ run:
         camp[2].angle = camp[2].angle + 1.8
         for d in range(3):
             local orbit = feast_angle * 1.4 + d * 120
-            local dx = cx + cos(orbit) * 3.1
-            local dy = cy + sin(orbit) * 3.1
+            local dx = cx + cos(orbit) * 2.5
+            local dy = cy + sin(orbit) * 2.5
             local dh = 6.0 + 2.4 * sin((dx * 0.06 + dy * 0.04) * 57.29578) + 1.4 * sin((dx * -0.08 + dy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((dx * 0.15 + dy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((dx * 0.26 + dy * 0.22 + 0.8) * 57.29578)
             dancers[d].x = dx
             dancers[d].y = dy

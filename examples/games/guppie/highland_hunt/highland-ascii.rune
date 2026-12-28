@@ -1,0 +1,240 @@
+# Alternate ASCII renderer for Highland Hunt (Guppie).
+# Renders the title screen, first-person 3D ASCII hunting view, and camp feast dance!
+@App
+type = ascii-animator
+name = Highland Hunt ASCII
+scene = highland_ascii
+
+@AsciiAnimator/highland_ascii
+size = [96, 30]
+fps = 30
+logic = artwork
+
+@Logic/artwork
+state:
+    canvas = []
+    phase = 0
+action initialize:
+    canvas = []
+    phase = 0
+action tick:
+    canvas = []
+action paint(game):
+    if game.status != "paused":
+        phase = (phase + 1) % 240
+    frame_color = game.status == "feast" ? (phase % 16 < 8 ? "yellow" : "red") : "green"
+    canvas = [
+        {"type":"box","x":0,"y":0,"width":96,"height":30,"color":frame_color}
+    ]
+
+    # =========================================================================
+    # 1. TITLE SCREEN — Highland Mountains, Campfire, Tent & Leaping Rabbit
+    # =========================================================================
+    if game.status == "title":
+        # Drifting clouds
+        for i in range(4):
+            cx = 4 + (i * 23 + floor(phase / 3)) % 82
+            cy = 2 + (i % 2) * 2
+            canvas.push({"type":"text","x":cx,"y":cy,"text":"(~~~)","color":"white"})
+        # Rolling mountain peaks
+        canvas.push({"type":"text","x":2,"y":12,"text":"      /\\          /\\               /\\              /\\            /\\","color":"cyan"})
+        canvas.push({"type":"text","x":2,"y":13,"text":"     /  \\   /\\   /  \\     /\\      /  \\     /\\     /  \\    /\\    /  \\","color":"blue"})
+        canvas.push({"type":"text","x":2,"y":14,"text":"____/____\\_/  \\_/____\\___/  \\____/____\\___/  \\___/____\\__/  \\__/____\\____","color":"green"})
+        # Meadow ground
+        canvas.push({"type":"line","x":2,"y":15,"x2":93,"y2":15,"glyph":"~","color":"green"})
+        canvas.push({"type":"line","x":2,"y":24,"x2":93,"y2":24,"glyph":".","color":"green"})
+        # Pavilion tent on the left
+        canvas.push({"type":"text","x":7,"y":18,"text":"    /\\    ","color":"yellow"})
+        canvas.push({"type":"text","x":7,"y":19,"text":"   /  \\   ","color":"red"})
+        canvas.push({"type":"text","x":7,"y":20,"text":"  /====\\  ","color":"yellow"})
+        canvas.push({"type":"text","x":7,"y":21,"text":" /  ||  \\ ","color":"red"})
+        canvas.push({"type":"text","x":7,"y":22,"text":"/___||___\\","color":"yellow"})
+        # Crackling campfire in center-left
+        flame = phase % 8 < 4 ? "  ( )  " : "  ) (  "
+        canvas.push({"type":"text","x":22,"y":20,"text":flame,"color":"yellow"})
+        canvas.push({"type":"text","x":22,"y":21,"text":" (***) ","color":"red"})
+        canvas.push({"type":"text","x":22,"y":22,"text":" ==#== ","color":"yellow"})
+        # Hopping highland rabbit on the right
+        rx = 74 - floor((phase % 60) / 3)
+        ry = 20 - (phase % 12 < 6 ? 1 : 0)
+        canvas.push({"type":"text","x":rx,"y":ry,"text":" (\\_/)" ,"color":"white"})
+        canvas.push({"type":"text","x":rx,"y":ry + 1,"text":" (o.o)","color":"white"})
+        canvas.push({"type":"text","x":rx,"y":ry + 2,"text":" (> <)","color":"gray"})
+        canvas.push({"type":"text","x":4,"y":28,"text":"ASCII HIGHLAND MODE  |  WASD WALK  |  ARROWS/MOUSE LOOK  |  CLICK/F BOW","color":"yellow"})
+
+    # =========================================================================
+    # 2. FEAST VICTORY SCENE — Campfire, Pavilion Tent, Table & Dancing Villagers
+    # =========================================================================
+    else if game.status == "feast":
+        # Night sky stars
+        for i in range(18):
+            sx = 3 + (i * 19 + floor(phase / 8)) % 90
+            sy = 2 + (i * 3) % 8
+            canvas.push({"type":"text","x":sx,"y":sy,"text":(i + floor(phase / 6)) % 3 == 0 ? "*" : ".","color":i % 2 == 0 ? "yellow" : "cyan"})
+        # Highland ridge
+        canvas.push({"type":"line","x":2,"y":12,"x2":93,"y2":12,"glyph":"~","color":"green"})
+        # Pavilion tent well to the left
+        canvas.push({"type":"text","x":5,"y":15,"text":"    /\\    ","color":"yellow"})
+        canvas.push({"type":"text","x":5,"y":16,"text":"   /  \\   ","color":"red"})
+        canvas.push({"type":"text","x":5,"y":17,"text":"  /====\\  ","color":"yellow"})
+        canvas.push({"type":"text","x":5,"y":18,"text":" /  ||  \\ ","color":"red"})
+        canvas.push({"type":"text","x":5,"y":19,"text":"/___||___\\","color":"yellow"})
+        # Center roaring campfire + rising embers
+        spark_y = 14 - (phase % 5)
+        canvas.push({"type":"text","x":46,"y":spark_y,"text":"* . *","color":"yellow"})
+        canvas.push({"type":"text","x":44,"y":16,"text":phase % 6 < 3 ? "  ( ^ )  " : "  ) ^ (  ","color":"yellow"})
+        canvas.push({"type":"text","x":44,"y":17,"text":" ((***)) ","color":"red"})
+        canvas.push({"type":"text","x":44,"y":18,"text":" ==###== ","color":"yellow"})
+        # Feast table on the right
+        canvas.push({"type":"text","x":74,"y":17,"text":"  o  O  o  ","color":"yellow"})
+        canvas.push({"type":"text","x":74,"y":18,"text":"[=========]","color":"red"})
+        canvas.push({"type":"text","x":74,"y":19,"text":" ||     || ","color":"gray"})
+        # Bouncing Chef near table
+        chef_hop = phase % 10 < 5 ? 0 : 1
+        canvas.push({"type":"text","x":66,"y":16 - chef_hop,"text":" (===) ","color":"white"})
+        canvas.push({"type":"text","x":66,"y":17 - chef_hop,"text":"  (^_^)","color":"yellow"})
+        canvas.push({"type":"text","x":66,"y":18 - chef_hop,"text":"  /|#\\ ","color":"white"})
+        canvas.push({"type":"text","x":66,"y":19 - chef_hop,"text":"  / \\  ","color":"gray"})
+        # 3 dancing villagers orbiting cleanly around the center campfire (never hitting tent!)
+        for d in range(3):
+            ang = phase * 3 + d * 120
+            ox = 45 + floor(cos(ang) * 16)
+            oy = 21 + floor(sin(ang) * 3) - (phase % 8 < 4 ? 1 : 0)
+            pose = (phase + d * 4) % 8 < 4 ? "\\o/" : "/o\\"
+            dcol = d == 0 ? "cyan" : (d == 1 ? "magenta" : "green")
+            canvas.push({"type":"text","x":ox,"y":oy,"text":pose,"color":dcol})
+            canvas.push({"type":"text","x":ox,"y":oy + 1,"text":" | ","color":"white"})
+            canvas.push({"type":"text","x":ox,"y":oy + 2,"text":"/ \\","color":dcol})
+        canvas.push({"type":"text","x":24,"y":28,"text":"THE HIGHLAND FEAST!  PRESS R TO HUNT AGAIN","color":"yellow"})
+
+    # =========================================================================
+    # 3. PLAYING — First-Person 3D ASCII Perspective + Compass + Bow HUD
+    # =========================================================================
+    else if game.status != "title" && game.status != "feast":
+        px = game.player != null ? game.player.x : 0
+        py = game.player != null ? game.player.y : 0
+        pang = game.player != null ? game.player.angle : 0
+        ppitch = game.player != null ? game.player.pitch : 0
+        horizon = clamp(13 + floor(ppitch * 0.22), 6, 20)
+
+        # Sky clouds scrolling with yaw
+        for i in range(4):
+            cx = 3 + ((i * 27 - floor(pang * 0.5)) % 84 + 84) % 84
+            cy = max(2, horizon - 7 + (i % 3) * 2)
+            if cy < horizon - 1:
+                canvas.push({"type":"text","x":cx,"y":cy,"text":"(~~~)","color":"white"})
+
+        # Distant highland ridge & meadow ground
+        canvas.push({"type":"line","x":2,"y":horizon,"x2":93,"y2":horizon,"glyph":"^","color":"cyan"})
+        canvas.push({"type":"line","x":2,"y":horizon + 1,"x2":93,"y2":horizon + 1,"glyph":"~","color":"green"})
+        for g in range(5):
+            gy = horizon + 3 + g * 3
+            if gy < 27:
+                canvas.push({"type":"line","x":2,"y":gy,"x2":93,"y2":gy,"glyph":".","color":"green"})
+
+        # Helper trig for camera forward/right vectors
+        fwd_x = cos(pang)
+        fwd_y = sin(pang)
+        right_x = -fwd_y
+        right_y = fwd_x
+
+        # Project scenery (trees, boulders, watchtower)
+        if game.scenery != null:
+            for i in range(game.scenery.length):
+                s = game.scenery[i]
+                rx = s.x - px
+                ry = s.y - py
+                depth = rx * fwd_x + ry * fwd_y
+                if depth > 1.2 && depth < 55:
+                    side = rx * right_x + ry * right_y
+                    sx = 48 + floor((side / depth) * 52)
+                    if sx >= 3 && sx <= 90:
+                        sy = clamp(horizon + floor(16 / depth), horizon, 25)
+                        if s.model == "watchtower":
+                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 3),"text":"|=|","color":"gray"})
+                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 2),"text":"|#|","color":"gray"})
+                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":"|_|","color":"gray"})
+                        else if s.model == "boulder":
+                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"(O)","color":"gray"})
+                        else:
+                            canvas.push({"type":"text","x":sx,"y":max(2, sy - 2),"text":"^","color":"green"})
+                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":"/|\\","color":"green"})
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":"|","color":"yellow"})
+
+        # Project Highland Camp (tent, campfire, chef)
+        if game.camp != null:
+            for c in range(game.camp.length):
+                item = game.camp[c]
+                rx = item.x - px
+                ry = item.y - py
+                depth = rx * fwd_x + ry * fwd_y
+                if depth > 1.0 && depth < 60:
+                    side = rx * right_x + ry * right_y
+                    sx = 48 + floor((side / depth) * 52)
+                    if sx >= 4 && sx <= 88:
+                        sy = clamp(horizon + floor(16 / depth), horizon, 25)
+                        if item.model == "camp_tent":
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 2),"text":" /\\ ","color":"yellow"})
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 1),"text":"/==\\","color":"red"})
+                            canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"|  |","color":"yellow"})
+                        else if item.model == "campfire":
+                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":phase % 6 < 3 ? "(*)" : "(+)","color":"yellow"})
+                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"=#=","color":"red"})
+                        else:
+                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":"[C]","color":"white"})
+                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"/|\\","color":"yellow"})
+
+        # Project rabbits (alive vs KO)
+        if game.rabbits != null && game.rabbit_state != null:
+            for i in range(game.rabbits.length):
+                st = game.rabbit_state[i]
+                if st != 2:
+                    r = game.rabbits[i]
+                    rx = r.x - px
+                    ry = r.y - py
+                    depth = rx * fwd_x + ry * fwd_y
+                    if depth > 0.8 && depth < 50:
+                        side = rx * right_x + ry * right_y
+                        sx = 48 + floor((side / depth) * 52)
+                        if sx >= 4 && sx <= 88:
+                            sy = clamp(horizon + floor(18 / depth), horizon, 25)
+                            if st == 1:
+                                canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"(x_x)","color":"yellow"})
+                            else if depth < 12:
+                                canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 1),"text":"(\\_/)","color":"white"})
+                                canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"(o.o)","color":"white"})
+                            else:
+                                canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"(\\/)","color":"white"})
+
+        # Project flying / stuck arrows
+        if game.arrows != null && game.arrow_state != null:
+            for i in range(game.arrows.length):
+                if game.arrow_state[i] == 1 || game.arrow_state[i] == 2:
+                    a = game.arrows[i]
+                    rx = a.x - px
+                    ry = a.y - py
+                    depth = rx * fwd_x + ry * fwd_y
+                    if depth > 0.8 && depth < 50:
+                        side = rx * right_x + ry * right_y
+                        sx = 48 + floor((side / depth) * 52)
+                        if sx >= 3 && sx <= 90:
+                            sy = clamp(horizon + floor(16 / depth), 3, 25)
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":game.arrow_state[i] == 1 ? "*" : "/","color":"yellow"})
+
+        # Crosshair at screen center
+        canvas.push({"type":"text","x":47,"y":14,"text":"+","color":"yellow"})
+
+        # First-person longbow + draw tension bar at bottom-right
+        charge = game.draw_charge != null ? game.draw_charge : 0
+        pull = floor(charge * 4)
+        canvas.push({"type":"text","x":78,"y":21,"text":"  ) ","color":"yellow"})
+        canvas.push({"type":"text","x":78 - pull,"y":22,"text":"---)","color":"white"})
+        canvas.push({"type":"text","x":78,"y":23,"text":"  ) ","color":"yellow"})
+        bar = charge >= 0.9 ? "[####]" : (charge >= 0.6 ? "[### ]" : (charge >= 0.3 ? "[##  ]" : (charge > 0 ? "[#   ]" : "[    ]")))
+        canvas.push({"type":"text","x":76,"y":25,"text":"BOW " + bar,"color":charge >= 0.9 ? "red" : "yellow"})
+
+        # Camp bearing indicator in bottom-left
+        camp_dx = 0 - px
+        camp_dy = -13 - py
+        camp_dist = floor(sqrt(camp_dx * camp_dx + camp_dy * camp_dy))
+        canvas.push({"type":"text","x":3,"y":27,"text":"CAMP: " + camp_dist + "m  |  BAG: " + (game.rabbits_carried != null ? game.rabbits_carried : 0) + "  |  COOKED: " + (game.rabbits_cooked != null ? game.rabbits_cooked : 0) + "/8  |  ARROWS: " + (game.arrows_left != null ? game.arrows_left : 0),"color":"cyan"})

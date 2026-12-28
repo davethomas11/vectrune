@@ -23,6 +23,7 @@ lights = lights
 things = ["terrain", "landmarks", "meadow_flowers", "scenery", "camp", "camp_spit", "embers", "feast_props", "dancers", "rabbits", "rabbits_hop", "rabbits_ko", "arrows", "bow", "nocked_arrow"]
 ui = hud
 fov = 68
+alternate_render = {"ascii": "./highland-ascii.rune", "pixel": "./highland-pixel.rune"}
 
 @Controls/meadow
 keys:

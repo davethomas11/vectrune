@@ -1,0 +1,569 @@
+# Alternate 16-bit Pixel renderer for Highland Hunt (Guppie).
+# Renders the title screen, first-person 16-bit highland hunting view + radar, and camp feast!
+@App
+type = pixel
+name = Highland Hunt Pixel
+scene = highland_pixel
+resolution = [320, 180]
+tick_rate = 30
+
+@Palette/highland
+colors = {".":"transparent","k":"#0b1218","n":"#1b3a6b","s":"#3e7bc4","a":"#9cc7e8","w":"#f7f5ee","g":"#3c7a32","l":"#65a844","h":"#94bd54","b":"#6b4423","d":"#472c16","r":"#c93b2b","o":"#f28b30","y":"#ffd95a","t":"#8a8c91","m":"#585c63","c":"#d9b88c"}
+
+# --- Sky, Ground & Horizon Sprites ---
+@Sprite/sky_band
+palette = highland
+size = [32, 16]
+origin = [0, 0]
+pixels:
+    "ssssssssssssssssssssssssssssssss"
+    "ssssssssssssssssssssssssssssssss"
+    "ssssssssssssssssssssssssssssssss"
+    "ssssssssssssssssssssssssssssssss"
+    "ssssssssssssssssssssssssssssssss"
+    "ssssssssssssssssssssssssssssssss"
+    "ssssssssssssssssssssssssssssssss"
+    "ssssssssssssssssssssssssssssssss"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+@Sprite/grass_band
+palette = highland
+size = [32, 16]
+origin = [0, 0]
+pixels:
+    "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+    "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+    "llllllllllllllllllllllllllllllll"
+    "llllllllllllllllllllllllllllllll"
+    "llllllllllllllllllllllllllllllll"
+    "llllllllllllllllllllllllllllllll"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+    "gggggggggggggggggggggggggggggggg"
+
+@Sprite/cloud
+palette = highland
+size = [16, 6]
+origin = [8, 3]
+pixels:
+    "....wwwwww......"
+    "..wwwwwwwwww...."
+    ".wwwwwwwwwwww..."
+    "wwwwwwwwwwwwwww."
+    ".aaaaaaaaaaaaaa."
+    "................"
+
+@Sprite/hill
+palette = highland
+size = [24, 8]
+origin = [12, 8]
+pixels:
+    "........gggggggg........"
+    ".....gggggggggggggg....."
+    "...gggggllllllllggggg..."
+    "..ggggllllllllllllgggg.."
+    ".gggllllllllllllllllggg."
+    "gggllllllllllllllllllggg"
+    "ggllllllllllllllllllllgg"
+    "gggggggggggggggggggggggg"
+
+# --- Scenery & Camp Sprites ---
+@Sprite/tree
+palette = highland
+size = [12, 16]
+origin = [6, 16]
+pixels:
+    ".....gg....."
+    "....gllg...."
+    "...gllllg..."
+    "..ggllllgg.."
+    ".ggllhhllgg."
+    "..ggllllgg.."
+    ".ggllhhllgg."
+    "ggllllllllgg"
+    "gggggggggggg"
+    ".gggggggggg."
+    "....dbbd...."
+    "....dbbd...."
+    "....dbbd...."
+    "....dbbd...."
+    "...ddbbdd..."
+    "...dddddd..."
+
+@Sprite/boulder
+palette = highland
+size = [10, 7]
+origin = [5, 7]
+pixels:
+    "...tttt..."
+    ".ttttttmm."
+    "ttttttttmm"
+    "tttmmmttmm"
+    "ttmmmmmmmm"
+    ".mmmmmmmm."
+    "..mmmmmm.."
+
+@Sprite/tower
+palette = highland
+size = [10, 18]
+origin = [5, 18]
+pixels:
+    "tt.tttt.tt"
+    "tttttttttt"
+    ".ttmmmmtt."
+    ".ttmkkmmt."
+    ".ttmkkmmt."
+    ".tttttttt."
+    ".tmmmmmmt."
+    ".tttttttt."
+    ".tmmmmmmt."
+    ".tttttttt."
+    ".tmmmmmmt."
+    ".ttmkkmmt."
+    ".ttmkkmmt."
+    ".tttttttt."
+    ".tmmmmmmt."
+    ".tttttttt."
+    "ttmmmmmmtt"
+    "mmmmmmmmmm"
+
+@Sprite/tent
+palette = highland
+size = [18, 14]
+origin = [9, 14]
+pixels:
+    "........yy........"
+    ".......ryyr......."
+    "......rrwwrr......"
+    ".....rrrwwrrr....."
+    "....rrrrwwrrrr...."
+    "...rrrrrwwrrrrr..."
+    "..yyyyyyyyyyyyyy.."
+    ".rrwwrrkkrrwwrr..."
+    ".rrwwrrkkrrwwrr..."
+    ".rrwwrrkkrrwwrr..."
+    ".rrwwrrkkrrwwrr..."
+    ".rrwwrrkkrrwwrr..."
+    "bbbwwbbkkbbwwbbb.."
+    "dddddddddddddddd.."
+
+@Sprite/campfire_a
+palette = highland
+size = [10, 10]
+origin = [5, 10]
+pixels:
+    "....yy...."
+    "...oyyo..."
+    "..rooyor.."
+    "..rooyor.."
+    ".rrooyorr."
+    "..rroorr.."
+    ".bbddddbb."
+    "mmbbbbbbmm"
+    ".mmmmmmmm."
+    ".........."
+
+@Sprite/campfire_b
+palette = highland
+size = [10, 10]
+origin = [5, 10]
+pixels:
+    ".....yy..."
+    "...oyyy..."
+    "..rrooyr.."
+    ".rooyyor.."
+    "..rooyorr."
+    "..rroorr.."
+    ".bbddddbb."
+    "mmbbbbbbmm"
+    ".mmmmmmmm."
+    ".........."
+
+@Sprite/chef
+palette = highland
+size = [8, 12]
+origin = [4, 12]
+pixels:
+    "..wwww.."
+    ".wwwwww."
+    "..wwww.."
+    "..cccc.."
+    "..ckkc.."
+    ".wwwwww."
+    ".wwrrww."
+    ".wwwwww."
+    "..bbbb.."
+    "..b..b.."
+    "..d..d.."
+    "........"
+
+@Sprite/table
+palette = highland
+size = [14, 8]
+origin = [7, 8]
+pixels:
+    "..yy..oo..yy.."
+    ".ryyrooorryyr."
+    "bbbbbbbbbbbbbb"
+    "dddddddddddddd"
+    ".dd........dd."
+    ".dd........dd."
+    ".dd........dd."
+    ".............."
+
+@Sprite/dancer
+palette = highland
+size = [8, 12]
+origin = [4, 12]
+pixels:
+    "..bbbb.."
+    "..cccc.."
+    "c.ckkc.c"
+    ".crrrrcc"
+    "..ryyr.."
+    "..rrrr.."
+    "..gggg.."
+    "..g..g.."
+    "..b..b.."
+    ".dd..dd."
+    "........"
+    "........"
+
+# --- Rabbit, Bow & HUD Sprites ---
+@Sprite/rabbit
+palette = highland
+size = [8, 8]
+origin = [4, 8]
+pixels:
+    ".w....w."
+    ".w....w."
+    "..wwww.."
+    ".wwkkww."
+    ".wwwwww."
+    "wwwwwwww"
+    ".ww..ww."
+    "........"
+
+@Sprite/rabbit_ko
+palette = highland
+size = [8, 6]
+origin = [4, 6]
+pixels:
+    "..y..y.."
+    ".wwwwww."
+    "wwrwwrww"
+    "wwwwwwww"
+    ".ww..ww."
+    "........"
+
+@Sprite/spark
+palette = highland
+size = [3, 3]
+origin = [1, 1]
+pixels:
+    ".y."
+    "yoy"
+    ".y."
+
+@Sprite/crosshair
+palette = highland
+size = [7, 7]
+origin = [3, 3]
+pixels:
+    "...y..."
+    "...y..."
+    "......."
+    "yy...yy"
+    "......."
+    "...y..."
+    "...y..."
+
+@Sprite/bow
+palette = highland
+size = [10, 18]
+origin = [5, 9]
+pixels:
+    "....bb...."
+    ".....bb..."
+    "......bb.."
+    ".......b.."
+    "......w.b."
+    "......w.b."
+    ".....w..b."
+    "....w...b."
+    "yyyywyyyyb"
+    "....w...b."
+    ".....w..b."
+    "......w.b."
+    "......w.b."
+    ".......b.."
+    "......bb.."
+    ".....bb..."
+    "....bb...."
+    ".........."
+
+@Sprite/radar_bg
+palette = highland
+size = [36, 36]
+origin = [0, 0]
+pixels:
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky"
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+
+@Sprite/dot_player
+palette = highland
+size = [3, 3]
+origin = [1, 1]
+pixels:
+    ".y."
+    "yyy"
+    ".y."
+
+@Sprite/dot_rabbit
+palette = highland
+size = [2, 2]
+origin = [1, 1]
+pixels:
+    "ww"
+    "ww"
+
+@Sprite/dot_camp
+palette = highland
+size = [3, 3]
+origin = [1, 1]
+pixels:
+    ".o."
+    "oro"
+    ".o."
+
+@Scene/highland_pixel
+logic = artwork
+background = "#1b3a6b"
+layers = ["bg", "world", "entities", "fx", "hud"]
+
+@Page/highland_pixel
+logic = artwork
+view:
+    canvas data-rune-pixel=true
+
+@Logic/artwork
+state:
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+    phase = 0
+action start:
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+    phase = 0
+action tick(input):
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+action paint(game):
+    if game.status != "paused":
+        phase = (phase + 1) % 240
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+
+    # =========================================================================
+    # 1. TITLE SCREEN — Highland Meadow, Campfire, Tent & Hopping Rabbits
+    # =========================================================================
+    if game.status == "title":
+        for x in range(10):
+            bg.push({"sprite":"sky_band","x":x * 32,"y":0,"scale":3})
+            bg.push({"sprite":"grass_band","x":x * 32,"y":96,"scale":3})
+        for i in range(4):
+            cx = (i * 85 + floor(phase / 2)) % 336 - 8
+            bg.push({"sprite":"cloud","x":cx,"y":22 + (i % 2) * 14,"scale":2})
+        for h in range(7):
+            bg.push({"sprite":"hill","x":h * 56,"y":104,"scale":3})
+        world.push({"sprite":"tent","x":62,"y":152,"scale":3})
+        world.push({"sprite":phase % 8 < 4 ? "campfire_a" : "campfire_b","x":136,"y":154,"scale":2})
+        world.push({"sprite":"chef","x":166,"y":154,"scale":2})
+        world.push({"sprite":"tree","x":24,"y":142,"scale":2})
+        world.push({"sprite":"tree","x":288,"y":140,"scale":2})
+        rx = 264 - floor((phase % 80) * 0.6)
+        ry = 156 - (phase % 12 < 6 ? 6 : 0)
+        entities.push({"sprite":"rabbit","x":rx,"y":ry,"scale":2})
+        fx.push({"sprite":"spark","x":136 + (phase % 7) - 3,"y":130 - (phase % 16)})
+
+    # =========================================================================
+    # 2. FEAST VICTORY SCENE — Night Campfire, Tent, Table & Dancing Villagers
+    # =========================================================================
+    else if game.status == "feast":
+        for x in range(10):
+            bg.push({"sprite":"grass_band","x":x * 32,"y":92,"scale":3})
+        for i in range(14):
+            sx = 10 + (i * 23) % 300
+            sy = 10 + (i * 13) % 68
+            if (i + floor(phase / 8)) % 3 != 0:
+                bg.push({"sprite":"spark","x":sx,"y":sy})
+        world.push({"sprite":"tent","x":54,"y":146,"scale":3})
+        world.push({"sprite":phase % 6 < 3 ? "campfire_a" : "campfire_b","x":160,"y":148,"scale":3})
+        world.push({"sprite":"table","x":268,"y":150,"scale":2})
+        chef_hop = phase % 10 < 5 ? 0 : 4
+        entities.push({"sprite":"chef","x":234,"y":148 - chef_hop,"scale":2})
+        for d in range(3):
+            ang = phase * 3 + d * 120
+            dx = 160 + floor(cos(ang) * 48)
+            dy = 152 + floor(sin(ang) * 14) - (phase % 8 < 4 ? 5 : 0)
+            entities.push({"sprite":"dancer","x":dx,"y":dy,"scale":2})
+        for e in range(3):
+            fx.push({"sprite":"spark","x":156 + ((phase + e * 7) % 10),"y":116 - ((phase + e * 9) % 24)})
+
+    # =========================================================================
+    # 3. PLAYING — First-Person 16-bit Perspective + Top-Right Radar + Bow
+    # =========================================================================
+    else if game.status != "title" && game.status != "feast":
+        px = game.player != null ? game.player.x : 0
+        py = game.player != null ? game.player.y : 0
+        pang = game.player != null ? game.player.angle : 0
+        ppitch = game.player != null ? game.player.pitch : 0
+        horizon = clamp(82 + floor(ppitch * 1.1), 40, 128)
+
+        for x in range(10):
+            bg.push({"sprite":"sky_band","x":x * 32,"y":max(0, horizon - 48),"scale":3})
+            bg.push({"sprite":"grass_band","x":x * 32,"y":horizon,"scale":3})
+            bg.push({"sprite":"grass_band","x":x * 32,"y":horizon + 48,"scale":3})
+        for i in range(4):
+            cx = ((i * 90 - floor(pang * 1.4)) % 340 + 340) % 340 - 10
+            bg.push({"sprite":"cloud","x":cx,"y":max(8, horizon - 42 + (i % 2) * 14),"scale":2})
+        for h in range(8):
+            hx = ((h * 52 - floor(pang * 1.8)) % 380 + 380) % 380 - 30
+            bg.push({"sprite":"hill","x":hx,"y":horizon + 4,"scale":2})
+
+        fwd_x = cos(pang)
+        fwd_y = sin(pang)
+        right_x = -fwd_y
+        right_y = fwd_x
+
+        # Project scenery
+        if game.scenery != null:
+            for i in range(game.scenery.length):
+                s = game.scenery[i]
+                rx = s.x - px
+                ry = s.y - py
+                depth = rx * fwd_x + ry * fwd_y
+                if depth > 1.5 && depth < 55:
+                    side = rx * right_x + ry * right_y
+                    sx = 160 + floor((side / depth) * 170)
+                    if sx >= -20 && sx <= 340:
+                        sy = clamp(horizon + floor(96 / depth), horizon + 2, 178)
+                        sc = depth < 12 ? 3 : (depth < 24 ? 2 : 1)
+                        spr = s.model == "watchtower" ? "tower" : (s.model == "boulder" ? "boulder" : "tree")
+                        world.push({"sprite":spr,"x":sx,"y":sy,"scale":sc})
+
+        # Project Camp
+        if game.camp != null:
+            for c in range(game.camp.length):
+                item = game.camp[c]
+                rx = item.x - px
+                ry = item.y - py
+                depth = rx * fwd_x + ry * fwd_y
+                if depth > 1.2 && depth < 55:
+                    side = rx * right_x + ry * right_y
+                    sx = 160 + floor((side / depth) * 170)
+                    if sx >= -20 && sx <= 340:
+                        sy = clamp(horizon + floor(96 / depth), horizon + 2, 178)
+                        sc = depth < 12 ? 3 : (depth < 24 ? 2 : 1)
+                        spr = item.model == "camp_tent" ? "tent" : (item.model == "campfire" ? (phase % 8 < 4 ? "campfire_a" : "campfire_b") : "chef")
+                        world.push({"sprite":spr,"x":sx,"y":sy,"scale":sc})
+
+        # Project Rabbits
+        if game.rabbits != null && game.rabbit_state != null:
+            for i in range(game.rabbits.length):
+                st = game.rabbit_state[i]
+                if st != 2:
+                    r = game.rabbits[i]
+                    rx = r.x - px
+                    ry = r.y - py
+                    depth = rx * fwd_x + ry * fwd_y
+                    if depth > 0.9 && depth < 48:
+                        side = rx * right_x + ry * right_y
+                        sx = 160 + floor((side / depth) * 170)
+                        if sx >= -16 && sx <= 336:
+                            sy = clamp(horizon + floor(100 / depth), horizon + 2, 178)
+                            sc = depth < 10 ? 3 : (depth < 20 ? 2 : 1)
+                            entities.push({"sprite":st == 1 ? "rabbit_ko" : "rabbit","x":sx,"y":sy,"scale":sc})
+
+        # First-person bow + center crosshair
+        charge = game.draw_charge != null ? game.draw_charge : 0
+        hud.push({"sprite":"crosshair","x":160,"y":90})
+        hud.push({"sprite":"bow","x":258 - floor(charge * 12),"y":148 + floor(charge * 4),"scale":2})
+
+        # Top-right Highland Radar (36x36)
+        hud.push({"sprite":"radar_bg","x":278,"y":6})
+        hud.push({"sprite":"dot_player","x":296,"y":24})
+        camp_dx = 0 - px
+        camp_dy = -13 - py
+        camp_f = camp_dx * fwd_x + camp_dy * fwd_y
+        camp_r = camp_dx * right_x + camp_dy * right_y
+        hud.push({"sprite":"dot_camp","x":clamp(296 + floor(camp_r * 0.45), 281, 311),"y":clamp(24 - floor(camp_f * 0.45), 9, 39)})
+        if game.rabbits != null && game.rabbit_state != null:
+            for i in range(game.rabbits.length):
+                if game.rabbit_state[i] != 2:
+                    r = game.rabbits[i]
+                    rdx = r.x - px
+                    rdy = r.y - py
+                    rf = rdx * fwd_x + rdy * fwd_y
+                    rr = rdx * right_x + rdy * right_y
+                    hud.push({"sprite":"dot_rabbit","x":clamp(296 + floor(rr * 0.45), 281, 311),"y":clamp(24 - floor(rf * 0.45), 9, 39)})

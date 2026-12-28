@@ -52,6 +52,13 @@ run:
     assert state.status == "feast"
     assert state.feast_props[0].visible == true
     assert state.dancers[0].visible == true
+    invoke tick {"forward":false,"backward":false,"strafe_left":false,"strafe_right":false,"turn_left":false,"turn_right":false,"look_up":false,"look_down":false,"jump":false,"shoot":false}
+    assert state.lights[0].intensity <= 1.0
+    assert state.lights[0].intensity >= 0.0
+    assert state.camp[0].x <= -6.5
+    assert state.dancers[0].x >= -2.6
+    assert state.dancers[1].x >= -2.6
+    assert state.dancers[2].x >= -2.6
     invoke reset
     assert state.status == "title"
     assert state.rabbits_cooked == 0
