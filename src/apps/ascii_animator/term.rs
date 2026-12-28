@@ -107,7 +107,7 @@ mod platform {
         Ok(decode_key(&buf[..n]))
     }
 
-    fn decode_key(bytes: &[u8]) -> Option<Key> {
+    pub(super) fn decode_key(bytes: &[u8]) -> Option<Key> {
         match bytes {
             [0x03, ..] => Some(Key::CtrlC),
             [0x15, ..] => Some(Key::CtrlU),
@@ -160,3 +160,38 @@ mod platform {
 }
 
 pub use platform::{poll_key, size, RawMode};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ansi_escape_helpers_emit_expected_sequences() {
+        let mut buf = Vec::new();
+        enter_alt_screen(&mut buf).unwrap();
+        move_to(&mut buf, 4, 2).unwrap();
+        clear_all(&mut buf).unwrap();
+        clear_line(&mut buf).unwrap();
+        reset_color(&mut buf).unwrap();
+        leave_alt_screen(&mut buf).unwrap();
+        assert_eq!(
+            String::from_utf8(buf).unwrap(),
+            "\x1b[?1049h\x1b[?25l\x1b[3;5H\x1b[2J\x1b[2K\x1b[0m\x1b[0m\x1b[?25h\x1b[?1049l"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_key_decoder_maps_control_arrows_and_ascii() {
+        assert_eq!(platform::decode_key(&[0x1b]), Some(Key::Esc));
+        assert_eq!(platform::decode_key(&[0x03]), Some(Key::CtrlC));
+        assert_eq!(platform::decode_key(&[0x15]), Some(Key::CtrlU));
+        assert_eq!(platform::decode_key(b"\r"), Some(Key::Enter));
+        assert_eq!(platform::decode_key(&[0x7f]), Some(Key::Backspace));
+        assert_eq!(platform::decode_key(b"\x1b[A"), Some(Key::Up));
+        assert_eq!(platform::decode_key(b"\x1b[B"), Some(Key::Down));
+        assert_eq!(platform::decode_key(b"\x1b[C"), Some(Key::Right));
+        assert_eq!(platform::decode_key(b"\x1b[D"), Some(Key::Left));
+        assert_eq!(platform::decode_key(b"q"), Some(Key::Char('q')));
+    }
+}

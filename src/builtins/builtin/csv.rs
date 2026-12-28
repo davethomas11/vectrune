@@ -292,3 +292,30 @@ pub fn builtin_csv_append(
     ctx.insert(LAST_EXEC_RESULT.to_string(), obj_value.clone());
     BuiltinResult::Ok
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_parses_and_writes_quoted_commas_and_escaped_quotes() {
+        let mut buf = Vec::new();
+        write_csv_record(&mut buf, &["name", "note"]).unwrap();
+        write_csv_record(&mut buf, &["Ada, Jr.", "said \"hello\""]).unwrap();
+        write_csv_record(&mut buf, &["Bob", "plain"]).unwrap();
+
+        let text = String::from_utf8(buf).unwrap();
+        let rows = parse_csv(&text);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0], vec!["name", "note"]);
+        assert_eq!(rows[1], vec!["Ada, Jr.", "said \"hello\""]);
+        assert_eq!(rows[2], vec!["Bob", "plain"]);
+    }
+
+    #[test]
+    fn csv_handles_crlf_and_embedded_newlines() {
+        let input = "a,b\r\n\"line1\nline2\",ok\r\n";
+        let rows = parse_csv(input);
+        assert_eq!(rows, vec![vec!["a", "b"], vec!["line1\nline2", "ok"]]);
+    }
+}

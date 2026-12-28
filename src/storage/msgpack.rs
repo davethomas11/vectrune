@@ -268,3 +268,40 @@ fn decode_map(buf: &[u8], pos: &mut usize, len: usize, depth: usize) -> Result<V
     }
     Ok(Value::Object(map))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn msgpack_roundtrips_all_json_types_and_widths() {
+        let long_str = "x".repeat(300);
+        let big_arr: Vec<i64> = (-20..20).collect();
+        let mut big_map = Map::new();
+        for i in 0..20 {
+            big_map.insert(format!("k{i}"), json!(i * 1000));
+        }
+        let sample = json!({
+            "null": null,
+            "bools": [true, false],
+            "ints": [-1, -32, -100, -10000, -100000, 0, 127, 250, 40000, 1000000, 9000000000i64],
+            "float": 3.5,
+            "str": "short",
+            "long": long_str,
+            "arr": big_arr,
+            "map": big_map
+        });
+        let encoded = to_vec_named(&sample).unwrap();
+        let decoded: Value = from_slice(&encoded).unwrap();
+        assert_eq!(decoded, sample);
+    }
+
+    #[test]
+    fn msgpack_rejects_truncated_and_trailing_bytes() {
+        let mut bytes = to_vec_named(&json!({"a": 1})).unwrap();
+        assert!(from_slice::<Value>(&bytes[..bytes.len() - 1]).is_err());
+        bytes.push(0x00);
+        assert!(from_slice::<Value>(&bytes).is_err());
+    }
+}

@@ -156,3 +156,42 @@ impl VersionReq {
         Ok(Self)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_and_orders_semver_versions() {
+        let v1 = Version::parse("0.4.2").unwrap();
+        let v2 = Version::parse("0.4.10").unwrap();
+        let pre = Version::parse("0.4.2-alpha.1+build.7").unwrap();
+        assert!(pre < v1);
+        assert!(v1 < v2);
+        assert_eq!(pre.to_string(), "0.4.2-alpha.1+build.7");
+        assert!(Version::parse("01.2.3").is_err());
+        assert!(Version::parse("1.2").is_err());
+        assert!(Version::parse("1.2.3-").is_err());
+    }
+
+    #[test]
+    fn validates_version_requirements() {
+        for valid in [
+            "*",
+            ">=0.3.14",
+            "^1.2.3",
+            "~0.4",
+            ">=0.4.0, <1.0.0",
+            "=1.0.0-rc.1",
+            "1.2.*",
+        ] {
+            assert!(VersionReq::parse(valid).is_ok(), "expected valid: {valid}");
+        }
+        for invalid in ["", ">=abc", "1.2.3.4", "^", ">=1.0.0, "] {
+            assert!(
+                VersionReq::parse(invalid).is_err(),
+                "expected invalid: {invalid}"
+            );
+        }
+    }
+}

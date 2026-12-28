@@ -1215,12 +1215,18 @@ pub fn run(
         let duration = Duration::from_secs_f64(1.0 / engine.animation.fps as f64);
         let mut next = Instant::now();
         let mut rendered = 0;
+        let mut last_size = (0u16, 0u16);
         loop {
             engine.pump_audio()?;
             let now = Instant::now();
             if now >= next {
                 let (cols, rows) = term::size()?;
                 let mut out = io::stdout().lock();
+                if (cols, rows) != last_size {
+                    term::reset_color(&mut out)?;
+                    term::clear_all(&mut out)?;
+                    last_size = (cols, rows);
+                }
                 if (cols as usize) < engine.animation.width
                     || (rows as usize) <= engine.animation.height
                 {

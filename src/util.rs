@@ -433,3 +433,62 @@ pub mod base64 {
         decode_with(input.as_ref(), true, false)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::base64;
+
+    #[test]
+    fn base64_standard_rfc4648_vectors_and_errors() {
+        for (plain, expected) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(base64::encode_standard(plain), expected);
+            assert_eq!(base64::decode_standard(expected).unwrap(), plain.as_bytes());
+        }
+        assert!(base64::decode_standard("Zm9=").is_err() || base64::decode_standard("A").is_err());
+        assert!(base64::decode_standard("@@@=").is_err());
+        assert!(base64::decode_standard("Zg===").is_err());
+    }
+
+    #[test]
+    fn base64_url_safe_no_pad_roundtrip() {
+        let bytes = [0xfb, 0xff, 0xfe, 0x00, 0x01, 0x3f];
+        let encoded = base64::encode_url_safe_no_pad(bytes);
+        assert!(!encoded.contains('+'));
+        assert!(!encoded.contains('/'));
+        assert!(!encoded.contains('='));
+        assert_eq!(base64::decode_url_safe_no_pad(&encoded).unwrap(), bytes);
+        assert!(base64::decode_url_safe_no_pad("Zg==").is_err());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn walk_dir_filtered_prunes_directories_and_respects_min_depth() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("keep/sub")).unwrap();
+        std::fs::create_dir_all(dir.path().join("skip/sub")).unwrap();
+        std::fs::write(dir.path().join("keep/a.rune"), "").unwrap();
+        std::fs::write(dir.path().join("keep/sub/b.rune"), "").unwrap();
+        std::fs::write(dir.path().join("skip/sub/c.rune"), "").unwrap();
+
+        let entries: Vec<_> = super::walk_dir_filtered(dir.path(), 1, |e| {
+            e.depth() == 0 || e.file_name().to_str() != Some("skip")
+        })
+        .into_iter()
+        .map(Result::unwrap)
+        .filter(|e| e.file_type().is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+
+        assert_eq!(entries.len(), 2);
+        assert!(entries.contains(&"a.rune".to_string()));
+        assert!(entries.contains(&"b.rune".to_string()));
+    }
+}

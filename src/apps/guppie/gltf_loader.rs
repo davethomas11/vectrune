@@ -253,3 +253,89 @@ pub(crate) fn read_indices(doc: &GltfDocument, acc_idx: usize) -> Option<Vec<usi
     }
     Some(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn imports_valid_glb_triangle_with_colors_indices_and_transform() {
+        // Build a minimal valid GLB containing 3 vertices (f32x3), 3 u8 RGB colors, and 3 u16 indices.
+        let mut bin = Vec::new();
+        let positions: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        for p in positions {
+            for f in p {
+                bin.extend_from_slice(&f.to_le_bytes());
+            }
+        }
+        let colors_offset = bin.len();
+        bin.extend_from_slice(&[255, 0, 0, 0, 255, 0, 0, 0, 255]); // 9 bytes
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let indices_offset = bin.len();
+        for idx in [0u16, 1, 2] {
+            bin.extend_from_slice(&idx.to_le_bytes());
+        }
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+
+        let gltf_json = json!({
+            "asset": { "version": "2.0" },
+            "scene": 0,
+            "scenes": [{ "nodes": [0] }],
+            "nodes": [{ "mesh": 0, "translation": [2.0, 3.0, 4.0], "scale": [2.0, 2.0, 2.0] }],
+            "meshes": [{
+                "primitives": [{
+                    "attributes": { "POSITION": 0, "COLOR_0": 1 },
+                    "indices": 2
+                }]
+            }],
+            "buffers": [{ "byteLength": bin.len() }],
+            "bufferViews": [
+                { "buffer": 0, "byteOffset": 0, "byteLength": 36 },
+                { "buffer": 0, "byteOffset": colors_offset, "byteLength": 9 },
+                { "buffer": 0, "byteOffset": indices_offset, "byteLength": 6 }
+            ],
+            "accessors": [
+                { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3" },
+                { "bufferView": 1, "componentType": 5121, "count": 3, "type": "VEC3" },
+                { "bufferView": 2, "componentType": 5123, "count": 3, "type": "SCALAR" }
+            ]
+        })
+        .to_string();
+        let mut json_bytes = gltf_json.into_bytes();
+        while json_bytes.len() % 4 != 0 {
+            json_bytes.push(b' ');
+        }
+
+        let total_len = 12 + 8 + json_bytes.len() + 8 + bin.len();
+        let mut glb = Vec::with_capacity(total_len);
+        glb.extend_from_slice(b"glTF");
+        glb.extend_from_slice(&2u32.to_le_bytes());
+        glb.extend_from_slice(&(total_len as u32).to_le_bytes());
+        glb.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x4E4F534Au32.to_le_bytes());
+        glb.extend_from_slice(&json_bytes);
+        glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin);
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tri.glb");
+        std::fs::write(&path, &glb).unwrap();
+
+        let doc = import_gltf(&path).unwrap();
+        assert_eq!(read_vec3_f32(&doc, 0).unwrap(), positions);
+        assert_eq!(
+            read_colors_rgb(&doc, 1).unwrap(),
+            vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+        );
+        assert_eq!(read_indices(&doc, 2).unwrap(), vec![0, 1, 2]);
+        let mat = node_matrix(&doc.json["nodes"][0]);
+        assert_eq!(mat[0][0], 2.0);
+        assert_eq!(mat[3], [2.0, 3.0, 4.0, 1.0]);
+    }
+}

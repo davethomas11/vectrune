@@ -101,3 +101,18 @@ impl Drop for Spinner {
         self.stop_thread();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spinner_lifecycle_and_suspend_work() {
+        let s = Spinner::start("working".to_string());
+        s.set_message("still working".to_string());
+        let val = s.suspend(|| 42);
+        assert_eq!(val, 42);
+        s.finish_and_clear();
+        s.abandon();
+    }
+}

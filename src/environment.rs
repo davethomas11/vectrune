@@ -217,3 +217,36 @@ fn apply(variables: BTreeMap<String, String>) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dotenv_parser_handles_quotes_exports_comments_and_rejects_malformed() {
+        let parsed = parse_dotenv(
+            r#"
+            # comment
+            PLAIN=hello world # inline comment
+            export EXPORTED="line1\nline2"
+            SINGLE='keep # literal'
+            EMPTY=
+            "#,
+        )
+        .unwrap();
+        assert_eq!(parsed.get("PLAIN").map(String::as_str), Some("hello world"));
+        assert_eq!(
+            parsed.get("EXPORTED").map(String::as_str),
+            Some("line1\nline2")
+        );
+        assert_eq!(
+            parsed.get("SINGLE").map(String::as_str),
+            Some("keep # literal")
+        );
+        assert_eq!(parsed.get("EMPTY").map(String::as_str), Some(""));
+
+        assert!(parse_dotenv("NO_EQUALS").is_err());
+        assert!(parse_dotenv("UNTERM=\"abc").is_err());
+        assert!(parse_dotenv("BAD KEY=1").is_err());
+    }
+}

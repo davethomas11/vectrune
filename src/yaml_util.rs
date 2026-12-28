@@ -553,3 +553,63 @@ fn emit_quoted(s: &str, out: &mut String) {
     }
     out.push('"');
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn yaml_parses_nested_mappings_sequences_flow_and_block_scalars() {
+        let doc = r#"
+---
+version: 1
+enabled: true
+ratio: 0.5
+empty: null
+tags: [ai, human]
+meta: {owner: "team: core", count: 3}
+note: |-
+  line one
+  line two
+pages:
+  - id: intro
+    title: "Hello: World"
+    sources:
+      - a.rs
+      - b.rs # inline comment
+  - id: guide
+    title: 'It''s fine'
+"#;
+        let val = parse_value(doc).unwrap();
+        assert_eq!(val["version"], json!(1));
+        assert_eq!(val["enabled"], json!(true));
+        assert_eq!(val["ratio"], json!(0.5));
+        assert_eq!(val["empty"], json!(null));
+        assert_eq!(val["tags"], json!(["ai", "human"]));
+        assert_eq!(val["meta"]["owner"], json!("team: core"));
+        assert_eq!(val["meta"]["count"], json!(3));
+        assert_eq!(val["note"], json!("line one\nline two"));
+        assert_eq!(val["pages"][0]["id"], json!("intro"));
+        assert_eq!(val["pages"][0]["title"], json!("Hello: World"));
+        assert_eq!(val["pages"][0]["sources"], json!(["a.rs", "b.rs"]));
+        assert_eq!(val["pages"][1]["title"], json!("It's fine"));
+    }
+
+    #[test]
+    fn yaml_roundtrips_emitted_json_value() {
+        let original = json!({
+            "name": "vectrune",
+            "port": 8080,
+            "bool_str": "true",
+            "colon": "a: b",
+            "items": [
+                {"id": 1, "label": "first"},
+                {"id": 2, "label": "second"}
+            ]
+        });
+        let emitted = to_string(&original).unwrap();
+        let reparsed = parse_value(&emitted).unwrap();
+        assert_eq!(reparsed, original);
+    }
+}
