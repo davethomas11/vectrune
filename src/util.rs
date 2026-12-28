@@ -1,8 +1,8 @@
 use crate::rune_ast;
 use crate::rune_ast::RuneDocument;
-use once_cell::sync::Lazy;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::LazyLock;
 
 pub fn json_to_xml(value: &Value, root: &str) -> String {
     fn escape_xml(s: &str) -> String {
@@ -87,8 +87,8 @@ impl fmt::Display for LogLevel {
     }
 }
 
-static LOG_LEVEL: Lazy<AtomicUsize> =
-    Lazy::new(|| AtomicUsize::new(log_level_to_usize(&LogLevel::Debug)));
+static LOG_LEVEL: LazyLock<AtomicUsize> =
+    LazyLock::new(|| AtomicUsize::new(log_level_to_usize(&LogLevel::Debug)));
 static LOG_STDERR: AtomicBool = AtomicBool::new(false);
 
 pub fn set_log_stderr() {
@@ -199,4 +199,117 @@ pub(crate) fn find_assignment_equals(s: &str) -> Option<usize> {
         }
     }
     None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug)]
+pub struct WalkEntry {
+    path: std::path::PathBuf,
+    file_type: std::fs::FileType,
+    depth: usize,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl WalkEntry {
+    pub fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+
+    pub fn into_path(self) -> std::path::PathBuf {
+        self.path
+    }
+
+    pub fn file_type(&self) -> std::fs::FileType {
+        self.file_type
+    }
+
+    pub fn depth(&self) -> usize {
+        self.depth
+    }
+
+    pub fn file_name(&self) -> &std::ffi::OsStr {
+        self.path
+            .file_name()
+            .unwrap_or_else(|| self.path.as_os_str())
+    }
+}
+
+/// Recursively walk a directory tree without following symlinks.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn walk_dir_filtered<F>(
+    root: &std::path::Path,
+    min_depth: usize,
+    mut allow: F,
+) -> Vec<std::io::Result<WalkEntry>>
+where
+    F: FnMut(&WalkEntry) -> bool,
+{
+    let mut out = Vec::new();
+    let root_meta = match std::fs::symlink_metadata(root) {
+        Ok(m) => m,
+        Err(e) => {
+            out.push(Err(e));
+            return out;
+        }
+    };
+    let root_entry = WalkEntry {
+        path: root.to_path_buf(),
+        file_type: root_meta.file_type(),
+        depth: 0,
+    };
+    if !allow(&root_entry) {
+        return out;
+    }
+    let root_is_dir = root_entry.file_type.is_dir();
+    if min_depth == 0 {
+        out.push(Ok(root_entry));
+    }
+    if !root_is_dir {
+        return out;
+    }
+    let mut stack: Vec<(std::path::PathBuf, usize)> = vec![(root.to_path_buf(), 1)];
+    while let Some((dir, depth)) = stack.pop() {
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(rd) => rd,
+            Err(e) => {
+                out.push(Err(e));
+                continue;
+            }
+        };
+        let mut children = Vec::new();
+        for item in entries {
+            match item {
+                Ok(de) => match de.file_type() {
+                    Ok(ft) => {
+                        let entry = WalkEntry {
+                            path: de.path(),
+                            file_type: ft,
+                            depth,
+                        };
+                        if allow(&entry) {
+                            children.push(entry);
+                        }
+                    }
+                    Err(e) => out.push(Err(e)),
+                },
+                Err(e) => out.push(Err(e)),
+            }
+        }
+        for entry in children {
+            let is_dir = entry.file_type.is_dir();
+            let path = entry.path.clone();
+            if depth >= min_depth {
+                out.push(Ok(entry));
+            }
+            if is_dir {
+                stack.push((path, depth + 1));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn walk_dir(root: &std::path::Path) -> Vec<std::io::Result<WalkEntry>> {
+    walk_dir_filtered(root, 0, |_| true)
 }

@@ -9,42 +9,86 @@ use crate::packages::LocalSource;
 #[cfg(target_arch = "wasm32")]
 type LocalSource = ();
 
-#[derive(thiserror::Error, Debug)]
+#[derive(Debug)]
 pub enum ParseError {
-    #[error("No current section for line: {0}")]
     NoSection(String),
-    #[error("General parse error: {0}")]
     General(String),
 }
 
-#[derive(thiserror::Error, Debug)]
+impl std::fmt::Display for ParseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ParseError::NoSection(line) => write!(f, "No current section for line: {line}"),
+            ParseError::General(msg) => write!(f, "General parse error: {msg}"),
+        }
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+#[derive(Debug)]
 pub enum LoadError {
-    #[error("Failed to read Rune path {path}: {source}")]
     Io {
         path: String,
-        #[source]
         source: std::io::Error,
     },
-    #[error("Failed to parse Rune content from {path}: {source}")]
     Parse {
         path: String,
-        #[source]
         source: ParseError,
     },
-    #[error("Invalid import declaration in {path}: {message}")]
     InvalidImport { path: String, message: String },
-    #[error("Import cycle detected while loading {path}")]
     ImportCycle { path: String },
-    #[error("Test file {path} is excluded from application loading; use `vectrune test` to load .test.rune files")]
     TestImport { path: String },
-    #[error("Failed to resolve package import {path}: {message}")]
     PackageImport { path: String, message: String },
-    #[error("Package section collision at @{section}: {first} and {second}")]
     PackageCollision {
         section: String,
         first: String,
         second: String,
     },
+}
+
+impl std::fmt::Display for LoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LoadError::Io { path, source } => {
+                write!(f, "Failed to read Rune path {path}: {source}")
+            }
+            LoadError::Parse { path, source } => {
+                write!(f, "Failed to parse Rune content from {path}: {source}")
+            }
+            LoadError::InvalidImport { path, message } => {
+                write!(f, "Invalid import declaration in {path}: {message}")
+            }
+            LoadError::ImportCycle { path } => {
+                write!(f, "Import cycle detected while loading {path}")
+            }
+            LoadError::TestImport { path } => write!(
+                f,
+                "Test file {path} is excluded from application loading; use `vectrune test` to load .test.rune files"
+            ),
+            LoadError::PackageImport { path, message } => {
+                write!(f, "Failed to resolve package import {path}: {message}")
+            }
+            LoadError::PackageCollision {
+                section,
+                first,
+                second,
+            } => write!(
+                f,
+                "Package section collision at @{section}: {first} and {second}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for LoadError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            LoadError::Io { source, .. } => Some(source),
+            LoadError::Parse { source, .. } => Some(source),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Default)]

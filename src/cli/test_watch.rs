@@ -8,7 +8,7 @@ use std::{
     time::Duration,
 };
 
-fn ignored(entry: &walkdir::DirEntry) -> bool {
+fn ignored(entry: &crate::util::WalkEntry) -> bool {
     entry.depth() > 0
         && entry.file_type().is_dir()
         && matches!(
@@ -32,9 +32,8 @@ fn inputs(path: &Path, seen: &mut HashSet<PathBuf>) {
         if !seen.insert(directory) {
             return;
         }
-        for entry in walkdir::WalkDir::new(path)
+        for entry in crate::util::walk_dir_filtered(path, 0, |e| !ignored(e))
             .into_iter()
-            .filter_entry(|e| !ignored(e))
             .filter_map(Result::ok)
         {
             if entry.file_type().is_file()

@@ -77,26 +77,23 @@ pub fn discover_files(path: &Path) -> Result<Vec<PathBuf>> {
     }
     let base = path.canonicalize()?;
     let mut files = Vec::new();
-    for entry in walkdir::WalkDir::new(&base)
-        .into_iter()
-        .filter_entry(|entry| {
-            entry.depth() == 0
-                || !entry.file_type().is_dir()
-                || !matches!(
-                    entry.file_name().to_str(),
-                    Some(
-                        "target"
-                            | "node_modules"
-                            | ".git"
-                            | ".venv"
-                            | ".vectrune"
-                            | "_site"
-                            | "dist"
-                            | "build"
-                    )
+    for entry in crate::util::walk_dir_filtered(&base, 0, |entry| {
+        entry.depth() == 0
+            || !entry.file_type().is_dir()
+            || !matches!(
+                entry.file_name().to_str(),
+                Some(
+                    "target"
+                        | "node_modules"
+                        | ".git"
+                        | ".venv"
+                        | ".vectrune"
+                        | "_site"
+                        | "dist"
+                        | "build"
                 )
-        })
-    {
+            )
+    }) {
         let entry = entry?;
         if entry.file_type().is_file()
             && entry.path().extension().and_then(|v| v.to_str()) == Some("rune")

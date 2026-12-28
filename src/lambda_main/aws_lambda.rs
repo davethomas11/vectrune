@@ -4,7 +4,7 @@ use axum::{
     http::{Method, Request, Uri},
     Router,
 };
-use lambda_runtime::{Error, LambdaEvent};
+use crate::lambda_main::{Error, LambdaEvent};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::OnceCell;

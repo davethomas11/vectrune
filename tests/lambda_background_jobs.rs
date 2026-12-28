@@ -1,5 +1,5 @@
-use lambda_runtime::LambdaEvent;
 use rune_runtime::lambda_main::aws_lambda::{cold_start, handler::execution_event};
+use rune_runtime::lambda_main::LambdaEvent;
 use serde_json::json;
 
 #[tokio::test]

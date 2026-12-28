@@ -1,22 +1,16 @@
 use anyhow::{bail, Context, Result};
-use indicatif::{ProgressBar, ProgressStyle};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
 
+use super::spinner::Spinner;
+
 const DEFAULT_MODEL: &str = "phi4";
 const DEFAULT_ENDPOINT: &str = "http://127.0.0.1:11434/api/generate";
 
-pub(super) fn progress_spinner(message: String) -> Result<ProgressBar> {
-    let pb = ProgressBar::new_spinner();
-    pb.set_style(
-        ProgressStyle::with_template("{spinner:.cyan} {msg}")?
-            .tick_strings(&["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]),
-    );
-    pb.set_message(message);
-    pb.enable_steady_tick(Duration::from_millis(120));
-    Ok(pb)
+pub(super) fn progress_spinner(message: String) -> Result<Spinner> {
+    Ok(Spinner::start(message))
 }
 
 #[derive(Serialize)]

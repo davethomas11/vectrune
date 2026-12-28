@@ -6,7 +6,6 @@ use serde::Serialize;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
 use zip::write::SimpleFileOptions;
 
 const ZIP_SIZE_LIMIT_BYTES: u64 = 50 * 1024 * 1024;
@@ -262,7 +261,7 @@ fn copy_source(
     }
 
     if source.is_dir() {
-        for entry in WalkDir::new(source) {
+        for entry in crate::util::walk_dir(source) {
             let entry = entry?;
             let path = entry.path();
             if entry.file_type().is_dir() {
@@ -315,7 +314,7 @@ fn create_zip_archive(staging_root: &Path, output_path: &Path) -> Result<()> {
     let mut zip = zip::ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
-    for entry in WalkDir::new(staging_root)
+    for entry in crate::util::walk_dir(staging_root)
         .into_iter()
         .filter_map(Result::ok)
     {
@@ -373,7 +372,7 @@ fn create_container_context(
 }
 
 fn copy_directory(src: &Path, dest: &Path) -> Result<()> {
-    for entry in WalkDir::new(src) {
+    for entry in crate::util::walk_dir(src) {
         let entry = entry?;
         let path = entry.path();
         let relative = path.strip_prefix(src).unwrap();

@@ -4,10 +4,8 @@ use axum::{
     response::IntoResponse,
 };
 use futures::{SinkExt, StreamExt};
-use once_cell::sync::Lazy;
 use std::collections::HashMap;
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Arc, LazyLock, Mutex};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -17,7 +15,8 @@ pub struct WsConnection {
 
 pub type WsRegistry = Arc<Mutex<HashMap<String, HashMap<Uuid, WsConnection>>>>;
 
-pub static WS_REGISTRY: Lazy<WsRegistry> = Lazy::new(|| Arc::new(Mutex::new(HashMap::new())));
+pub static WS_REGISTRY: LazyLock<WsRegistry> =
+    LazyLock::new(|| Arc::new(Mutex::new(HashMap::new())));
 
 pub async fn ws_handler(ws: WebSocketUpgrade, state: AppState, path: String) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_socket(socket, state, path))

@@ -59,7 +59,7 @@ pub fn run<R: BufRead, W: Write>(
                 })?)?;
                 let write_root = root.clone();
                 let storage_root = root.clone();
-                let storage_runtime = once_cell::unsync::OnceCell::new();
+                let storage_runtime = std::cell::OnceCell::new();
                 ctx.globals().set("__vectStorage", Function::new(ctx.clone(), move |config: String, source: String, packet: String| -> rquickjs::Result<String> {
                     let run = async {
                         let config = storage_root.join(config).canonicalize()?;
@@ -68,7 +68,17 @@ pub fn run<R: BufRead, W: Write>(
                         let value = provider.request(serde_json::from_str(&packet)?).await?;
                         anyhow::Result::<String>::Ok(serde_json::to_string(&value)?)
                     };
-                    let runtime = storage_runtime.get_or_try_init(|| tokio::runtime::Builder::new_current_thread().enable_all().build()).map_err(host_error)?;
+                    let runtime = match storage_runtime.get() {
+                        Some(rt) => rt,
+                        None => {
+                            let rt = tokio::runtime::Builder::new_current_thread()
+                                .enable_all()
+                                .build()
+                                .map_err(host_error)?;
+                            let _ = storage_runtime.set(rt);
+                            storage_runtime.get().expect("initialized storage runtime")
+                        }
+                    };
                     let result = runtime.block_on(run);
                     result.map_err(host_error)
                 })?)?;

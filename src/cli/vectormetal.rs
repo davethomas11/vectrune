@@ -19,7 +19,7 @@ pub(crate) fn compile_web_module(source: &str) -> Result<String> {
 }
 
 pub(super) struct BuildProgress {
-    spinner: indicatif::ProgressBar,
+    spinner: super::spinner::Spinner,
     label: &'static str,
 }
 

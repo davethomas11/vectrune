@@ -23,6 +23,7 @@ pub mod package_tool;
 pub mod record;
 pub mod repl;
 pub mod serve;
+pub mod spinner;
 pub mod storage;
 pub mod test_watch;
 pub mod testing;

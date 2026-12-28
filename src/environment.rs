@@ -128,17 +128,86 @@ fn valid_variable(key: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-fn load_file(path: &Path) -> Result<BTreeMap<String, String>> {
-    let file = std::fs::File::open(path)
-        .with_context(|| format!("Cannot open environment file {}", path.display()))?;
+fn parse_dotenv(contents: &str) -> Result<BTreeMap<String, String>> {
     let mut result = BTreeMap::new();
-    for pair in dotenvy::from_read_iter(file) {
-        let (key, value) =
-            pair.map_err(|_| anyhow!("Invalid environment file {}", path.display()))?;
-        valid_variable(&key, &value)?;
-        result.insert(key, value);
+    for raw_line in contents.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let line = line.strip_prefix("export ").map(str::trim_start).unwrap_or(line);
+        let Some((raw_key, raw_val)) = line.split_once('=') else {
+            bail!("missing '='");
+        };
+        let key = raw_key.trim();
+        if key.is_empty() || key.chars().any(char::is_whitespace) {
+            bail!("invalid key");
+        }
+        let raw_val = raw_val.trim();
+        let value = if let Some(rest) = raw_val.strip_prefix('"') {
+            let mut out = String::new();
+            let mut chars = rest.chars();
+            let mut closed = false;
+            while let Some(c) = chars.next() {
+                if c == '"' {
+                    let trailing = chars.as_str().trim();
+                    if !trailing.is_empty() && !trailing.starts_with('#') {
+                        bail!("unexpected trailing characters");
+                    }
+                    closed = true;
+                    break;
+                }
+                if c == '\\' {
+                    match chars.next() {
+                        Some('n') => out.push('\n'),
+                        Some('r') => out.push('\r'),
+                        Some('t') => out.push('\t'),
+                        Some('"') => out.push('"'),
+                        Some('\\') => out.push('\\'),
+                        Some(other) => {
+                            out.push('\\');
+                            out.push(other);
+                        }
+                        None => bail!("unterminated escape"),
+                    }
+                } else {
+                    out.push(c);
+                }
+            }
+            if !closed {
+                bail!("unterminated double quote");
+            }
+            out
+        } else if let Some(rest) = raw_val.strip_prefix('\'') {
+            let Some((val, trailing)) = rest.split_once('\'') else {
+                bail!("unterminated single quote");
+            };
+            let trailing = trailing.trim();
+            if !trailing.is_empty() && !trailing.starts_with('#') {
+                bail!("unexpected trailing characters");
+            }
+            val.to_string()
+        } else {
+            // Unquoted value: strip inline comment preceded by whitespace.
+            let mut end = raw_val.len();
+            for (idx, ch) in raw_val.char_indices() {
+                if ch == '#' && idx > 0 && raw_val[..idx].ends_with(char::is_whitespace) {
+                    end = idx;
+                    break;
+                }
+            }
+            raw_val[..end].trim_end().to_string()
+        };
+        valid_variable(key, &value)?;
+        result.insert(key.to_string(), value);
     }
     Ok(result)
+}
+
+fn load_file(path: &Path) -> Result<BTreeMap<String, String>> {
+    let contents = std::fs::read_to_string(path)
+        .with_context(|| format!("Cannot open environment file {}", path.display()))?;
+    parse_dotenv(&contents).map_err(|_| anyhow!("Invalid environment file {}", path.display()))
 }
 
 fn apply(variables: BTreeMap<String, String>) -> Result<()> {

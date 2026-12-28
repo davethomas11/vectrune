@@ -21,38 +21,30 @@ pixel-desktop = ["dep:pixels", "dep:winit", "dep:gilrs"]
 guppie-preview = ["dep:wgpu", "dep:winit", "dep:pollster", "dep:bytemuck"]
 
 [dependencies]
-indicatif = "0.17"
-lazy_static = "1.4"
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 semver = "1"
 serde_yaml = "0.9.33"
-thiserror = "1"
 anyhow = "1"
 http = "1"
 clap = { version = "4.5.54", features = ["derive", "env", "string"] }
 csv = "1.4.0"
 quick-xml = { version = "0.39.0", features = ["serialize"] }
-async-recursion = "1.1.1"
 jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
 chrono = "0.4.43"
 base64 = "0.22.1"
 async-graphql = "7.0.2"
-walkdir = "2"
 tower = { version = "0.5.3", features = ["util"] }
 async-trait = "0.1"
-once_cell = "1.21.4"
 regex = "1.12.3"
 uuid = { version = "1", features = ["v4", "js"] }
 futures = "0.3"
-rust-embed = "8.0"
 toml = "1.2.3"
 sha2 = "0.10"
 
 # Non-Wasm dependencies
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 axum = { version = "0.8.8", features = ["ws"] }
-dotenvy = "0.15"
 libloading = "0.8"
 tokio = { version = "1", features = ["full"] }
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "postgres", "mysql-rsa"] }
@@ -64,9 +56,6 @@ tempfile = "3"
 naga = { version = "29.0.4", features = ["wgsl-in"] }
 tar = "0.4"
 flate2 = "1"
-lambda_runtime = "0.11"
-aws_lambda_events = "0.13"
-notify = "6"
 rquickjs = "0.14.0"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 crossterm = "0.29"

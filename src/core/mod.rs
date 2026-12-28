@@ -2,7 +2,6 @@ use crate::builtins::{call_builtin, BuiltinResult, Context, LAST_EXEC_RESULT};
 use crate::rune_ast::{RuneDocument, Section, Value};
 use crate::rune_parser::ParsedLine;
 use crate::util::{log, LogLevel};
-use async_recursion::async_recursion;
 pub use http::StatusCode;
 
 use crate::arithmetic::eval_arithmetic;
@@ -519,13 +518,13 @@ pub async fn execute_steps_inner(
     }
 }
 
-#[async_recursion]
-async fn execute_steps_outcome_inner(
+fn execute_steps_outcome_inner<'a>(
     state: AppState,
-    steps: &[Value],
-    ctx: &mut Context,
-    loop_budget: &mut usize,
-) -> Option<StepOutcome> {
+    steps: &'a [Value],
+    ctx: &'a mut Context,
+    loop_budget: &'a mut usize,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<StepOutcome>> + Send + 'a>> {
+    Box::pin(async move {
     seed_values(&state.doc, ctx);
     let mut last_if_matched: Option<bool> = None;
     for step in steps {
@@ -614,6 +613,7 @@ async fn execute_steps_outcome_inner(
     }
 
     None
+    })
 }
 
 pub fn mutate_path(ctx: &mut Context, ident: &str, new_val: serde_json::Value) -> bool {

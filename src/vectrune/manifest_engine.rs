@@ -1,5 +1,4 @@
 use anyhow::{anyhow, bail, Result};
-use rust_embed::RustEmbed;
 use std::collections::HashMap;
 
 use super::ast::{Intent, VectruneDocument};
@@ -7,9 +6,10 @@ use super::definition::{IntentRule, LanguageDefinition};
 use super::engine::{normalize, LanguageEngine};
 use crate::rune_ast::Value;
 
-#[derive(RustEmbed)]
-#[folder = "knowledge/languages/"]
-struct Asset;
+const EMBEDDED_LANGUAGES: &[(&str, &str)] = &[
+    ("en.rune", include_str!("../../knowledge/languages/en.rune")),
+    ("fr.rune", include_str!("../../knowledge/languages/fr.rune")),
+];
 
 #[derive(Debug, Clone)]
 pub struct ManifestEngine {
@@ -238,13 +238,9 @@ pub fn load_definitions_from_rune(doc: crate::rune_ast::RuneDocument) -> Vec<Lan
 
 pub fn load_embedded_definitions() -> Vec<LanguageDefinition> {
     let mut all_defs = Vec::new();
-    for file in Asset::iter() {
-        if let Some(content) = Asset::get(file.as_ref()) {
-            if let Ok(source) = std::str::from_utf8(content.data.as_ref()) {
-                if let Ok(doc) = crate::rune_parser::parse_rune(source) {
-                    all_defs.extend(load_definitions_from_rune(doc));
-                }
-            }
+    for &(_name, source) in EMBEDDED_LANGUAGES {
+        if let Ok(doc) = crate::rune_parser::parse_rune(source) {
+            all_defs.extend(load_definitions_from_rune(doc));
         }
     }
     all_defs

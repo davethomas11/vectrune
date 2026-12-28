@@ -176,7 +176,7 @@ fn cache_path(root: &Path, version: u32, name: &str, digest: &str) -> PathBuf {
 /// Hash normalized relative paths and file bytes, rejecting links and special files.
 fn tree_hash(root: &Path) -> Result<String> {
     let mut entries = Vec::new();
-    for entry in walkdir::WalkDir::new(root).min_depth(1).follow_links(false) {
+    for entry in crate::util::walk_dir_filtered(root, 1, |_| true) {
         let entry = entry?;
         let kind = entry.file_type();
         if !kind.is_file() && !kind.is_dir() {

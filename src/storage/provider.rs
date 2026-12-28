@@ -4,16 +4,16 @@ use crate::{
     rune_ast::{RuneDocument, Section},
 };
 use anyhow::{ensure, Context, Result};
-use once_cell::sync::Lazy;
 use serde_json::Value;
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, LazyLock, Mutex},
 };
 
-static STORES: Lazy<Mutex<HashMap<PathBuf, Arc<Store>>>> = Lazy::new(|| Mutex::new(HashMap::new()));
-static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
+static STORES: LazyLock<Mutex<HashMap<PathBuf, Arc<Store>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(40))
