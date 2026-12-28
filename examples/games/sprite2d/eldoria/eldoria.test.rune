@@ -2125,10 +2125,23 @@ run:
     assert state.rowan_weapon_id == "riverbank_dirk"
     assert state.weapon_name == "Riverbank Dirk"
     assert state.atk == 9
+    invoke begin_battle "sunskip"
+    invoke inspect_actor_sprite "rowan/blade_dirk"
+    assert state.actor_sprite_found == true
     invoke rpg_equip_weapon [0, "riverbank_dirk"]
     assert state.rowan_weapon_id == ""
     assert state.weapon_name == "Unarmed"
     assert state.atk == 7
+    invoke inspect_actor_sprite "rowan/blade_dirk"
+    assert state.actor_sprite_found == false
+    invoke inspect_actor_sprite "rowan/blade"
+    assert state.actor_sprite_found == false
+    invoke rpg_add_weapon "runed_echo_saber"
+    invoke rpg_equip_weapon [0, "runed_echo_saber"]
+    invoke inspect_actor_sprite "rowan/blade_echo"
+    assert state.actor_sprite_found == true
+    invoke rpg_unequip_weapon 0
+    invoke enter_region ["reedbank", 730]
     invoke open_reedbank_outfitter_shop
     invoke shop_set_mode "sell"
     assert state.shop_mode == "sell"
