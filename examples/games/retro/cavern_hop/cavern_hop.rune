@@ -1,0 +1,45 @@
+#!RUNE
+# Cavern Hop — 3-level declarative multi-chipset retro platformer.
+# Licensed under examples/games/LICENSE.txt.
+
+import "art.rune"
+import "actors.rune"
+import "music.rune"
+import "rooms.rune"
+
+@App
+name = Cavern Hop
+type = retro
+supported = [nes, gb, gbc, genesis]
+region = ntsc
+mapper = nrom
+
+# --- Per-architecture launch setups ---
+@Target/nes
+mapper = nrom
+mirroring = vertical
+hud_mode = sprite0
+
+@Target/handheld
+camera = follow_player
+hud_mode = window
+
+@Target/gb
+cartridge = mbc5
+shades = ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"]
+
+@Target/gbc
+cartridge = mbc5
+double_speed = true
+
+@Target/16bit
+parallax = true
+
+@Target/genesis
+resolution = 320x224
+audio = ym2612
+
+@Scene/main
+start = title
+gameover = gameover
+victory = victory

@@ -84,6 +84,7 @@ fn cli_command() -> Command {
         .subcommand(cli::tiny_rune::command())
         .subcommand(cli::vectormetal::command())
         .subcommand(cli::guppie::command())
+        .subcommand(cli::retro::command())
         .subcommand(cli::record::command())
         .subcommand(cli::media::command())
         .subcommand(cli::build::command())
@@ -506,6 +507,10 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
     if let Some(("guppie", args)) = matches.subcommand() {
         return cli::guppie::run(args);
+    }
+
+    if let Some(("retro", args)) = matches.subcommand() {
+        return cli::retro::run(args);
     }
 
     if let Some(("record", args)) = matches.subcommand() {
@@ -952,6 +957,24 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             }
             break;
         }
+        if matches!(output_format, Some("web" | "html"))
+            && app_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("retro"))
+        {
+            anyhow::ensure!(
+                script_paths.len() == 1 && script_paths[0] != "-" && !matches.get_flag("watch"),
+                "Retro web preview requires one source file and does not support --watch"
+            );
+            let html = crate::apps::retro::web_preview::compile_retro_web_html(&doc, None)?;
+            if output_format == Some("html") {
+                crate::util::set_log_stderr();
+                println!("{html}");
+            } else {
+                cli::web::serve(doc, None, Some(html), host_override, port_override, None).await?;
+            }
+            break;
+        }
         anyhow::ensure!(
             !matches.get_flag("show-web-fallback") && !matches.get_flag("show-alternate-renders"),
             "--show-web-fallback and --show-alternate-renders require Guppie -o web or -o html"
@@ -1064,6 +1087,15 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
         {
             anyhow::bail!(
                 "VectorMetal programs must be compiled with `vectrune vectormetal build`"
+            );
+        }
+        if output_format.is_none()
+            && app_type
+                .as_deref()
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("retro"))
+        {
+            anyhow::bail!(
+                "Retro games must be checked or compiled with `vectrune retro check` or `vectrune retro build --chipset <nes|genesis|snes>`"
             );
         }
         if output_format.is_none() && !doc.native_imports.is_empty() {

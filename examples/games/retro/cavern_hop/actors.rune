@@ -1,0 +1,68 @@
+#!RUNE
+# Cavern Hop — declarative actors, physics, rules, and HUD layouts.
+
+@Actor/player
+sprite = hero/idle
+behavior = platformer_player
+hitbox = [6, 8]
+speed = 2
+gravity = 1
+gravity_interval = 4
+max_fall = 4
+jump = 4
+jump_sfx = sfx_jump
+hp = 3
+invuln_ticks = 45
+max_instances = 1
+
+@Actor/coin
+sprite = coin
+behavior = collectible
+hitbox = [8, 8]
+max_instances = 10
+
+@Actor/slime
+sprite = slime
+behavior = patrol
+hitbox = [8, 8]
+speed = 1
+max_instances = 3
+
+@Actor/door
+sprite = door
+behavior = collectible
+hitbox = [8, 8]
+max_instances = 1
+
+@Rule/gameplay
+when player touches coin:
+    add score 10
+    play sfx_coin
+    destroy other
+when player touches spike:
+    damage player 1
+    play sfx_hurt
+    respawn
+when player touches slime:
+    damage player 1
+    play sfx_hurt
+    respawn
+when player touches door:
+    add score 100
+    play sfx_win
+    next_level
+
+@Hud/status
+position = top
+font = retro_8x8
+slots:
+    left = "HP:{player.hp}"
+    center = "CAVERN"
+    right = "SC:{score:05}"
+
+@Hud/status/gb
+position = top
+font = retro_8x8
+slots:
+    left = "HP:{player.hp}"
+    right = "SC:{score:04}"

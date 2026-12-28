@@ -1,0 +1,118 @@
+#!RUNE
+# Cavern Hop — palettes, background tiles, sprites, and animations.
+
+@Palette/cave
+colors = {
+    ".": "transparent",
+    "k": "#0f0f1b",
+    "b": "#3b5dc9",
+    "c": "#73eff7"
+}
+
+@Palette/cave/gb
+colors = {
+    ".": "transparent",
+    "k": "#0f380f",
+    "b": "#306230",
+    "c": "#9bbc0f"
+}
+
+@Palette/cave/genesis
+colors = {
+    ".": "transparent",
+    "k": "#0f0f1b",
+    "b": "#3b5dc9",
+    "c": "#73eff7",
+    "s": "#243b7a",
+    "h": "#c8f8ff"
+}
+
+@Palette/items
+colors = {
+    ".": "transparent",
+    "k": "#0f0f1b",
+    "r": "#b13e53",
+    "y": "#ffcd75"
+}
+
+@Tile/brick
+palette = cave
+solid = true
+pixels:
+    "bbbbbbbb"
+    "bkkbbkkb"
+    "bbbbbbbb"
+    "kbbkkbbk"
+    "bbbbbbbb"
+    "bkkbbkkb"
+    "bbbbbbbb"
+    "kkkkkkkk"
+
+@Tile/spike
+palette = items
+hazard = true
+pixels:
+    "...rr..."
+    "..ryyr.."
+    "..rrrr.."
+    ".rrkkrr."
+    ".rkkkkr."
+    "rrkkkkrr"
+    "kkkkkkkk"
+    "kkkkkkkk"
+
+@Sprite/hero/idle
+palette = cave
+size = [8, 8]
+pixels:
+    "..cccc.."
+    ".ckcckc."
+    ".cccccc."
+    "..cccc.."
+    ".bbbbbb."
+    ".bccccb."
+    "..b..b.."
+    ".kk..kk."
+
+@Sprite/coin
+palette = items
+size = [8, 8]
+pixels:
+    "..yyyy.."
+    ".yykyyy."
+    ".ykyyyy."
+    ".yyyyyy."
+    ".yyyyyy."
+    ".yykkyy."
+    "..yyyy.."
+    "........"
+
+@Sprite/slime
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "..rrrr.."
+    ".rrrrrr."
+    "rrkyykr."
+    "rrrrrrrr"
+    "rrrrrrrr"
+    "rryyyyrr"
+    ".rr..rr."
+
+@Sprite/door
+palette = cave
+size = [8, 8]
+pixels:
+    ".cccccc."
+    "cbbbbbbc"
+    "cbccccbc"
+    "cbccccbc"
+    "cbckkcbc"
+    "cbccccbc"
+    "cbbbbbbc"
+    "cccccccc"
+
+@Animation/coin_spin
+frames = ["coin"]
+fps = 6

@@ -1,0 +1,76 @@
+#!RUNE
+# Cavern Hop — 3 levels plus title, game over, and victory screens.
+
+@Room/level_1
+scroll = horizontal
+hud = status
+music = cave_theme
+legend = {"#": "brick", "^": "spike", "P": "player", "o": "coin", "E": "slime", "D": "door"}
+grid:
+    "................................"
+    "................................"
+    ".........................o...D.."
+    ".......................######..."
+    ".............o..o..............."
+    "............######.............."
+    "......o..............E.........."
+    "....#####..........######......."
+    "..P..........^^................."
+    "################################"
+
+@Room/level_2
+scroll = horizontal
+hud = status
+music = cave_theme
+legend = {"#": "brick", "^": "spike", "P": "player", "o": "coin", "E": "slime", "D": "door"}
+grid:
+    "................................"
+    "............................D..."
+    "..........................####.."
+    "................o...o..........."
+    "...............#######.........."
+    "......o...E....................."
+    ".....#######..........o........."
+    "....................#####......."
+    "..P.....^^.....E......^^........"
+    "################################"
+
+@Room/level_3
+scroll = horizontal
+hud = status
+music = cave_theme
+legend = {"#": "brick", "^": "spike", "P": "player", "o": "coin", "E": "slime", "D": "door"}
+grid:
+    "................................"
+    "...D..o........................."
+    "..######........................"
+    "...........o..E................."
+    "..........#######..............."
+    "....................o..o........"
+    "...................######......."
+    "..........o...E................."
+    ".........#######......o........."
+    ".....................#####......"
+    "..P...^^........^^........^^...."
+    "################################"
+
+@Menu/title
+title = "CAVERN HOP"
+subtitle = "PRESS START"
+music = title_theme
+items:
+    "START GAME" -> level_1
+
+@Menu/gameover
+title = "GAME OVER"
+subtitle = "OUT OF LIVES"
+music = gameover_theme
+items:
+    "TRY AGAIN" -> level_1
+
+@Menu/victory
+title = "VICTORY!"
+subtitle = "YOU ESCAPED THE CAVERN"
+music = victory_theme
+items:
+    "PLAY AGAIN" -> level_1

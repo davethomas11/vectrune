@@ -22,6 +22,7 @@ pub mod package_command;
 pub mod package_tool;
 pub mod record;
 pub mod repl;
+pub mod retro;
 pub mod serve;
 pub mod spinner;
 pub mod storage;
