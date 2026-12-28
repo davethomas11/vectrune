@@ -14,16 +14,35 @@ view:
         section .card .guppie-introduction:
             img .guppie-pie src="/assets/guppie-pie.svg" width=144 height=144 alt=""
             div:
-                span .tag .tag-advanced "%i18n.GuppiePong.engine_tag%"
-                h2 "%i18n.GuppiePong.engine_title%"
-                p .guppie-name "%i18n.GuppiePong.engine_name%"
-                p "%i18n.HighlandHunt.engine_story%"
+                span .tag .tag-advanced "%i18n.HighlandHunt.engine_tag%"
+                h2 "%i18n.HighlandHunt.engine_title%"
+                p "%i18n.HighlandHunt.engine_intro%"
+                ul:
+                    li:
+                        strong "@GameModel"
+                        span " — %i18n.HighlandHunt.feature_models%"
+                    li:
+                        strong "@SampledVoice & @PCM"
+                        span " — %i18n.HighlandHunt.feature_audio%"
+                    li:
+                        strong "%i18n.HighlandHunt.feature_renderers_label%"
+                        span " — %i18n.HighlandHunt.feature_renderers%"
                 LearnLink route=game-engines/guppie label="{i18n.GuppieGuide.guide_link}"
 
         section .card:
             h2 "%i18n.HighlandHunt.renderers_title%"
             p "%i18n.HighlandHunt.renderers%"
-            p "%i18n.HighlandHunt.controls%"
+            h3 "%i18n.HighlandHunt.controls_title%"
+            ul:
+                li:
+                    strong "%i18n.HighlandHunt.controls_desktop_label%"
+                    span " %i18n.HighlandHunt.controls_desktop%"
+                li:
+                    strong "%i18n.HighlandHunt.controls_touch_label%"
+                    span " %i18n.HighlandHunt.controls_touch%"
+                li:
+                    strong "%i18n.HighlandHunt.controls_switch_label%"
+                    span " %i18n.HighlandHunt.controls_switch%"
             p "%i18n.HighlandHunt.requirements%"
             a .content-link href="/assets/games/license.txt" "%i18n.HighlandHunt.license%"
 
