@@ -125,7 +125,7 @@ jobs:
         run: cargo test --test developer_cli --test integration_vect_cli --test integration_vectrune_cli
       - name: Test CLI support, deployment packaging, and pixel subsystems
         if: env.FULL_COVERAGE == 'true'
-        run: cargo test --lib -- cli:: apps::pixel:: apps::game_controls apps::pixel3d::voxel::tests
+        run: 'cargo test --lib -- cli:: apps::pixel:: apps::game_controls apps::pixel3d::voxel::tests'
       - name: Check starter formatting
         if: env.FULL_COVERAGE == 'true'
         run: target/debug/vectrune fmt examples/testing --check
