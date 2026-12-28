@@ -497,11 +497,13 @@ async function start() {
       worker.postMessage({ type: 'down', code: 'MouseLeft', repeat: false });
     }
   });
+  let pendingLookDx = 0, pendingLookDy = 0;
   window.addEventListener('mousemove', event => {
     if (stopped || !GAME.scene3d || is2dFallback()) return;
     if (isPointerLocked() || (event.buttons & 1)) {
       if (event.movementX || event.movementY) {
-        worker.postMessage({ type: 'mouse_look', dx: event.movementX, dy: event.movementY });
+        pendingLookDx += event.movementX;
+        pendingLookDy += event.movementY;
       }
     }
   });
@@ -637,7 +639,7 @@ async function start() {
               const dx = (t.clientX - shootLastX) * 1.45;
               const dy = (t.clientY - shootLastY) * 1.45;
               shootLastX = t.clientX; shootLastY = t.clientY;
-              if (dx || dy) worker.postMessage({ type: 'mouse_look', dx, dy });
+              if (dx || dy) { pendingLookDx += dx; pendingLookDy += dy; }
               break;
             }
           }
@@ -714,7 +716,8 @@ async function start() {
             lookLastX = t.clientX; lookLastY = t.clientY;
             if (Math.hypot(t.clientX - lookStartX, t.clientY - lookStartY) > 8) lookMoved = true;
             if (!is2dFallback() && (dx || dy)) {
-              worker.postMessage({ type: 'mouse_look', dx: dx * 1.45, dy: dy * 1.45 });
+              pendingLookDx += dx * 1.45;
+              pendingLookDy += dy * 1.45;
             }
             break;
           }
@@ -750,6 +753,8 @@ async function start() {
   }
   const suspend = () => {
     if (!stopped) {
+      pendingLookDx = 0;
+      pendingLookDy = 0;
       releaseTouchInputs();
       sharedInput?.clear();
       worker.postMessage({ type: 'suspend' });
@@ -767,7 +772,10 @@ async function start() {
         framePending = true;
         if (profiling) frameSent = performance.now();
         if (sharedInput) worker.postMessage({ type: 'input', values: sharedInput.sample(1 / GAME.worker.tickRate) });
-        worker.postMessage({ type: 'frame', now });
+        const lookDx = pendingLookDx, lookDy = pendingLookDy;
+        pendingLookDx = 0;
+        pendingLookDy = 0;
+        worker.postMessage({ type: 'frame', now, lookDx, lookDy });
       }
   }
   function gpuError(error, id) {

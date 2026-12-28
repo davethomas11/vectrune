@@ -10,6 +10,11 @@ let browserCommands = new Set();
 let persistence = null;
 let persistenceDefaults = null;
 let validation = {};
+const OPTIONAL_TYPES = new Set(['OptionalBool', 'OptionalNumber', 'OptionalString']);
+const MODEL_REQUIRED_FIELDS = [['x', 'Number'], ['y', 'Number'], ['model', 'String']];
+const MODEL_OPTIONAL_FIELDS = [['z', 'Number'], ['angle', 'Number'], ['pitch', 'Number'], ['scale', 'Number'], ['visible', 'Bool'], ['dissolve', 'Number']];
+let preparedSchema = [];
+let preparedCollectionFields = {};
 
 function restoreRecord(defaults, saved, path, maps) {
   const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -144,8 +149,8 @@ function validateState(state) {
     if (!Array.isArray(items) || items.length > 1024) throw new Error(`Invalid model array ${path}`);
     for (const item of items) {
       if (!record(item)) throw new Error(`Invalid model in ${path}`);
-      for (const [field, type] of Object.entries({ x: 'Number', y: 'Number', model: 'String' })) checkType(item[field], type, `${path}.${field}`);
-      for (const [field, type] of Object.entries({ z: 'Number', angle: 'Number', pitch: 'Number', scale: 'Number', visible: 'Bool', dissolve: 'Number' })) {
+      for (const [field, type] of MODEL_REQUIRED_FIELDS) checkType(item[field], type, `${path}.${field}`);
+      for (const [field, type] of MODEL_OPTIONAL_FIELDS) {
         if (item[field] !== undefined) checkType(item[field], type, `${path}.${field}`);
       }
     }
@@ -155,55 +160,55 @@ function validateState(state) {
     if (!record(value)) throw new Error(`Invalid Guppie map ${path}`);
     for (const item of Object.values(value)) checkType(item, type, path);
   }
-  for (const [path, type] of Object.entries(schema)) {
-    if (path.startsWith('@')) continue;
-    if (collections.some(name => path === `@dynamic:${name}` || path === `${name}.length` || path.startsWith(`${name}[`))) continue;
-    if (implicitNumbers.includes(path)) {
-      if (!Object.hasOwn(state, path)) continue;
-      checkType(state[path], 'Number', path);
+  for (const entry of preparedSchema) {
+    if (entry.isImplicitNumber) {
+      if (!Object.hasOwn(state, entry.path)) continue;
+      checkType(state[entry.path], 'Number', entry.path);
       continue;
     }
-    const root = path.split('.')[0];
-    if (validation.implicitFlatRecords.includes(root) && !Object.hasOwn(state, root)) continue;
-    if (validation.implicitModelStates.includes(root) && !Object.hasOwn(state, root)) continue;
-    let value = state, missing = false;
-    for (const part of path.replace(/\[(\d+)\]/g, '.$1').split('.')) {
-      if (value == null || !Object.hasOwn(value, part)) { missing = true; break; }
+    if (entry.skipImplicitRoot && !Object.hasOwn(state, entry.root)) continue;
+    let value = state, isMissing = false;
+    for (let i = 0; i < entry.parts.length; i++) {
+      const part = entry.parts[i];
+      if (value == null || !Object.hasOwn(value, part)) { isMissing = true; break; }
       value = value[part];
     }
-    if (missing) {
-      if (absentParent(path) || validation.omittedScalarFields.includes(path) ||
-          validation.omittedRecordFields.includes(path) ||
-          validation.openModelRecords.includes(root) ||
-          validation.implicitModelStates.includes(root) || validation.hostRecords.includes(root)) continue;
-      throw new Error(`Missing Guppie state ${path}`);
+    if (isMissing) {
+      if (entry.allowMissing || absentParent(entry.path)) continue;
+      throw new Error(`Missing Guppie state ${entry.path}`);
     }
-    checkType(value, type, path);
+    checkType(value, entry.type, entry.path);
   }
   for (const name of collections) {
     const items = state[name];
-    if (validation.implicitCollections.includes(name) && items === undefined) continue;
+    const isImplicit = validation.implicitCollections.includes(name);
+    if (isImplicit && items === undefined) continue;
     if (!Array.isArray(items) || items.length > 1024) throw new Error(`Invalid Guppie collection ${name}`);
     const fields = collectionSchemas[name];
     if (!fields) {
       for (const item of items) {
         if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error(`Invalid model in ${name}`);
-        for (const [field, type] of Object.entries({ x: 'Number', y: 'Number', model: 'String' })) checkType(item[field], type, `${name}.${field}`);
-        for (const [field, type] of Object.entries({ z: 'Number', angle: 'Number', pitch: 'Number', scale: 'Number', visible: 'Bool', dissolve: 'Number' })) {
-          if (item[field] !== undefined || !validation.implicitCollections.includes(name)) checkType(item[field], type, `${name}.${field}`);
+        for (const [field, type] of MODEL_REQUIRED_FIELDS) checkType(item[field], type, `${name}.${field}`);
+        for (const [field, type] of MODEL_OPTIONAL_FIELDS) {
+          if (item[field] !== undefined || !isImplicit) checkType(item[field], type, `${name}.${field}`);
         }
       }
       continue;
     }
+    const fieldEntries = preparedCollectionFields[name];
     for (const item of items) {
-      if (!item || typeof item !== 'object' || Array.isArray(item) ||
-          Object.keys(item).some(field => !Object.hasOwn(fields, field))) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
         throw new Error(`Invalid Guppie collection item ${name}`);
       }
-      for (const [field, type] of Object.entries(fields)) {
-        const optional = ['OptionalBool', 'OptionalNumber', 'OptionalString'].includes(type);
-        if (optional && validation.implicitCollections.includes(name) && item[field] === undefined) continue;
-        if (optional && validation.implicitCollections.includes(name) && item[field] === null) throw new Error(`Invalid Guppie state ${name}.${field}`);
+      for (const field in item) {
+        if (Object.hasOwn(item, field) && !Object.hasOwn(fields, field)) {
+          throw new Error(`Invalid Guppie collection item ${name}`);
+        }
+      }
+      for (let i = 0; i < fieldEntries.length; i++) {
+        const [field, type, optional] = fieldEntries[i];
+        if (optional && isImplicit && item[field] === undefined) continue;
+        if (optional && isImplicit && item[field] === null) throw new Error(`Invalid Guppie state ${name}.${field}`);
         checkType(item[field], type, `${name}.${field}`);
       }
     }
@@ -228,6 +233,31 @@ self.onmessage = ({ data }) => {
       implicitNumbers = data.implicitNumbers || [];
       collections = data.collections;
       collectionSchemas = data.collectionSchemas;
+      preparedSchema = [];
+      for (const [path, type] of Object.entries(schema)) {
+        if (path.startsWith('@')) continue;
+        if (collections.some(name => path === `@dynamic:${name}` || path === `${name}.length` || path.startsWith(`${name}[`))) continue;
+        const root = path.split('.')[0];
+        preparedSchema.push({
+          path,
+          type,
+          root,
+          parts: path.replace(/\[(\d+)\]/g, '.$1').split('.'),
+          isImplicitNumber: implicitNumbers.includes(path),
+          skipImplicitRoot: validation.implicitFlatRecords.includes(root) || validation.implicitModelStates.includes(root),
+          allowMissing: validation.omittedScalarFields.includes(path)
+            || validation.omittedRecordFields.includes(path)
+            || validation.openModelRecords.includes(root)
+            || validation.implicitModelStates.includes(root)
+            || validation.hostRecords.includes(root),
+        });
+      }
+      preparedCollectionFields = {};
+      for (const [name, fields] of Object.entries(collectionSchemas)) {
+        if (fields) {
+          preparedCollectionFields[name] = Object.entries(fields).map(([field, type]) => [field, type, OPTIONAL_TYPES.has(type)]);
+        }
+      }
       baseControls = { keys: data.keys, commands: data.commands };
       addBrowserCommands(data.browserControls);
       __RuneWeb.guppieCollections(data.collections, data.genericCollections, data.sharedCollections, data.implicitCollections || []);
@@ -263,9 +293,17 @@ self.onmessage = ({ data }) => {
       game.setControls(baseControls.keys, baseControls.commands);
       syncControls();
     } else if (data.type === 'frame') {
+      const moved = !!(data.lookDx || data.lookDy);
+      if (moved) {
+        try {
+          __RuneWeb.invoke('mouse_look', [Number(data.lookDx) || 0, Number(data.lookDy) || 0]);
+        } catch (e) {
+          if (!String(e).includes('mouse_look')) throw e;
+        }
+      }
       // A display refresh can fall between simulation ticks. Release backpressure
       // without validating, serializing and copying an unchanged world.
-      if (game.advance(data.now) === 0) {
+      if (game.advance(data.now) === 0 && !moved) {
         self.postMessage({ type: 'frame', unchanged: true });
         return;
       }
