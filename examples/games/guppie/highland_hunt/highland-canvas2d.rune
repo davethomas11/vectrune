@@ -1,4 +1,4 @@
-# Star Fox 64 style fake-3D Canvas 2D fallback for Highland Hunt.
+# Low-poly 3D Canvas 2D fallback for Highland Hunt.
 @Canvas2D
 size = [960, 540]
 camera = "player"

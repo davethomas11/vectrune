@@ -53,7 +53,7 @@ HighlandHunt {
     feature_models = "Loads 3D glTF/GLB meshes (rabbits, trees, bow, pavilion tent, chef, dancers) alongside procedural harmonic hills and dynamic campfire lighting."
     feature_audio = "Powers PCM-fed sampled voices for the Scottish highland soundtrack and camp feast music."
     feature_renderers_label = "Six live views"
-    feature_renderers = "WebGPU 3D, ASCII, Pixel, Pixel 3D, Sprite 2D, and a Star Fox-style 3D-terrain Canvas 2D fallback share one live game state."
+    feature_renderers = "WebGPU 3D, ASCII, Pixel, Pixel 3D, Sprite 2D, and a low-poly 3D-terrain Canvas 2D fallback share one live game state."
     renderers_title = "One 3D hunt, six live renderers"
     renderers = "Your position, bow draw, bagged rabbits, and soundtrack continue without restarting when you switch views."
     controls_title = "Controls"

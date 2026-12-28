@@ -152,6 +152,13 @@ rules:
     .guppie-introduction h2:
         margin = 0.55rem 0
 
+    .guppie-introduction ul:
+        margin = 0.65rem 0 1.1rem
+        padding-left = 1.25rem
+
+    .guppie-introduction li:
+        margin-bottom = 0.45rem
+
     .guppie-pie:
         width = 144px
         height = 144px
@@ -168,6 +175,9 @@ rules:
     .showcase-try:
         margin = 0.75rem 0 0
         font-weight = 600
+
+    .showcase-intro .secondary-cta:
+        margin-top = 1rem
 
     .showcase-notes > summary:
         min-height = 44px

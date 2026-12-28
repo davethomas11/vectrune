@@ -406,7 +406,7 @@ pub fn web_html(
                     String::new()
                 };
                 buttons.push_str(&format!(
-                    "<button data-guppie-alternate=\"{index}\" type=\"button\">Use {}{badge}</button>",
+                    "<button data-guppie-alternate=\"{index}\" type=\"button\">Use {} {badge}</button>",
                     crate::apps::rune_web::html_escape(name)
                 ));
             }
@@ -418,7 +418,7 @@ pub fn web_html(
                     String::new()
                 };
                 buttons.push_str(&format!(
-                    "<button data-guppie-switch type=\"button\">Use Canvas 2D{badge}</button>"
+                    "<button data-guppie-switch type=\"button\">Use Canvas 2D {badge}</button>"
                 ));
             }
             format!("<div data-guppie-controls>{buttons}</div>")
