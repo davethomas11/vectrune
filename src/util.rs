@@ -4,6 +4,9 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::LazyLock;
 
+#[path = "yaml_util.rs"]
+pub mod yaml;
+
 pub fn json_to_xml(value: &Value, root: &str) -> String {
     fn escape_xml(s: &str) -> String {
         s.replace("&", "&amp;")
@@ -312,4 +315,119 @@ where
 #[cfg(not(target_arch = "wasm32"))]
 pub fn walk_dir(root: &std::path::Path) -> Vec<std::io::Result<WalkEntry>> {
     walk_dir_filtered(root, 0, |_| true)
+}
+
+pub mod base64 {
+    const STANDARD: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const URL_SAFE: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+    fn encode_with(input: &[u8], alphabet: &[u8; 64], pad: bool) -> String {
+        let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+        for chunk in input.chunks(3) {
+            let b0 = chunk[0] as u32;
+            let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+            let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+            let triple = (b0 << 16) | (b1 << 8) | b2;
+            out.push(alphabet[((triple >> 18) & 0x3f) as usize] as char);
+            out.push(alphabet[((triple >> 12) & 0x3f) as usize] as char);
+            if chunk.len() > 1 {
+                out.push(alphabet[((triple >> 6) & 0x3f) as usize] as char);
+            } else if pad {
+                out.push('=');
+            }
+            if chunk.len() > 2 {
+                out.push(alphabet[(triple & 0x3f) as usize] as char);
+            } else if pad {
+                out.push('=');
+            }
+        }
+        out
+    }
+
+    fn decode_char(b: u8, url_safe: bool) -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' if !url_safe => Some(62),
+            b'/' if !url_safe => Some(63),
+            b'-' if url_safe => Some(62),
+            b'_' if url_safe => Some(63),
+            _ => None,
+        }
+    }
+
+    fn decode_with(input: &str, url_safe: bool, allow_pad: bool) -> Result<Vec<u8>, String> {
+        let bytes = input.as_bytes();
+        let trimmed = if allow_pad {
+            let mut end = bytes.len();
+            while end > 0 && bytes[end - 1] == b'=' {
+                end -= 1;
+            }
+            let pad_len = bytes.len() - end;
+            if pad_len > 2 || (pad_len > 0 && bytes.len() % 4 != 0) {
+                return Err("Invalid base64 padding".to_string());
+            }
+            &bytes[..end]
+        } else {
+            if bytes.contains(&b'=') {
+                return Err("Unexpected base64 padding".to_string());
+            }
+            bytes
+        };
+
+        if trimmed.len() % 4 == 1 {
+            return Err("Invalid base64 length".to_string());
+        }
+
+        let mut out = Vec::with_capacity((trimmed.len() * 3) / 4);
+        let mut idx = 0;
+        while idx < trimmed.len() {
+            let rem = trimmed.len() - idx;
+            let v0 = decode_char(trimmed[idx], url_safe)
+                .ok_or_else(|| format!("Invalid base64 byte at offset {idx}"))?
+                as u32;
+            let v1 = decode_char(trimmed[idx + 1], url_safe)
+                .ok_or_else(|| format!("Invalid base64 byte at offset {}", idx + 1))?
+                as u32;
+            if rem == 2 {
+                out.push(((v0 << 2) | (v1 >> 4)) as u8);
+                break;
+            }
+            let v2 = decode_char(trimmed[idx + 2], url_safe)
+                .ok_or_else(|| format!("Invalid base64 byte at offset {}", idx + 2))?
+                as u32;
+            if rem == 3 {
+                out.push(((v0 << 2) | (v1 >> 4)) as u8);
+                out.push((((v1 & 0x0f) << 4) | (v2 >> 2)) as u8);
+                break;
+            }
+            let v3 = decode_char(trimmed[idx + 3], url_safe)
+                .ok_or_else(|| format!("Invalid base64 byte at offset {}", idx + 3))?
+                as u32;
+            out.push(((v0 << 2) | (v1 >> 4)) as u8);
+            out.push((((v1 & 0x0f) << 4) | (v2 >> 2)) as u8);
+            out.push((((v2 & 0x03) << 6) | v3) as u8);
+            idx += 4;
+        }
+        Ok(out)
+    }
+
+    pub fn encode_standard(input: impl AsRef<[u8]>) -> String {
+        encode_with(input.as_ref(), STANDARD, true)
+    }
+
+    pub fn decode_standard(input: impl AsRef<str>) -> Result<Vec<u8>, String> {
+        decode_with(input.as_ref(), false, true)
+    }
+
+    pub fn encode_url_safe_no_pad(input: impl AsRef<[u8]>) -> String {
+        encode_with(input.as_ref(), URL_SAFE, false)
+    }
+
+    pub fn decode_url_safe_no_pad(input: impl AsRef<str>) -> Result<Vec<u8>, String> {
+        decode_with(input.as_ref(), true, false)
+    }
 }

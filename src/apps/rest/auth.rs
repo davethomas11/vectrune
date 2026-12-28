@@ -6,8 +6,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use base64::engine::general_purpose::{STANDARD as BASE64, URL_SAFE_NO_PAD as BASE64URL};
-use base64::Engine;
+use crate::util::base64 as b64;
 use chrono::Utc;
 use jsonwebtoken::{jwk::JwkSet, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
@@ -260,7 +259,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 
 #[allow(dead_code)]
 pub fn sign_cookie_payload(payload: &JsonValue, secret: &str) -> String {
-    let encoded = BASE64URL.encode(payload.to_string().as_bytes());
+    let encoded = b64::encode_url_safe_no_pad(payload.to_string().as_bytes());
     let sig = hmac_sha256_hex(secret.as_bytes(), encoded.as_bytes());
     format!("{encoded}.{sig}")
 }
@@ -1061,7 +1060,7 @@ async fn try_authenticate(
         AuthSchemeKind::Basic { users, .. } => {
             let auth = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
             let encoded = auth.strip_prefix("Basic ")?.trim();
-            let decoded = BASE64.decode(encoded).ok()?;
+            let decoded = b64::decode_standard(encoded).ok()?;
             let decoded_str = std::str::from_utf8(&decoded).ok()?;
             let (user, pass) = decoded_str.split_once(':')?;
             for rec in users {
@@ -1153,7 +1152,7 @@ async fn try_authenticate(
                 if !constant_time_eq(sig.to_ascii_lowercase().as_bytes(), expected.as_bytes()) {
                     return None;
                 }
-                let raw = BASE64URL.decode(encoded).ok()?;
+                let raw = b64::decode_url_safe_no_pad(encoded).ok()?;
                 let claims: JsonValue = serde_json::from_slice(&raw).ok()?;
                 if let Some(exp) = claims.get("exp").and_then(JsonValue::as_i64) {
                     if Utc::now().timestamp() > exp {
@@ -1394,7 +1393,7 @@ pub async fn jwt_token_handler(req: Request<Body>, scheme: AuthScheme) -> Respon
             .and_then(|v| v.to_str().ok())
         {
             if let Some(basic) = auth_str.strip_prefix("Basic ") {
-                if let Ok(decoded) = BASE64.decode(basic.trim()) {
+                if let Ok(decoded) = b64::decode_standard(basic.trim()) {
                     if let Ok(s) = std::str::from_utf8(&decoded) {
                         if let Some((u, p)) = s.split_once(':') {
                             creds = Some((u.to_string(), p.to_string()));
@@ -1621,8 +1620,8 @@ mod tests {
             body["message"],
             "HMAC token issuance requires a non-empty secret"
         );
-        let header = BASE64URL.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
-        let payload = BASE64URL.encode(r#"{"sub":"test-user","exp":4102444800}"#);
+        let header = b64::encode_url_safe_no_pad(r#"{"alg":"HS256","typ":"JWT"}"#);
+        let payload = b64::encode_url_safe_no_pad(r#"{"sub":"test-user","exp":4102444800}"#);
         let message = format!("{header}.{payload}");
         let hex = hmac_sha256_hex(b"", message.as_bytes());
         let signature: Vec<u8> = hex
@@ -1630,7 +1629,7 @@ mod tests {
             .chunks_exact(2)
             .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
             .collect();
-        let token = format!("{message}.{}", BASE64URL.encode(signature));
+        let token = format!("{message}.{}", b64::encode_url_safe_no_pad(signature));
         assert!(verify_jwt_token(
             &token,
             Algorithm::HS256,

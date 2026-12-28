@@ -1,5 +1,6 @@
 //! Small persistent document and event core. All hosts execute the same packets.
 mod backend;
+pub mod msgpack;
 pub mod provider;
 pub mod server;
 use anyhow::{bail, ensure, Context, Result};
@@ -103,10 +104,10 @@ fn zero() -> String {
     "0".into()
 }
 fn encode<T: Serialize>(v: &T) -> Result<Vec<u8>> {
-    Ok(rmp_serde::to_vec_named(v)?)
+    msgpack::to_vec_named(v)
 }
 fn decode<T: serde::de::DeserializeOwned>(b: &[u8]) -> Result<T> {
-    Ok(rmp_serde::from_slice(b)?)
+    msgpack::from_slice(b)
 }
 fn name(s: &str) -> Result<()> {
     ensure!(

@@ -1600,10 +1600,11 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                     println!("{}", xml_output);
                 }
                 Some("yaml") => {
-                    let yaml_output = serde_yaml::to_string(&doc.to_json()).unwrap_or_else(|err| {
-                        eprintln!("Error converting to YAML: {}", err);
-                        process::exit(1);
-                    });
+                    let yaml_output =
+                        crate::util::yaml::to_string(&doc.to_json()).unwrap_or_else(|err| {
+                            eprintln!("Error converting to YAML: {}", err);
+                            process::exit(1);
+                        });
                     println!("{}", yaml_output);
                 }
                 _ => {

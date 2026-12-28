@@ -2,10 +2,82 @@ use crate::builtins::path_utils::{candidate_paths, resolve_write_path};
 use crate::builtins::{BuiltinResult, Context, LAST_EXEC_RESULT};
 use crate::core::AppState;
 use crate::util::{log, LogLevel};
-use csv::{ReaderBuilder, WriterBuilder};
 use serde_json::Value as JsonValue;
 use std::collections::HashMap;
-use std::fs::OpenOptions;
+use std::fs::{File, OpenOptions};
+use std::io::{self, Write};
+
+fn parse_csv(input: &str) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut row = Vec::new();
+    let mut field = String::new();
+    let mut chars = input.chars().peekable();
+    let mut in_quotes = false;
+
+    while let Some(c) = chars.next() {
+        if in_quotes {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                    field.push('"');
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                field.push(c);
+            }
+        } else {
+            match c {
+                '"' if field.is_empty() => in_quotes = true,
+                ',' => {
+                    row.push(std::mem::take(&mut field));
+                }
+                '\r' => {
+                    if chars.peek() == Some(&'\n') {
+                        chars.next();
+                    }
+                    row.push(std::mem::take(&mut field));
+                    rows.push(std::mem::take(&mut row));
+                }
+                '\n' => {
+                    row.push(std::mem::take(&mut field));
+                    rows.push(std::mem::take(&mut row));
+                }
+                other => field.push(other),
+            }
+        }
+    }
+
+    if !field.is_empty() || !row.is_empty() {
+        row.push(field);
+        rows.push(row);
+    }
+
+    rows
+}
+
+fn write_csv_record<W: Write, S: AsRef<str>>(writer: &mut W, fields: &[S]) -> io::Result<()> {
+    for (idx, raw) in fields.iter().enumerate() {
+        if idx > 0 {
+            writer.write_all(b",")?;
+        }
+        let s = raw.as_ref();
+        if s.contains([',', '"', '\n', '\r']) {
+            writer.write_all(b"\"")?;
+            for ch in s.chars() {
+                if ch == '"' {
+                    writer.write_all(b"\"\"")?;
+                } else {
+                    write!(writer, "{ch}")?;
+                }
+            }
+            writer.write_all(b"\"")?;
+        } else {
+            writer.write_all(s.as_bytes())?;
+        }
+    }
+    writer.write_all(b"\n")
+}
 
 pub fn builtin_csv_read(
     args: &[String],
@@ -19,20 +91,20 @@ pub fn builtin_csv_read(
     }
     let filename = &args[0];
     let mut errors = Vec::new();
-    let mut reader_opt = None;
+    let mut contents_opt = None;
 
     for path in candidate_paths(filename, &app_state.path) {
-        match ReaderBuilder::new().from_path(&path) {
-            Ok(reader) => {
-                reader_opt = Some(reader);
+        match std::fs::read_to_string(&path) {
+            Ok(contents) => {
+                contents_opt = Some(contents);
                 break;
             }
             Err(e) => errors.push(format!("{} ({})", path.display(), e)),
         }
     }
 
-    let mut rdr = match reader_opt {
-        Some(r) => r,
+    let contents = match contents_opt {
+        Some(c) => c,
         None => {
             log(
                 LogLevel::Warn,
@@ -49,17 +121,34 @@ pub fn builtin_csv_read(
         }
     };
 
+    let rows = parse_csv(&contents);
     let mut records = Vec::new();
-    for result in rdr.deserialize::<HashMap<String, String>>() {
-        match result {
-            Ok(rec) => records.push(JsonValue::Object(
+    if let Some((headers, data_rows)) = rows.split_first() {
+        for row in data_rows {
+            if row.len() != headers.len() {
+                log(
+                    LogLevel::Warn,
+                    &format!(
+                        "csv.read: record length {} does not match header length {}",
+                        row.len(),
+                        headers.len()
+                    ),
+                );
+                continue;
+            }
+            let rec: HashMap<String, String> = headers
+                .iter()
+                .cloned()
+                .zip(row.iter().cloned())
+                .collect();
+            records.push(JsonValue::Object(
                 rec.into_iter()
                     .map(|(k, v)| (k, JsonValue::String(v)))
                     .collect(),
-            )),
-            Err(e) => log(LogLevel::Warn, &format!("csv.read: {}", e)),
+            ));
         }
     }
+
     if let Some(var_name) = assign_to {
         context.insert(var_name.to_string(), JsonValue::Array(records.clone()));
     }
@@ -93,8 +182,8 @@ pub fn builtin_csv_write(
     };
 
     let target_path = resolve_write_path(filename, &app_state.path);
-    let mut wtr = match WriterBuilder::new().from_path(&target_path) {
-        Ok(w) => w,
+    let mut wtr = match File::create(&target_path) {
+        Ok(w) => io::BufWriter::new(w),
         Err(e) => {
             log(LogLevel::Error, "csv.write: unable to open write");
             return BuiltinResult::Error(e.to_string());
@@ -106,7 +195,7 @@ pub fn builtin_csv_write(
         if let Some(obj) = item.as_object() {
             if index == 0 {
                 let headers: Vec<&str> = obj.keys().map(|k| k.as_str()).collect();
-                if let Err(e) = wtr.write_record(&headers) {
+                if let Err(e) = write_csv_record(&mut wtr, &headers) {
                     log(LogLevel::Error, "csv.write: error writing headers");
                     return BuiltinResult::Error(e.to_string());
                 }
@@ -116,7 +205,7 @@ pub fn builtin_csv_write(
                 .iter()
                 .map(|&k| obj[k].as_str().unwrap_or(""))
                 .collect();
-            if let Err(e) = wtr.write_record(&values) {
+            if let Err(e) = write_csv_record(&mut wtr, &values) {
                 log(LogLevel::Error, "csv.write: error writing record");
                 return BuiltinResult::Error(e.to_string());
             }
@@ -166,11 +255,11 @@ pub fn builtin_csv_append(
             return BuiltinResult::Error(e.to_string());
         }
     };
-    let mut wtr = WriterBuilder::new().has_headers(false).from_writer(file);
+    let mut wtr = io::BufWriter::new(file);
 
     if !file_exists {
         let headers: Vec<&str> = obj.keys().map(|k| k.as_str()).collect();
-        if let Err(e) = wtr.write_record(&headers) {
+        if let Err(e) = write_csv_record(&mut wtr, &headers) {
             log(LogLevel::Error, "csv.append: error writing headers");
             return BuiltinResult::Error(e.to_string());
         }
@@ -190,7 +279,7 @@ pub fn builtin_csv_append(
             }
         })
         .collect();
-    if let Err(e) = wtr.write_record(&values) {
+    if let Err(e) = write_csv_record(&mut wtr, &values) {
         log(LogLevel::Error, "csv.append: error writing record");
         return BuiltinResult::Error(e.to_string());
     }

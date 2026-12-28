@@ -33,10 +33,8 @@ pub fn handle_merge(input_doc: &RuneDocument, spec: &str) -> Result<RuneDocument
     let mut base_json = match extension.as_str() {
         "yaml" | "yml" => {
             let content = read_base(base_file)?;
-            let yaml: serde_yaml::Value = serde_yaml::from_str(&content)
-                .map_err(|e| format!("Failed to parse base YAML: {}", e))?;
-            serde_json::to_value(yaml)
-                .map_err(|e| format!("Failed to convert base YAML to JSON: {}", e))?
+            crate::util::yaml::parse_value(&content)
+                .map_err(|e| format!("Failed to parse base YAML: {}", e))?
         }
         "json" => {
             let content = read_base(base_file)?;

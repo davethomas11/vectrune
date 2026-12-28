@@ -7,6 +7,9 @@ use crate::rune_ast::{Section, Value};
 use anyhow::{bail, ensure, Context, Result};
 use std::path::Path;
 
+#[path = "gltf_loader.rs"]
+mod gltf_loader;
+
 pub const MAX_GAME_MODEL_VERTICES: usize = 65_536;
 pub const MAX_GAME_MODEL_TRIANGLES: usize = 65_536;
 
@@ -181,14 +184,14 @@ fn load_gltf_model(
     } else {
         raw.to_path_buf()
     };
-    let (document, buffers, _images) = gltf::import(&resolved)
+    let doc = gltf_loader::import_gltf(&resolved)
         .with_context(|| format!("failed to import glTF/GLB model {}", resolved.display()))?;
 
     let mut out = Vec::new();
     fn visit_node(
-        node: gltf::Node,
+        node_idx: usize,
         parent: [[f32; 4]; 4],
-        buffers: &[gltf::buffer::Data],
+        doc: &gltf_loader::GltfDocument,
         out: &mut Vec<GameVertex>,
         scale: f32,
         offset: [f32; 3],
@@ -196,90 +199,162 @@ fn load_gltf_model(
         y_up: bool,
         tint: Option<[f32; 3]>,
     ) -> Result<()> {
-        let world = mul_mat4(&parent, &node.transform().matrix());
-        if let Some(mesh) = node.mesh() {
-            for primitive in mesh.primitives() {
-                if primitive.mode() != gltf::mesh::Mode::Triangles {
-                    continue;
-                }
-                let reader = primitive.reader(|buffer| Some(&buffers[buffer.index()]));
-                let Some(positions_iter) = reader.read_positions() else {
-                    continue;
-                };
-                let positions: Vec<[f32; 3]> = positions_iter.collect();
-                let normals: Option<Vec<[f32; 3]>> = reader.read_normals().map(|it| it.collect());
-                let colors: Option<Vec<[f32; 3]>> = reader
-                    .read_colors(0)
-                    .map(|c| c.into_rgb_f32().collect());
-                let indices: Vec<usize> = match reader.read_indices() {
-                    Some(idx) => idx.into_u32().map(|i| i as usize).collect(),
-                    None => (0..positions.len()).collect(),
-                };
-                let mat = primitive.material();
-                let base_color = mat.pbr_metallic_roughness().base_color_factor();
-                let mat_rgb = [
-                    base_color[0].clamp(0.0, 1.0),
-                    base_color[1].clamp(0.0, 1.0),
-                    base_color[2].clamp(0.0, 1.0),
-                ];
-                let em = mat.emissive_factor();
-                let emissive = if em[0] + em[1] + em[2] > 0.15 { 1.0 } else { 0.0 };
+        let Some(node) = doc.json.get("nodes").and_then(|n| n.get(node_idx)) else {
+            return Ok(());
+        };
+        let world = mul_mat4(&parent, &gltf_loader::node_matrix(node));
+        if let Some(mesh_idx) = node.get("mesh").and_then(serde_json::Value::as_u64) {
+            if let Some(primitives) = doc
+                .json
+                .get("meshes")
+                .and_then(|m| m.get(mesh_idx as usize))
+                .and_then(|m| m.get("primitives"))
+                .and_then(serde_json::Value::as_array)
+            {
+                for primitive in primitives {
+                    let mode = primitive
+                        .get("mode")
+                        .and_then(serde_json::Value::as_u64)
+                        .unwrap_or(4);
+                    if mode != 4 {
+                        continue;
+                    }
+                    let Some(attrs) = primitive.get("attributes") else {
+                        continue;
+                    };
+                    let Some(pos_idx) = attrs.get("POSITION").and_then(serde_json::Value::as_u64)
+                    else {
+                        continue;
+                    };
+                    let Some(positions) = gltf_loader::read_vec3_f32(doc, pos_idx as usize) else {
+                        continue;
+                    };
+                    let normals = attrs
+                        .get("NORMAL")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|i| gltf_loader::read_vec3_f32(doc, i as usize));
+                    let colors = attrs
+                        .get("COLOR_0")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|i| gltf_loader::read_colors_rgb(doc, i as usize));
+                    let indices: Vec<usize> = primitive
+                        .get("indices")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|i| gltf_loader::read_indices(doc, i as usize))
+                        .unwrap_or_else(|| (0..positions.len()).collect());
 
-                for tri in indices.chunks_exact(3) {
-                    ensure!(
-                        out.len() / 3 < MAX_GAME_MODEL_TRIANGLES,
-                        "glTF/GLB model exceeds {MAX_GAME_MODEL_TRIANGLES} triangles"
-                    );
-                    let p0 = mul_mat4_point(&world, positions[tri[0]]);
-                    let p1 = mul_mat4_point(&world, positions[tri[1]]);
-                    let p2 = mul_mat4_point(&world, positions[tri[2]]);
-                    let face_n = normalize3(cross3(sub3(p1, p0), sub3(p2, p0)));
-                    let raw_pts = [p0, p1, p2];
-                    for (slot, &vi) in tri.iter().enumerate() {
-                        let raw_n = normals
-                            .as_ref()
-                            .and_then(|ns| ns.get(vi).copied())
-                            .map(|n| mul_mat4_dir(&world, n))
-                            .unwrap_or(face_n);
-                        let (pos, normal) =
-                            apply_transform(raw_pts[slot], raw_n, scale, offset, rot_deg, y_up);
-                        let mut col = colors
-                            .as_ref()
-                            .and_then(|cs| cs.get(vi).copied())
-                            .map(|c| [c[0] * mat_rgb[0], c[1] * mat_rgb[1], c[2] * mat_rgb[2]])
-                            .unwrap_or(mat_rgb);
-                        if let Some(t) = tint {
-                            col = [col[0] * t[0], col[1] * t[1], col[2] * t[2]];
+                    let mat = primitive
+                        .get("material")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|i| doc.json.get("materials").and_then(|m| m.get(i as usize)));
+                    let mat_rgb = mat
+                        .and_then(|m| m.get("pbrMetallicRoughness"))
+                        .and_then(|p| p.get("baseColorFactor"))
+                        .and_then(serde_json::Value::as_array)
+                        .filter(|a| a.len() >= 3)
+                        .map(|a| {
+                            [
+                                (a[0].as_f64().unwrap_or(1.0) as f32).clamp(0.0, 1.0),
+                                (a[1].as_f64().unwrap_or(1.0) as f32).clamp(0.0, 1.0),
+                                (a[2].as_f64().unwrap_or(1.0) as f32).clamp(0.0, 1.0),
+                            ]
+                        })
+                        .unwrap_or([1.0, 1.0, 1.0]);
+                    let emissive = mat
+                        .and_then(|m| m.get("emissiveFactor"))
+                        .and_then(serde_json::Value::as_array)
+                        .filter(|a| a.len() >= 3)
+                        .map(|a| {
+                            let sum = a[0].as_f64().unwrap_or(0.0)
+                                + a[1].as_f64().unwrap_or(0.0)
+                                + a[2].as_f64().unwrap_or(0.0);
+                            if sum > 0.15 { 1.0 } else { 0.0 }
+                        })
+                        .unwrap_or(0.0);
+
+                    for tri in indices.chunks_exact(3) {
+                        ensure!(
+                            out.len() / 3 < MAX_GAME_MODEL_TRIANGLES,
+                            "glTF/GLB model exceeds {MAX_GAME_MODEL_TRIANGLES} triangles"
+                        );
+                        let p0 = mul_mat4_point(&world, positions[tri[0]]);
+                        let p1 = mul_mat4_point(&world, positions[tri[1]]);
+                        let p2 = mul_mat4_point(&world, positions[tri[2]]);
+                        let face_n = normalize3(cross3(sub3(p1, p0), sub3(p2, p0)));
+                        let raw_pts = [p0, p1, p2];
+                        for (slot, &vi) in tri.iter().enumerate() {
+                            let raw_n = normals
+                                .as_ref()
+                                .and_then(|ns| ns.get(vi).copied())
+                                .map(|n| mul_mat4_dir(&world, n))
+                                .unwrap_or(face_n);
+                            let (pos, normal) =
+                                apply_transform(raw_pts[slot], raw_n, scale, offset, rot_deg, y_up);
+                            let mut col = colors
+                                .as_ref()
+                                .and_then(|cs| cs.get(vi).copied())
+                                .map(|c| [c[0] * mat_rgb[0], c[1] * mat_rgb[1], c[2] * mat_rgb[2]])
+                                .unwrap_or(mat_rgb);
+                            if let Some(t) = tint {
+                                col = [col[0] * t[0], col[1] * t[1], col[2] * t[2]];
+                            }
+                            out.push(GameVertex {
+                                pos,
+                                normal,
+                                color: col,
+                                emissive,
+                            });
                         }
-                        out.push(GameVertex {
-                            pos,
-                            normal,
-                            color: col,
-                            emissive,
-                        });
                     }
                 }
             }
         }
-        for child in node.children() {
-            visit_node(child, world, buffers, out, scale, offset, rot_deg, y_up, tint)?;
+        if let Some(children) = node.get("children").and_then(serde_json::Value::as_array) {
+            for child in children {
+                if let Some(child_idx) = child.as_u64() {
+                    visit_node(
+                        child_idx as usize,
+                        world,
+                        doc,
+                        out,
+                        scale,
+                        offset,
+                        rot_deg,
+                        y_up,
+                        tint,
+                    )?;
+                }
+            }
         }
         Ok(())
     }
 
-    if let Some(scene) = document.default_scene().or_else(|| document.scenes().next()) {
-        for node in scene.nodes() {
-            visit_node(
-                node,
-                identity_mat4(),
-                &buffers,
-                &mut out,
-                scale,
-                offset,
-                rot_deg,
-                y_up,
-                tint,
-            )?;
+    let scene_idx = doc
+        .json
+        .get("scene")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0) as usize;
+    if let Some(nodes) = doc
+        .json
+        .get("scenes")
+        .and_then(|s| s.get(scene_idx).or_else(|| s.get(0)))
+        .and_then(|s| s.get("nodes"))
+        .and_then(serde_json::Value::as_array)
+    {
+        for node in nodes {
+            if let Some(node_idx) = node.as_u64() {
+                visit_node(
+                    node_idx as usize,
+                    identity_mat4(),
+                    &doc,
+                    &mut out,
+                    scale,
+                    offset,
+                    rot_deg,
+                    y_up,
+                    tint,
+                )?;
+            }
         }
     }
     ensure!(!out.is_empty(), "glTF/GLB model {} contains no triangles", resolved.display());

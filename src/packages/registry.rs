@@ -2,7 +2,7 @@
 use super::{manifest::validate_name, Dependency};
 use anyhow::{bail, ensure, Context, Result};
 use reqwest::{redirect::Policy, Url};
-use semver::Version;
+use super::semver::Version;
 use serde::Deserialize;
 use std::{collections::HashSet, fs::File, io::Read, time::Duration};
 
@@ -94,7 +94,11 @@ async fn lookup(repository: &str, id: &str) -> Result<(Package, Vec<Version>)> {
     let mut seen_versions = HashSet::new();
     let mut versions = Vec::with_capacity(package.releases.len());
     for release in &package.releases {
-        versions.push(Version::parse(&release.version).context("Invalid catalog release version")?);
+        versions.push(
+            Version::parse(&release.version)
+                .map_err(anyhow::Error::msg)
+                .context("Invalid catalog release version")?,
+        );
         ensure!(
             seen_versions.insert(release.version.as_str()),
             "Duplicate release `{}` for `{id}`",

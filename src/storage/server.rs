@@ -143,7 +143,7 @@ async fn handle(State(server): State<Arc<Server>>, headers: HeaderMap, body: Byt
             ensure!(mismatch == 0, "unauthorized");
         }
         let request: Request = if packed {
-            rmp_serde::from_slice(&body).context("invalid MessagePack packet")?
+            super::msgpack::from_slice(&body).context("invalid MessagePack packet")?
         } else {
             serde_json::from_slice(&body).context("invalid JSON packet")?
         };
@@ -172,7 +172,7 @@ async fn handle(State(server): State<Arc<Server>>, headers: HeaderMap, body: Byt
     let (mime, bytes) = if encode_packed {
         (
             "application/msgpack",
-            rmp_serde::to_vec_named(&reply).expect("response"),
+            super::msgpack::to_vec_named(&reply).expect("response"),
         )
     } else {
         (

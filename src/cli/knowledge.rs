@@ -227,7 +227,8 @@ where
 {
     let contents =
         fs::read_to_string(path).with_context(|| format!("Failed to read {}", path.display()))?;
-    serde_yaml::from_str(&contents)
+    crate::util::yaml::from_str(&contents)
+        .map_err(anyhow::Error::msg)
         .with_context(|| format!("Failed to parse YAML from {}", path.display()))
 }
 
@@ -244,7 +245,8 @@ fn write_yaml<T>(path: &Path, value: &T) -> Result<()>
 where
     T: Serialize,
 {
-    let yaml = serde_yaml::to_string(value)
+    let yaml = crate::util::yaml::to_string(value)
+        .map_err(anyhow::Error::msg)
         .with_context(|| format!("Failed to serialize YAML for {}", path.display()))?;
     fs::write(path, yaml).with_context(|| format!("Failed to write {}", path.display()))
 }
@@ -463,6 +465,6 @@ examples:
 
     fn assert_yaml_file(path: impl AsRef<Path>) {
         let contents = fs::read_to_string(path).unwrap();
-        let _: serde_yaml::Value = serde_yaml::from_str(&contents).unwrap();
+        let _ = crate::util::yaml::parse_value(&contents).unwrap();
     }
 }

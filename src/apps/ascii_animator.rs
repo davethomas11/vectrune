@@ -12,14 +12,6 @@ use crate::{
 };
 use anyhow::{anyhow, ensure, Context as _, Result};
 #[cfg(not(target_arch = "wasm32"))]
-use crossterm::{
-    cursor::{Hide, MoveTo, Show},
-    event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
-    execute, queue,
-    style::{Color, ResetColor, SetForegroundColor},
-    terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
-};
-#[cfg(not(target_arch = "wasm32"))]
 use rquickjs::{CaughtError, Context, Runtime};
 use serde::Deserialize;
 use serde_json::Value as Json;
@@ -36,6 +28,8 @@ pub mod desktop;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod image;
 mod music;
+#[cfg(not(target_arch = "wasm32"))]
+mod term;
 mod web;
 pub use web::export_html;
 
@@ -56,16 +50,16 @@ pub enum Ink {
 }
 #[cfg(not(target_arch = "wasm32"))]
 impl Ink {
-    fn terminal(self) -> Color {
+    fn ansi(self) -> &'static str {
         match self {
-            Self::White => Color::White,
-            Self::Gray => Color::DarkGrey,
-            Self::Red => Color::Red,
-            Self::Green => Color::Green,
-            Self::Yellow => Color::Yellow,
-            Self::Blue => Color::Blue,
-            Self::Magenta => Color::Magenta,
-            Self::Cyan => Color::Cyan,
+            Self::White => "\x1b[97m",
+            Self::Gray => "\x1b[90m",
+            Self::Red => "\x1b[31m",
+            Self::Green => "\x1b[32m",
+            Self::Yellow => "\x1b[33m",
+            Self::Blue => "\x1b[34m",
+            Self::Magenta => "\x1b[35m",
+            Self::Cyan => "\x1b[36m",
         }
     }
 }
@@ -1104,13 +1098,14 @@ impl Engine {
 #[cfg(not(target_arch = "wasm32"))]
 struct Terminal {
     active: bool,
+    raw: term::RawMode,
 }
 #[cfg(not(target_arch = "wasm32"))]
 impl Terminal {
     fn open() -> Result<Self> {
-        terminal::enable_raw_mode()?;
-        let mut guard = Self { active: true };
-        if let Err(error) = execute!(io::stdout(), EnterAlternateScreen, Hide) {
+        let raw = term::RawMode::enable()?;
+        let mut guard = Self { active: true, raw };
+        if let Err(error) = term::enter_alt_screen(&mut io::stdout()) {
             guard.close()?;
             return Err(error.into());
         }
@@ -1121,8 +1116,8 @@ impl Terminal {
             return Ok(());
         }
         // Attempt both operations even if one fails.
-        let screen = execute!(io::stdout(), ResetColor, Show, LeaveAlternateScreen);
-        let raw = terminal::disable_raw_mode();
+        let screen = term::leave_alt_screen(&mut io::stdout());
+        let raw = self.raw.disable();
         if screen.is_ok() && raw.is_ok() {
             self.active = false;
         }
@@ -1222,12 +1217,14 @@ pub fn run(
             engine.pump_audio()?;
             let now = Instant::now();
             if now >= next {
-                let (cols, rows) = terminal::size()?;
+                let (cols, rows) = term::size()?;
                 let mut out = io::stdout().lock();
                 if (cols as usize) < engine.animation.width
                     || (rows as usize) <= engine.animation.height
                 {
-                    queue!(out, MoveTo(0, 0), Clear(ClearType::All), ResetColor)?;
+                    term::move_to(&mut out, 0, 0)?;
+                    term::clear_all(&mut out)?;
+                    term::reset_color(&mut out)?;
                     let message = format!(
                         "Resize to {}x{}; Esc exits",
                         engine.animation.width,
@@ -1242,10 +1239,10 @@ pub fn run(
                     let frame = engine.step()?;
                     let mut ink = None;
                     for (y, row) in frame.cells.chunks(frame.width).enumerate() {
-                        queue!(out, MoveTo(0, y as u16))?;
+                        term::move_to(&mut out, 0, y as u16)?;
                         for cell in row {
                             if ink != Some(cell.color) {
-                                queue!(out, SetForegroundColor(cell.color.terminal()))?;
+                                out.write_all(cell.color.ansi().as_bytes())?;
                                 ink = Some(cell.color);
                             }
                             write!(out, "{}", cell.glyph as char)?;
@@ -1272,74 +1269,50 @@ pub fn run(
             } else {
                 wait.min(Duration::from_millis(20))
             };
-            if event::poll(wait)? {
-                match event::read()? {
-                    Event::Key(key) if key.kind != KeyEventKind::Release => {
-                        if key.code == KeyCode::Esc
-                            || (!command_mode
-                                && matches!(key.code, KeyCode::Char('q') | KeyCode::Char('Q')))
-                            || (key.modifiers.contains(KeyModifiers::CONTROL)
-                                && key.code == KeyCode::Char('c'))
-                        {
-                            break;
+            if let Some(key) = term::poll_key(wait)? {
+                if matches!(key, term::Key::Esc | term::Key::CtrlC)
+                    || (!command_mode && matches!(key, term::Key::Char('q' | 'Q')))
+                {
+                    break;
+                }
+                if command_mode {
+                    match key {
+                        term::Key::Enter => {
+                            engine.command(&input)?;
+                            input.clear();
                         }
-                        if command_mode {
-                            match key.code {
-                                KeyCode::Enter => {
-                                    engine.command(&input)?;
-                                    input.clear();
-                                }
-                                KeyCode::Backspace => {
-                                    input.pop();
-                                }
-                                KeyCode::Char('u')
-                                    if key.modifiers.contains(KeyModifiers::CONTROL) =>
-                                {
-                                    input.clear()
-                                }
-                                KeyCode::Char(c)
-                                    if !key
-                                        .modifiers
-                                        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
-                                        && c.is_ascii()
-                                        && (32..=126).contains(&(c as u8))
-                                        && input.len() < 120 =>
-                                {
-                                    input.push(c)
-                                }
-                                _ => {}
-                            }
-                            let (cols, rows) = terminal::size()?;
-                            if rows as usize > engine.animation.height {
-                                let mut out = io::stdout().lock();
-                                prompt(&mut out, engine.animation.height, cols, true, &input)?;
-                                out.flush()?;
-                            }
-                            continue;
+                        term::Key::Backspace => {
+                            input.pop();
                         }
-                        let name = match key.code {
-                            KeyCode::Left => Some("ArrowLeft".into()),
-                            KeyCode::Right => Some("ArrowRight".into()),
-                            KeyCode::Up => Some("ArrowUp".into()),
-                            KeyCode::Down => Some("ArrowDown".into()),
-                            KeyCode::Enter => Some("Enter".into()),
-                            KeyCode::Tab => Some("Tab".into()),
-                            KeyCode::Backspace => Some("Backspace".into()),
-                            KeyCode::Char(' ') => Some("Space".into()),
-                            KeyCode::Char(c) if c.is_ascii_alphabetic() => {
-                                Some(format!("Key{}", c.to_ascii_uppercase()))
-                            }
-                            KeyCode::Char(c) if c.is_ascii_digit() => Some(format!("Digit{c}")),
-                            _ => None,
-                        };
-                        if let Some(name) = name {
-                            engine.key(&name)?;
-                        }
+                        term::Key::CtrlU => input.clear(),
+                        term::Key::Char(c) if input.len() < 120 => input.push(c),
+                        _ => {}
                     }
-                    Event::Resize(_, _) => {
-                        execute!(io::stdout(), Clear(ClearType::All))?;
+                    let (cols, rows) = term::size()?;
+                    if rows as usize > engine.animation.height {
+                        let mut out = io::stdout().lock();
+                        prompt(&mut out, engine.animation.height, cols, true, &input)?;
+                        out.flush()?;
                     }
-                    _ => {}
+                    continue;
+                }
+                let name = match key {
+                    term::Key::Left => Some("ArrowLeft".into()),
+                    term::Key::Right => Some("ArrowRight".into()),
+                    term::Key::Up => Some("ArrowUp".into()),
+                    term::Key::Down => Some("ArrowDown".into()),
+                    term::Key::Enter => Some("Enter".into()),
+                    term::Key::Tab => Some("Tab".into()),
+                    term::Key::Backspace => Some("Backspace".into()),
+                    term::Key::Char(' ') => Some("Space".into()),
+                    term::Key::Char(c) if c.is_ascii_alphabetic() => {
+                        Some(format!("Key{}", c.to_ascii_uppercase()))
+                    }
+                    term::Key::Char(c) if c.is_ascii_digit() => Some(format!("Digit{c}")),
+                    _ => None,
+                };
+                if let Some(name) = name {
+                    engine.key(&name)?;
                 }
             }
         }
@@ -1358,12 +1331,9 @@ fn prompt(
     command_mode: bool,
     input: &str,
 ) -> Result<()> {
-    queue!(
-        out,
-        MoveTo(0, height as u16),
-        ResetColor,
-        Clear(ClearType::CurrentLine)
-    )?;
+    term::move_to(out, 0, height as u16)?;
+    term::reset_color(out)?;
+    term::clear_line(out)?;
     let footer = if command_mode {
         format!("ASCII Animator | Esc: exit | > {input}_")
     } else {

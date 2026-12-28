@@ -341,7 +341,7 @@ impl Manifest {
         }
         if let Some(package) = &self.package {
             validate_name(&package.name)?;
-            semver::Version::parse(&package.version)
+            super::semver::Version::parse(&package.version)
                 .map_err(|error| anyhow::anyhow!("Invalid package version: {error}"))?;
             for (name, value) in [
                 ("description", &package.description),
@@ -364,7 +364,7 @@ impl Manifest {
         }
         if let Some(compatibility) = &self.compatibility {
             if let Some(version) = &compatibility.vectrune {
-                semver::VersionReq::parse(version).map_err(|error| {
+                super::semver::VersionReq::parse(version).map_err(|error| {
                     anyhow::anyhow!("Invalid Vectrune compatibility requirement: {error}")
                 })?;
             }

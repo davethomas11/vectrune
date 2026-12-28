@@ -15,7 +15,7 @@ use super::{
     },
 };
 use crate::rune_ast::{RuneDocument, Value};
-use base64::Engine as _;
+use crate::util::base64 as b64;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
@@ -348,8 +348,7 @@ pub fn decode_mp3_to_mono_f32(bytes: &[u8]) -> Result<(u32, Vec<f32>), String> {
 /// Decode an embedded MP3 or WAV sample (base64-encoded) into mono f32 PCM.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decode_encoded_sample(format: &str, data_base64: &str) -> Result<(u32, Vec<f32>), String> {
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(data_base64)
+    let bytes = b64::decode_standard(data_base64)
         .map_err(|e| format!("Invalid sample base64: {e}"))?;
     match format {
         "mp3" => decode_mp3_to_mono_f32(&bytes),
@@ -409,7 +408,7 @@ fn load_sample_file(source: &str, source_file: Option<&str>) -> Result<SampleSou
                 .map_err(|e| error(format!("Invalid WAV sample {source}: {e}")))?,
             _ => unreachable!(),
         };
-        let data_base64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        let data_base64 = b64::encode_standard(&bytes);
         Ok(SampleSource::Encoded {
             format: format.to_string(),
             data_base64,

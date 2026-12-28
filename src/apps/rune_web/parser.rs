@@ -97,10 +97,9 @@ fn resolve_preview_attribute(value: &str) -> Result<String, ParseError> {
             None,
             None,
         );
-        use base64::Engine;
         Ok(format!(
             "data:text/html;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(html)
+            crate::util::base64::encode_standard(html)
         ))
     })();
     PREVIEW_STACK.with(|stack| stack.borrow_mut().pop());
@@ -4897,13 +4896,13 @@ view:
 
     #[test]
     fn compiles_real_web_previews_and_rejects_preview_cycles() {
-        use base64::Engine;
         let example = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("examples/games/rune-web/tic_tac_toe/tic_tac_toe.rune");
         let url = resolve_preview_attribute(&format!("{{preview {}}}", example.display())).unwrap();
-        let html = base64::engine::general_purpose::STANDARD
-            .decode(url.strip_prefix("data:text/html;base64,").unwrap())
-            .unwrap();
+        let html = crate::util::base64::decode_standard(
+            url.strip_prefix("data:text/html;base64,").unwrap(),
+        )
+        .unwrap();
         let html = String::from_utf8(html).unwrap();
         assert!(html.contains("Tic Tac Toe"));
         assert!(html.contains("actionDefinitions:"));

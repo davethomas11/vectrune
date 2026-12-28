@@ -5,6 +5,7 @@ mod local;
 mod manifest;
 pub(crate) mod registry;
 pub(crate) mod scaffold;
+pub(crate) mod semver;
 
 use anyhow::{bail, Context, Result};
 pub(crate) use local::{LocalInstall, LocalSource};

@@ -1,7 +1,6 @@
 use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
-use base64::engine::general_purpose::STANDARD as BASE64;
-use base64::Engine;
+use rune_runtime::util::base64 as b64;
 use rune_runtime::{
     apps::rest::{
         auth::{hmac_sha256_hex, sha256_hex, sign_cookie_payload},
@@ -202,7 +201,7 @@ run:
     let alice_json: JsonValue = serde_json::from_str(&alice_tok_body).unwrap();
     let alice_jwt = alice_json["access_token"].as_str().unwrap().to_string();
 
-    let bob_basic = format!("Basic {}", BASE64.encode("bob:secret"));
+    let bob_basic = format!("Basic {}", b64::encode_standard("bob:secret"));
     let (status, _, bob_tok_body) = send(
         &router,
         Request::builder()
@@ -314,7 +313,7 @@ run:
         .unwrap()
         .contains("Basic realm=\"Admin Area\""));
 
-    let ops_basic = format!("Basic {}", BASE64.encode("ops:hashed-pass"));
+    let ops_basic = format!("Basic {}", b64::encode_standard("ops:hashed-pass"));
     let (status, _, body) = send(
         &router,
         Request::builder()

@@ -46,14 +46,16 @@ async fn json_and_messagepack_use_one_core_and_event_server_restricts_records() 
             HttpRequest::post("/v1/execute")
                 .header("content-type", "application/msgpack")
                 .header("accept", "application/msgpack")
-                .body(Body::from(rmp_serde::to_vec_named(&packet).unwrap()))
+                .body(Body::from(
+                    rune_runtime::storage::msgpack::to_vec_named(&packet).unwrap(),
+                ))
                 .unwrap(),
         )
         .await
         .unwrap();
     assert_eq!(response.status(), 200);
     let bytes = to_bytes(response.into_body(), 1024).await.unwrap();
-    let reply: Value = rmp_serde::from_slice(&bytes).unwrap();
+    let reply: Value = rune_runtime::storage::msgpack::from_slice(&bytes).unwrap();
     assert_eq!(reply["data"]["results"][0]["patch"]["value"], 1);
     assert!(reply["data"]["results"][0].get("value").is_none());
     let events =

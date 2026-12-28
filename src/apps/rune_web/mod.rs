@@ -131,7 +131,6 @@ fn prepare_vectormetal_modules(
     doc: &crate::rune_ast::RuneDocument,
     _runtime: Option<(&Path, &str)>,
 ) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
-    use base64::Engine;
     #[cfg(not(target_arch = "wasm32"))]
     let runtime_url = _runtime
         .filter(|_| {
@@ -156,7 +155,7 @@ fn prepare_vectormetal_modules(
         }
         *source = format!(
             "data:text/javascript;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(source.as_bytes())
+            crate::util::base64::encode_standard(source.as_bytes())
         );
     }
     Ok(modules)

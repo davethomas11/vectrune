@@ -196,7 +196,7 @@ pub async fn remote(endpoint: &str, token: Option<&str>, request: &Request) -> R
             && url.fragment().is_none(),
         "endpoint must be an HTTP(S) URL without credentials, query or fragment"
     );
-    let packet = rmp_serde::to_vec_named(request)?;
+    let packet = super::msgpack::to_vec_named(request)?;
     ensure!(packet.len() <= MAX_PACKET, "packet exceeds 8 MiB");
     let mut call = CLIENT
         .post(format!("{}/v1/execute", endpoint.trim_end_matches('/')))
@@ -222,7 +222,7 @@ pub async fn remote(endpoint: &str, token: Option<&str>, request: &Request) -> R
         bytes.extend_from_slice(&chunk);
     }
     let reply: Value = if msgpack {
-        rmp_serde::from_slice(&bytes)?
+        super::msgpack::from_slice(&bytes)?
     } else {
         serde_json::from_slice(&bytes)?
     };

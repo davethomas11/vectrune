@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use serde_json;
-use serde_yaml;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -233,11 +232,8 @@ impl RuneDocument {
     }
 
     pub fn from_yaml(s: &str) -> Result<RuneDocument, String> {
-        let yaml_val: serde_yaml::Value =
-            serde_yaml::from_str(s).map_err(|e| format!("YAML parse error: {}", e))?;
-
-        let json_val = serde_json::to_value(yaml_val)
-            .map_err(|e| format!("YAML to JSON conversion error: {}", e))?;
+        let json_val = crate::util::yaml::parse_value(s)
+            .map_err(|e| format!("YAML parse error: {}", e))?;
 
         Ok(Self::from_json(&json_val))
     }

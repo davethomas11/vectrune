@@ -1026,8 +1026,7 @@ pub fn compile(
     }
     let has_game_models = !game_model_ranges.is_empty();
     let game_model_vertices_b64 = if has_game_models {
-        use base64::Engine as _;
-        base64::engine::general_purpose::STANDARD.encode(&game_model_vertex_bytes)
+        crate::util::base64::encode_standard(&game_model_vertex_bytes)
     } else {
         String::new()
     };

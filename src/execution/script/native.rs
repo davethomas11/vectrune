@@ -147,7 +147,7 @@ pub(super) fn invoke(root: &Path, op: &str, args: &str) -> Result<Value> {
             publish(root, source, args.get(1).context("Missing files")?)?;
             Ok(Value::Null)
         }
-        "yaml.parse" => Ok(serde_yaml::from_str(source)?),
+        "yaml.parse" => Ok(crate::util::yaml::parse_value(source).map_err(anyhow::Error::msg)?),
         "markdown.render" => Ok(json!(markdown(source))),
         "rune.css" => Ok(json!(style(source, text(1)?)?)),
         "date.parse" => {

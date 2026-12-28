@@ -66,7 +66,6 @@ const PIXEL3D_RUNTIME: RuntimeBundle = RuntimeBundle::new(
 );
 
 fn module_url(config: &graphics::config::Config, runtime: Option<(&Path, &str)>) -> Result<String> {
-    use base64::Engine;
     if let Some((directory, prefix)) = runtime {
         let engine = crate::apps::rune_web::shared_runtime::VECTORMETAL_RUNTIME
             .publish(directory, prefix)?;
@@ -75,7 +74,7 @@ fn module_url(config: &graphics::config::Config, runtime: Option<(&Path, &str)>)
     } else {
         Ok(format!(
             "data:text/javascript;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(graphics::web_module(config)?)
+            crate::util::base64::encode_standard(graphics::web_module(config)?)
         ))
     }
 }
@@ -109,7 +108,6 @@ pub fn web_html(
     report_progress: bool,
 ) -> Result<String> {
     use crate::apps::guppie::interpreter;
-    use base64::Engine;
 
     let progress = report_progress
         .then(|| super::vectormetal::BuildProgress::guppie(source))
@@ -250,7 +248,6 @@ pub fn web_html(
             include_str!("../../runtime/guppie/web-worker.js")
         )
     };
-    let base64 = base64::engine::general_purpose::STANDARD;
     if let Some(progress) = &progress {
         progress.step("Packaging browser renderer and assets");
     }
@@ -334,7 +331,7 @@ pub fn web_html(
         } else {
             Ok(format!(
                 "data:text/javascript;base64,{}",
-                base64.encode(bundle.source.as_bytes())
+                crate::util::base64::encode_standard(bundle.source.as_bytes())
             ))
         }
     };
@@ -368,7 +365,7 @@ pub fn web_html(
             String::new()
         },
         module = serde_json::to_string(&module)?.replace('<', "\\u003c"),
-        worker = base64.encode(worker_program.as_bytes()),
+        worker = crate::util::base64::encode_standard(worker_program.as_bytes()),
         ascii = if alternates
             .iter()
             .any(|(_, config)| config["kind"] == "ascii")

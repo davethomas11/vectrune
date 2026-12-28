@@ -6,7 +6,7 @@
 use crate::rune_ast::{RuneDocument, Section, Value};
 use anyhow::{bail, ensure, Context, Result};
 #[cfg(not(target_arch = "wasm32"))]
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use crate::util::base64 as b64;
 use serde_json::{json, Map, Value as Json};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -503,7 +503,7 @@ fn load_raster_data_uri(path: &Path, label: &str) -> Result<(u32, u32, String)> 
         image::ImageFormat::Bmp => "image/bmp",
         _ => "application/octet-stream",
     };
-    let data_uri = format!("data:{mime};base64,{}", BASE64.encode(&bytes));
+    let data_uri = format!("data:{mime};base64,{}", b64::encode_standard(&bytes));
     Ok((decoded.width(), decoded.height(), data_uri))
 }
 

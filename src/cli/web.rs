@@ -8,7 +8,7 @@ use axum::{
     routing::get,
     Router,
 };
-use base64::Engine;
+use crate::util::base64 as b64;
 
 use crate::{
     rune_ast::RuneDocument,
@@ -26,7 +26,7 @@ pub async fn serve(
     let data = doc.to_json();
     let json = serde_json::to_string_pretty(&data)?;
     let xml = json_to_xml(&data, "root");
-    let yaml = serde_yaml::to_string(&data)?;
+    let yaml = crate::util::yaml::to_string(&data).map_err(anyhow::Error::msg)?;
     let html = html_override.unwrap_or_else(|| match module {
         Some(module) => graphics_html(&module),
         None => document_html(&json),
@@ -98,7 +98,7 @@ fn document_html(json: &str) -> String {
 }
 
 fn graphics_html(module: &str) -> String {
-    let data = base64::engine::general_purpose::STANDARD.encode(module.as_bytes());
+    let data = b64::encode_standard(module.as_bytes());
     let loader = include_str!("../../runtime/vectormetal-graphics/web-loader.js");
     format!(
         r#"<!doctype html>
