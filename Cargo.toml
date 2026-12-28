@@ -1,6 +1,6 @@
 [package]
 name = "rune-runtime"
-version = "0.4.2"
+version = "0.4.3"
 edition = "2021"
 authors = ["David Thomas"]
 description = "Vectrune: Structured data in motion."
@@ -99,7 +99,6 @@ rsa = "0.10.0"
 
 [profile.release]
 lto = "thin"
-codegen-units = 1
 strip = "symbols"
 
 # Keep local and CI target directories small while preserving panic file/line info in dev.
