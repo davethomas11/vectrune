@@ -6,6 +6,8 @@ use std::sync::LazyLock;
 
 #[path = "yaml_util.rs"]
 pub mod yaml;
+#[path = "runtime_assets.rs"]
+pub mod runtime_assets;
 
 pub fn json_to_xml(value: &Value, root: &str) -> String {
     fn escape_xml(s: &str) -> String {

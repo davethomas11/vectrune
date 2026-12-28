@@ -1145,14 +1145,15 @@ pub struct Game3D {
     pub config: Json,
 }
 
-const BROWSER_RUNTIME: crate::apps::rune_web::shared_runtime::RuntimeBundle =
+fn browser_runtime() -> crate::apps::rune_web::shared_runtime::RuntimeBundle {
     crate::apps::rune_web::shared_runtime::RuntimeBundle::new(
         "rune-pixel-3d",
-        include_str!("../../../runtime/rune-web/dist/rune-pixel-3d.js"),
-    );
+        crate::util::runtime_assets::rune_pixel_3d(),
+    )
+}
 
 pub fn compile(doc: &RuneDocument) -> Result<Game3D> {
-    compile_with_runtime(doc, BROWSER_RUNTIME.source)
+    compile_with_runtime(doc, browser_runtime().source)
 }
 
 pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game3D> {
@@ -1460,7 +1461,7 @@ pub async fn export_bundled_html(
 ) -> Result<String> {
     use crate::apps::rune_web::{html_escape, shared_runtime::publish_resource};
     let game = compile_game(doc, "", true)?;
-    let engine = html_escape(&BROWSER_RUNTIME.publish(directory, prefix)?);
+    let engine = html_escape(&browser_runtime().publish(directory, prefix)?);
     let assets = html_escape(&publish_resource(
         directory,
         prefix,
@@ -1494,7 +1495,7 @@ pub async fn export_html(
     } else {
         compile(doc)?
     };
-    let script = BROWSER_RUNTIME.game_script_tag(runtime, &game.script)?;
+    let script = browser_runtime().game_script_tag(runtime, &game.script)?;
     render_game_html(doc, runtime, game, script).await
 }
 

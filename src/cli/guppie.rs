@@ -30,20 +30,23 @@ const GUPPIE_HOST: RuntimeBundle = RuntimeBundle::new(
         "\n}\n",
     ),
 );
-const GUPPIE_WORKER: RuntimeBundle = RuntimeBundle::new(
-    "rune-guppie-worker",
-    concat!(
-        include_str!("../../runtime/rune-web/dist/rune-logic-test.js"),
-        "\n",
-        include_str!("../../runtime/guppie/lifecycle.js"),
-        "\n",
-        include_str!("../../runtime/guppie/web-worker.js"),
-    ),
-);
-const GUPPIE_AUDIO: RuntimeBundle = RuntimeBundle::new(
-    "rune-guppie-audio",
-    include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js"),
-);
+fn guppie_worker() -> RuntimeBundle {
+    static SOURCE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        format!(
+            "{}\n{}\n{}",
+            crate::util::runtime_assets::rune_logic_test(),
+            include_str!("../../runtime/guppie/lifecycle.js"),
+            include_str!("../../runtime/guppie/web-worker.js"),
+        )
+    });
+    RuntimeBundle::new("rune-guppie-worker", SOURCE.as_str())
+}
+fn guppie_audio() -> RuntimeBundle {
+    RuntimeBundle::new(
+        "rune-guppie-audio",
+        crate::util::runtime_assets::rune_guppie_audio(),
+    )
+}
 const SHARED_INPUT: RuntimeBundle = RuntimeBundle::new(
     "rune-shared-input",
     include_str!("../../runtime/rune-web/dist/rune-shared-input.js"),
@@ -52,18 +55,21 @@ const ASCII_BROWSER: RuntimeBundle = RuntimeBundle::new(
     "rune-ascii-browser",
     include_str!("../../runtime/rune-web/dist/rune-ascii-browser.js"),
 );
-const ASCII_LOGIC: RuntimeBundle = RuntimeBundle::new(
-    "rune-logic-test",
-    include_str!("../../runtime/rune-web/dist/rune-logic-test.js"),
-);
-const PIXEL_RUNTIME: RuntimeBundle = RuntimeBundle::new(
-    "rune-pixel",
-    include_str!("../../runtime/rune-web/dist/rune-pixel.js"),
-);
-const PIXEL3D_RUNTIME: RuntimeBundle = RuntimeBundle::new(
-    "rune-pixel-3d",
-    include_str!("../../runtime/rune-web/dist/rune-pixel-3d.js"),
-);
+fn ascii_logic() -> RuntimeBundle {
+    RuntimeBundle::new(
+        "rune-logic-test",
+        crate::util::runtime_assets::rune_logic_test(),
+    )
+}
+fn pixel_runtime() -> RuntimeBundle {
+    RuntimeBundle::new("rune-pixel", crate::util::runtime_assets::rune_pixel())
+}
+fn pixel3d_runtime() -> RuntimeBundle {
+    RuntimeBundle::new(
+        "rune-pixel-3d",
+        crate::util::runtime_assets::rune_pixel_3d(),
+    )
+}
 
 fn module_url(config: &graphics::config::Config, runtime: Option<(&Path, &str)>) -> Result<String> {
     if let Some((directory, prefix)) = runtime {
@@ -253,7 +259,7 @@ pub fn web_html(
     }
     let module = module_url(&config, runtime)?;
     let worker_runtime = runtime
-        .map(|(directory, prefix)| GUPPIE_WORKER.publish(directory, prefix))
+        .map(|(directory, prefix)| guppie_worker().publish(directory, prefix))
         .transpose()?;
     let browser_controls = &scene_code.browser_controls;
     let has_browser_controls = !browser_controls["gamepad"]
@@ -358,7 +364,7 @@ pub fn web_html(
 <script type="module">const GAME={data}; const MODULE={module}; const WORKER="{worker}";
 {host}
 </script></body></html>"#,
-        audio = script_url(&GUPPIE_AUDIO)?,
+        audio = script_url(&guppie_audio())?,
         input = if has_browser_controls {
             format!("<script src=\"{}\"></script>", script_url(&SHARED_INPUT)?)
         } else {
@@ -488,7 +494,7 @@ fn compile_alternate(
             crate::apps::ascii_animator::compile_alternate(doc)?
         };
         if let Some((directory, prefix)) = runtime {
-            result["runtime"] = serde_json::json!(ASCII_LOGIC.publish(directory, prefix)?);
+            result["runtime"] = serde_json::json!(ascii_logic().publish(directory, prefix)?);
         }
         result["kind"] = serde_json::json!("ascii");
         result["controls"] = controls;
@@ -568,9 +574,9 @@ fn compile_alternate(
     let runtime_url = runtime
         .map(|(directory, prefix)| {
             if kind == "pixel" {
-                PIXEL_RUNTIME.publish(directory, prefix)
+                pixel_runtime().publish(directory, prefix)
             } else {
-                PIXEL3D_RUNTIME.publish(directory, prefix)
+                pixel3d_runtime().publish(directory, prefix)
             }
         })
         .transpose()?;

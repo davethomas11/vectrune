@@ -26,7 +26,9 @@ use crate::{
 };
 
 const NATIVE_AUDIO_JS: &str = include_str!("../../runtime/rune-web/dist/rune-native-audio.js");
-const GUPPIE_AUDIO_JS: &str = include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js");
+fn guppie_audio_js() -> &'static str {
+    crate::util::runtime_assets::rune_guppie_audio()
+}
 
 pub fn command() -> Command {
     Command::new("audio")
@@ -616,7 +618,7 @@ fn install_offline_audio(
 ) -> Result<()> {
     bridge.install(context, NATIVE_AUDIO_JS)?;
     context.with(|ctx| -> Result<()> {
-        ctx.eval::<(), _>(GUPPIE_AUDIO_JS)
+        ctx.eval::<(), _>(guppie_audio_js())
             .map_err(|error| anyhow!(CaughtError::from_error(&ctx, error).to_string()))?;
         let config = serde_json::to_string(assets)?;
         ctx.eval::<(), _>(format!("__RuneGuppieAudio.install({config})"))

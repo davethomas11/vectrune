@@ -33,7 +33,9 @@ mod term;
 mod web;
 pub use web::export_html;
 
-const LOGIC_RUNTIME: &str = include_str!("../../runtime/rune-web/dist/rune-logic-test.js");
+fn logic_runtime() -> &'static str {
+    crate::util::runtime_assets::rune_logic_test()
+}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -354,12 +356,12 @@ pub struct Animation {
 }
 
 pub fn compile(doc: &RuneDocument) -> Result<Animation> {
-    compile_with_runtime(doc, LOGIC_RUNTIME)
+    compile_with_runtime(doc, logic_runtime())
 }
 
 /// Compile an ASCII scene for a host that supplies game state to paint(state).
 pub fn compile_alternate(doc: &RuneDocument) -> Result<serde_json::Value> {
-    compile_alternate_with_runtime(doc, LOGIC_RUNTIME)
+    compile_alternate_with_runtime(doc, logic_runtime())
 }
 
 pub(crate) fn compile_alternate_with_runtime(

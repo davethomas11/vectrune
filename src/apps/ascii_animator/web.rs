@@ -1,4 +1,4 @@
-use super::{compile_with_runtime, LOGIC_RUNTIME};
+use super::{compile_with_runtime, logic_runtime};
 use crate::apps::rune_web::{html_escape, shared_runtime::RuntimeBundle};
 use crate::rune_ast::RuneDocument;
 use anyhow::{ensure, Result};
@@ -10,7 +10,9 @@ const BROWSER: RuntimeBundle = RuntimeBundle::new(
     include_str!("../../../runtime/rune-web/dist/rune-ascii-browser.js"),
 );
 #[cfg(not(target_arch = "wasm32"))]
-const WORKER: RuntimeBundle = RuntimeBundle::new("rune-ascii-logic", LOGIC_RUNTIME);
+fn worker_bundle() -> RuntimeBundle {
+    RuntimeBundle::new("rune-ascii-logic", logic_runtime())
+}
 
 pub fn export_html(doc: &RuneDocument, shared: Option<(&Path, &str)>) -> Result<String> {
     let animation = compile_with_runtime(doc, "")?;
@@ -38,12 +40,12 @@ pub fn export_html(doc: &RuneDocument, shared: Option<(&Path, &str)>) -> Result<
     }).collect();
     #[cfg(not(target_arch = "wasm32"))]
     let (logic_url, inline_logic) = if let Some((directory, url)) = shared {
-        (Some(WORKER.publish(directory, url)?), "")
+        (Some(worker_bundle().publish(directory, url)?), "")
     } else {
-        (None, WORKER.source)
+        (None, logic_runtime())
     };
     #[cfg(target_arch = "wasm32")]
-    let (logic_url, inline_logic) = (None::<String>, LOGIC_RUNTIME);
+    let (logic_url, inline_logic) = (None::<String>, logic_runtime());
     let config = json!({
         "width": animation.width, "height": animation.height, "fps": animation.fps,
         "keys": animation.keys, "canvas": animation.canvas, "sprites": sprites,

@@ -80,7 +80,7 @@ pub fn logic_script(doc: &RuneDocument, name: &str, metadata: &CompiledLogic) ->
         doc,
         name,
         metadata,
-        include_str!("../../../runtime/rune-web/dist/rune-logic-test.js"),
+        crate::util::runtime_assets::rune_logic_test(),
     )
 }
 

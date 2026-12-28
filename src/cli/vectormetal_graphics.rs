@@ -649,7 +649,7 @@ fn build_with_program(
             ),
             (
                 "rune-guppie-audio.js",
-                include_str!("../../runtime/rune-web/dist/rune-guppie-audio.js"),
+                crate::util::runtime_assets::rune_guppie_audio(),
             ),
             ("gpu_ui.rs", include_str!("../../runtime/guppie/gpu_ui.rs")),
             ("window.rs", include_str!("../../runtime/guppie/window.rs")),

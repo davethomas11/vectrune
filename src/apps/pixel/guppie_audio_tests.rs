@@ -42,7 +42,7 @@ fn guppie_music_controls_reach_native_synthesizer() {
         &bridge,
         &assets,
         include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
-        include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js"),
+        crate::util::runtime_assets::rune_guppie_audio(),
     )
     .unwrap();
     context
@@ -132,7 +132,7 @@ fn looping_music_continues_and_stop_prevents_later_notes() {
         &bridge,
         &assets,
         include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
-        include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js"),
+        crate::util::runtime_assets::rune_guppie_audio(),
     )
     .unwrap();
     context
@@ -187,7 +187,7 @@ fn pong_goal_fanfare_renders_to_native_audio() {
         &bridge,
         &assets,
         include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
-        include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js"),
+        crate::util::runtime_assets::rune_guppie_audio(),
     )
     .unwrap();
     context
@@ -237,7 +237,7 @@ fn pong_title_music_plays_and_loops() {
         &bridge,
         &assets,
         include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
-        include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js"),
+        crate::util::runtime_assets::rune_guppie_audio(),
     )
     .unwrap();
     context
@@ -298,7 +298,7 @@ fn pong_theme_keeps_playing_through_multiple_loops() {
         &bridge,
         &assets,
         include_str!("../../../runtime/rune-web/dist/rune-native-audio.js"),
-        include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js"),
+        crate::util::runtime_assets::rune_guppie_audio(),
     )
     .unwrap();
     context

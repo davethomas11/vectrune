@@ -1,6 +1,6 @@
 //! Native window adapter for compiled games using the VectorMetal renderer.
 
-use super::{audio, gpu_ui, graphics, host, lifecycle, persistence, GUPPIE_AUDIO_RUNTIME, NATIVE_AUDIO_RUNTIME};
+use super::{audio, gpu_ui, graphics, guppie_audio_runtime, host, lifecycle, persistence, NATIVE_AUDIO_RUNTIME};
 use anyhow::{bail, Context, Result};
 use std::{collections::BTreeMap, sync::Arc, time::Instant};
 use winit::{
@@ -463,7 +463,7 @@ where
                 .map_err(|error| anyhow::anyhow!("restoring game save: {error}"))?;
         }
     }
-    let audio = audio::Host::new(audio_assets, NATIVE_AUDIO_RUNTIME, GUPPIE_AUDIO_RUNTIME)?;
+    let audio = audio::Host::new(audio_assets, NATIVE_AUDIO_RUNTIME, guppie_audio_runtime())?;
     let mut game = host::Host::start(game, tick_rate, keys, commands)
         .map_err(|e| anyhow::anyhow!("initializing game: {e:?}"))?;
     for event in game.drain_audio_events() {

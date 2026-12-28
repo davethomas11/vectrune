@@ -1576,9 +1576,7 @@ mod tests {
             )
             .unwrap();
         context.with(|ctx| {
-            ctx.eval::<(), _>(include_str!(
-                "../../../runtime/rune-web/dist/rune-guppie-audio.js"
-            ))
+            ctx.eval::<(), _>(crate::util::runtime_assets::rune_guppie_audio())
             .unwrap();
             ctx.eval::<(), _>(format!("__RuneGuppieAudio.install({assets})"))
                 .unwrap();

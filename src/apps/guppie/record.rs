@@ -15,14 +15,15 @@ use font8x8::{UnicodeFonts, BASIC_FONTS};
 use rquickjs::{CaughtError, Context as JsContext, Runtime};
 
 use super::{
-    gpu_ui, graphics, host,
-    Game, GUPPIE_AUDIO_RUNTIME, NATIVE_AUDIO_RUNTIME,
+    gpu_ui, graphics, host, guppie_audio_runtime,
+    Game, NATIVE_AUDIO_RUNTIME,
 };
 use super::super::native_bindings::Binding;
 use crate::apps::pixel::native_audio::{Bridge, Mixer};
 
-const RUNE_LOGIC_TEST_JS: &str =
-    include_str!("../../../runtime/rune-web/dist/rune-logic-test.js");
+fn rune_logic_test_js() -> &'static str {
+    crate::util::runtime_assets::rune_logic_test()
+}
 
 #[derive(Clone, Debug)]
 pub enum ScriptAction {
@@ -188,7 +189,7 @@ fn install_offline_audio(
 ) -> Result<()> {
     bridge.install(context, NATIVE_AUDIO_RUNTIME)?;
     context.with(|ctx| -> Result<()> {
-        ctx.eval::<(), _>(GUPPIE_AUDIO_RUNTIME)
+        ctx.eval::<(), _>(guppie_audio_runtime())
             .map_err(|e| anyhow!(CaughtError::from_error(&ctx, e).to_string()))?;
         let config = serde_json::to_string(assets)?;
         ctx.eval::<(), _>(format!("__RuneGuppieAudio.install({config})"))
@@ -253,7 +254,7 @@ pub fn record_guppie<W: Write + ?Sized>(
                 runtime.set_max_stack_size(1024 * 1024);
                 let context = JsContext::full(&runtime)?;
                 context.with(|ctx| -> Result<()> {
-                    ctx.eval::<(), _>(RUNE_LOGIC_TEST_JS)
+                    ctx.eval::<(), _>(rune_logic_test_js())
                         .map_err(|e| anyhow!(CaughtError::from_error(&ctx, e).to_string()))?;
                     ctx.eval::<(), _>(logic_script.as_str())
                         .map_err(|e| anyhow!(CaughtError::from_error(&ctx, e).to_string()))?;

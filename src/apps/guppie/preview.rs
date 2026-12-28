@@ -30,8 +30,9 @@ pub mod record;
 
 const NATIVE_AUDIO_RUNTIME: &str =
     include_str!("../../../runtime/rune-web/dist/rune-native-audio.js");
-const GUPPIE_AUDIO_RUNTIME: &str =
-    include_str!("../../../runtime/rune-web/dist/rune-guppie-audio.js");
+pub(crate) fn guppie_audio_runtime() -> &'static str {
+    crate::util::runtime_assets::rune_guppie_audio()
+}
 
 pub(crate) struct CachedScene3d {
     revision: u64,

@@ -11,10 +11,13 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) const BROWSER_RUNTIME: &str =
-    include_str!("../../../runtime/rune-web/dist/rune-runtime.js");
+pub(super) fn browser_runtime() -> &'static str {
+    crate::util::runtime_assets::rune_runtime()
+}
 #[cfg(target_arch = "wasm32")]
-pub(super) const BROWSER_RUNTIME: &str = "";
+pub(super) fn browser_runtime() -> &'static str {
+    ""
+}
 
 /// JavaScript code generator from a page + logic definition.
 pub struct JsCodegen {
@@ -98,13 +101,11 @@ impl JsCodegen {
 
     /// Generate complete JavaScript application code.
     pub fn generate(&self) -> String {
-        self.generate_with_runtime(BROWSER_RUNTIME)
+        self.generate_with_runtime(browser_runtime())
     }
 
     pub fn generate_logic_test(&self) -> String {
-        self.generate_with_runtime(include_str!(
-            "../../../runtime/rune-web/dist/rune-logic-test.js"
-        ))
+        self.generate_with_runtime(crate::util::runtime_assets::rune_logic_test())
     }
 
     pub(crate) fn generate_with_runtime(&self, runtime: &str) -> String {

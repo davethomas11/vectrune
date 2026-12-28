@@ -463,7 +463,7 @@ pub async fn export_static_html(
     preview_urls: Option<&PreviewUrls>,
 ) -> anyhow::Result<String> {
     let runtime_options = runtime;
-    let bundle = shared_runtime::RuntimeBundle::new("rune-web", jscodegen::BROWSER_RUNTIME);
+    let bundle = shared_runtime::RuntimeBundle::new("rune-web", jscodegen::browser_runtime());
     let runtime = runtime
         .map(|(directory, url)| shared_runtime::SharedRuntime::new(&bundle, directory, url))
         .transpose()?;

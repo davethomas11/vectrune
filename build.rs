@@ -1,4 +1,6 @@
+use flate2::{write::GzEncoder, Compression};
 use sha2::{Digest, Sha256};
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
@@ -59,6 +61,30 @@ fn main() {
             Ok("msvc") => println!("cargo:rustc-link-arg-bin=vectrune=/STACK:8388608"),
             Ok("gnu") => println!("cargo:rustc-link-arg-bin=vectrune=-Wl,--stack,8388608"),
             _ => {}
+        }
+    }
+
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() != Ok("wasm32") {
+        let out_dir = Path::new(&std::env::var("OUT_DIR").unwrap()).to_path_buf();
+        for file in [
+            "rune-runtime.js",
+            "rune-pixel-3d.js",
+            "rune-sprite2d.js",
+            "rune-pixel.js",
+            "rune-logic-test.js",
+            "rune-guppie-audio.js",
+        ] {
+            let src = runtime_dir.join("dist").join(file);
+            println!("cargo:rerun-if-changed={}", src.display());
+            let raw = std::fs::read(&src)
+                .unwrap_or_else(|e| panic!("failed to read {}: {e}", src.display()));
+            let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+            encoder.write_all(&raw).unwrap();
+            let compressed = encoder.finish().unwrap();
+            let dst = out_dir.join(format!("{file}.gz"));
+            if std::fs::read(&dst).ok().as_deref() != Some(compressed.as_slice()) {
+                std::fs::write(&dst, compressed).unwrap();
+            }
         }
     }
 

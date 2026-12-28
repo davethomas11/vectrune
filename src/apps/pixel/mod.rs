@@ -234,14 +234,15 @@ pub struct Game {
     pub script: String,
 }
 
-const BROWSER_RUNTIME: crate::apps::rune_web::shared_runtime::RuntimeBundle =
+fn browser_runtime() -> crate::apps::rune_web::shared_runtime::RuntimeBundle {
     crate::apps::rune_web::shared_runtime::RuntimeBundle::new(
         "rune-pixel",
-        include_str!("../../../runtime/rune-web/dist/rune-pixel.js"),
-    );
+        crate::util::runtime_assets::rune_pixel(),
+    )
+}
 
 pub fn compile(doc: &RuneDocument) -> Result<Game> {
-    compile_with_runtime(doc, BROWSER_RUNTIME.source)
+    compile_with_runtime(doc, browser_runtime().source)
 }
 
 pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game> {
@@ -478,7 +479,7 @@ pub async fn export_html(
     } else {
         compile(doc)?
     };
-    let script = BROWSER_RUNTIME.game_script_tag(runtime, &game.script)?;
+    let script = browser_runtime().game_script_tag(runtime, &game.script)?;
     if let Some(shell) = doc.get_section("App").and_then(|s| text(s, "shell")) {
         let frontend = crate::apps::rune_web::parser::parse_rune_web_frontend(doc, shell)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;

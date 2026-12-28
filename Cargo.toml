@@ -86,6 +86,7 @@ crate-type = ["cdylib", "rlib"]
 
 [build-dependencies]
 sha2 = "0.10"
+flate2 = "1"
 
 [dev-dependencies]
 ryu-js = "1"
@@ -95,6 +96,11 @@ uuid = { version = "1", features = ["v4", "js"] }
 assert_cmd = "2"
 rsa = "0.10.0"
 
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
 
 # Keep local and CI target directories small while preserving panic file/line info in dev.
 # To re-run a single failing test with full debug symbols and backtrace line numbers:
