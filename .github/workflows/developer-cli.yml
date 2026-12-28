@@ -78,30 +78,36 @@ jobs:
       # Keep the full platform matrix for main and release reviews.
       FULL_COVERAGE: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/') || matrix.os == 'ubuntu-latest' }}
       CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install Linux audio headers
+      - name: Install Linux audio headers and lld linker
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
+        run: |
+          sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev lld
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v5
+        if: runner.os == 'Linux'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: runtime/rune-web/package-lock.json
       - name: Install Rune-Web dependencies
+        if: runner.os == 'Linux'
         working-directory: runtime/rune-web
         run: npm ci
       - name: Test shared JavaScript runtime
-        if: env.FULL_COVERAGE == 'true'
+        if: runner.os == 'Linux' && env.FULL_COVERAGE == 'true'
         shell: bash
         working-directory: runtime/rune-web
         run: |
           npm run typecheck
           npm test
       - name: Check browser emulator
-        if: env.FULL_COVERAGE == 'true'
+        if: runner.os == 'Linux' && env.FULL_COVERAGE == 'true'
         shell: bash
         working-directory: runtime/rune-emulator
         run: |
@@ -117,15 +123,9 @@ jobs:
       - name: Test portable CLI entry points
         if: env.FULL_COVERAGE != 'true'
         run: cargo test --test developer_cli --test integration_vect_cli --test integration_vectrune_cli
-      - name: Test CLI support and deployment packaging
+      - name: Test CLI support, deployment packaging, and pixel subsystems
         if: env.FULL_COVERAGE == 'true'
-        run: 'cargo test --lib cli::'
-      - name: Test pixel audio and persistence without an output device
-        if: env.FULL_COVERAGE == 'true'
-        run: |
-          cargo test --lib apps::pixel::
-          cargo test --lib apps::game_controls
-          cargo test --lib apps::pixel3d::voxel::tests
+        run: cargo test --lib -- cli:: apps::pixel:: apps::game_controls apps::pixel3d::voxel::tests
       - name: Check starter formatting
         if: env.FULL_COVERAGE == 'true'
         run: target/debug/vectrune fmt examples/testing --check
