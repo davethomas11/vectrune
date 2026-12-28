@@ -334,7 +334,7 @@ def main():
             with server(PONG, "--show-alternate-renders") as url:
                 page = browser.new_page()
                 page.goto(url)
-                assert page.locator("[data-guppie-switch]").count() == 0
+                assert page.locator("[data-guppie-switch]").count() == 1
                 assert page.locator("[data-guppie-alternate]").count() == 4
                 page.close()
                 page = browser.new_page()

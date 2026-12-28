@@ -331,7 +331,7 @@ class TeachingBuildTests(unittest.TestCase):
                 for engine, links in zip(groups[::2], groups[1::2], strict=True)
             ],
             [
-                ('Guppie', ['guppie-pong']),
+                ('Guppie', ['guppie-pong', 'highland-hunt']),
                 ('Rune-Web', ['games', 'vectworms']),
                 ('Pixel 2D', ['monster-city', 'jetpack-post', 'tin-can-rodeo', 'tidepool-chef']),
                 ('Pixel 3D', [

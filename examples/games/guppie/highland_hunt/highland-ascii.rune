@@ -108,121 +108,196 @@ action paint(game):
         canvas.push({"type":"text","x":24,"y":28,"text":"THE HIGHLAND FEAST!  PRESS R TO HUNT AGAIN","color":"yellow"})
 
     # =========================================================================
-    # 3. PLAYING — First-Person 3D ASCII Perspective + Compass + Bow HUD
+    # 3. PLAYING — True 3D Projected ASCII View + Rolling Hills + Aligned Aim
     # =========================================================================
     else if game.status != "title" && game.status != "feast":
         px = game.player != null ? game.player.x : 0
         py = game.player != null ? game.player.y : 0
+        pz = game.player != null && game.player.height != null ? game.player.height : 7.8
         pang = game.player != null ? game.player.angle : 0
         ppitch = game.player != null ? game.player.pitch : 0
-        horizon = clamp(13 + floor(ppitch * 0.22), 6, 20)
+
+        # Exact camera orthonormal basis matching logic.rune (fov = 68 deg)
+        cy = cos(pang)
+        sy_v = sin(pang)
+        cp = cos(ppitch)
+        sp = sin(ppitch)
+        fx = cy * cp
+        fy = sy_v * cp
+        fz = sp
+        rx_v = -sy_v
+        ry_v = cy
+        ux = -cy * sp
+        uy = -sy_v * sp
+        uz = cp
+        focal_y = 22.2
+        focal_x = 40.0
+        horizon = clamp(floor(15 + (sp / max(0.25, cp)) * focal_y), 3, 25)
+
+        # Top compass bar showing N / E / S / W and Camp direction
+        canvas.push({"type":"line","x":24,"y":1,"x2":72,"y2":1,"glyph":"-","color":"gray"})
+        canvas.push({"type":"text","x":48,"y":1,"text":"v","color":"yellow"})
+        for dir_i in range(4):
+            dir_ang = dir_i * 90
+            diff = ((dir_ang - pang + 540) % 360) - 180
+            if abs(diff) <= 55:
+                cx_d = floor(48 + diff * 0.42)
+                lbl = dir_i == 0 ? "E" : (dir_i == 1 ? "N" : (dir_i == 2 ? "W" : "S"))
+                canvas.push({"type":"text","x":cx_d,"y":1,"text":lbl,"color":"cyan"})
+
+        # Distant highland mountain ridge right at horizon
+        for m in range(6):
+            mx = 4 + ((m * 17 - floor(pang * 0.35)) % 82 + 82) % 82
+            if horizon >= 4 && horizon <= 24:
+                canvas.push({"type":"text","x":mx,"y":horizon - 1,"text":"/\\","color":"blue"})
 
         # Sky clouds scrolling with yaw
         for i in range(4):
             cx = 3 + ((i * 27 - floor(pang * 0.5)) % 84 + 84) % 84
-            cy = max(2, horizon - 7 + (i % 3) * 2)
-            if cy < horizon - 1:
-                canvas.push({"type":"text","x":cx,"y":cy,"text":"(~~~)","color":"white"})
+            cy_c = max(2, horizon - 6 + (i % 3) * 2)
+            if cy_c < horizon - 1 && cy_c >= 2:
+                canvas.push({"type":"text","x":cx,"y":cy_c,"text":"(~~~)","color":"white"})
 
-        # Distant highland ridge & meadow ground
-        canvas.push({"type":"line","x":2,"y":horizon,"x2":93,"y2":horizon,"glyph":"^","color":"cyan"})
-        canvas.push({"type":"line","x":2,"y":horizon + 1,"x2":93,"y2":horizon + 1,"glyph":"~","color":"green"})
-        for g in range(5):
-            gy = horizon + 3 + g * 3
-            if gy < 27:
-                canvas.push({"type":"line","x":2,"y":gy,"x2":93,"y2":gy,"glyph":".","color":"green"})
+        # Clean 3D projected rolling highland hill contours (4 depth bands x 18 columns)
+        for band in range(4):
+            dist = 38 - band * 9
+            glyph = band == 0 ? "~" : (band == 1 ? "-" : (band == 2 ? ":" : "."))
+            hcol = band == 0 ? "cyan" : "green"
+            for col in range(18):
+                lat = (col - 8.5) * (dist * 0.13)
+                wx = px + cy * dist + rx_v * lat
+                wy = py + sy_v * dist + ry_v * lat
+                wz = 6.0 + 2.4 * sin((wx * 0.06 + wy * 0.04) * 57.29578) + 1.4 * sin((wx * -0.08 + wy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((wx * 0.15 + wy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((wx * 0.26 + wy * 0.22 + 0.8) * 57.29578)
+                dx = wx - px
+                dy = wy - py
+                dz = wz - pz
+                depth = dx * fx + dy * fy + dz * fz
+                if depth > 1.2:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = floor(48 + (side / depth) * focal_x)
+                    sy = floor(15 - (up / depth) * focal_y)
+                    if sx >= 2 && sx <= 91 && sy >= 2 && sy <= 25:
+                        canvas.push({"type":"text","x":sx,"y":sy,"text":glyph + glyph + glyph,"color":hcol})
 
-        # Helper trig for camera forward/right vectors
-        fwd_x = cos(pang)
-        fwd_y = sin(pang)
-        right_x = -fwd_y
-        right_y = fwd_x
-
-        # Project scenery (trees, boulders, watchtower)
+        # Project scenery (distinct oak, pine, boulder, watchtower silhouettes)
         if game.scenery != null:
             for i in range(game.scenery.length):
                 s = game.scenery[i]
-                rx = s.x - px
-                ry = s.y - py
-                depth = rx * fwd_x + ry * fwd_y
-                if depth > 1.2 && depth < 55:
-                    side = rx * right_x + ry * right_y
-                    sx = 48 + floor((side / depth) * 52)
-                    if sx >= 3 && sx <= 90:
-                        sy = clamp(horizon + floor(16 / depth), horizon, 25)
+                dx = s.x - px
+                dy = s.y - py
+                dz = (s.z != null ? s.z : 6.0) - pz
+                depth = dx * fx + dy * fy + dz * fz
+                if depth > 1.2 && depth < 56:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = floor(48 + (side / depth) * focal_x)
+                    sy = floor(15 - (up / depth) * focal_y)
+                    if sx >= 4 && sx <= 88 && sy >= 2 && sy <= 25:
                         if s.model == "watchtower":
-                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 3),"text":"|=|","color":"gray"})
-                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 2),"text":"|#|","color":"gray"})
-                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":"|_|","color":"gray"})
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 3),"text":"|===|","color":"gray"})
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 2),"text":"| # |","color":"gray"})
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 1),"text":"|___|","color":"gray"})
                         else if s.model == "boulder":
-                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"(O)","color":"gray"})
-                        else:
+                            canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"(===)","color":"gray"})
+                        else if s.model == "pine_tree":
                             canvas.push({"type":"text","x":sx,"y":max(2, sy - 2),"text":"^","color":"green"})
                             canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":"/|\\","color":"green"})
                             canvas.push({"type":"text","x":sx,"y":sy,"text":"|","color":"yellow"})
+                        else:
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 2),"text":"(###)","color":"green"})
+                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":"\\|/","color":"green"})
+                            canvas.push({"type":"text","x":sx,"y":sy,"text":"|","color":"yellow"})
 
-        # Project Highland Camp (tent, campfire, chef)
+        # Project Highland Camp (tent, campfire + [CAMP] beacon, chef)
         if game.camp != null:
             for c in range(game.camp.length):
                 item = game.camp[c]
-                rx = item.x - px
-                ry = item.y - py
-                depth = rx * fwd_x + ry * fwd_y
+                dx = item.x - px
+                dy = item.y - py
+                dz = (item.z != null ? item.z : 6.0) - pz
+                depth = dx * fx + dy * fy + dz * fz
                 if depth > 1.0 && depth < 60:
-                    side = rx * right_x + ry * right_y
-                    sx = 48 + floor((side / depth) * 52)
-                    if sx >= 4 && sx <= 88:
-                        sy = clamp(horizon + floor(16 / depth), horizon, 25)
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = floor(48 + (side / depth) * focal_x)
+                    sy = floor(15 - (up / depth) * focal_y)
+                    if sx >= 5 && sx <= 86 && sy >= 2 && sy <= 25:
                         if item.model == "camp_tent":
-                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 2),"text":" /\\ ","color":"yellow"})
-                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 1),"text":"/==\\","color":"red"})
-                            canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"|  |","color":"yellow"})
+                            canvas.push({"type":"text","x":sx - 3,"y":max(2, sy - 2),"text":"  /\\  ","color":"yellow"})
+                            canvas.push({"type":"text","x":sx - 3,"y":max(2, sy - 1),"text":" /==\\ ","color":"red"})
+                            canvas.push({"type":"text","x":sx - 3,"y":sy,"text":"/|  |\\","color":"yellow"})
                         else if item.model == "campfire":
-                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":phase % 6 < 3 ? "(*)" : "(+)","color":"yellow"})
-                            canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"=#=","color":"red"})
+                            canvas.push({"type":"text","x":sx - 3,"y":max(2, sy - 2),"text":"[CAMP]","color":"yellow"})
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 1),"text":phase % 6 < 3 ? "((*))" : "((+))","color":"yellow"})
+                            canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"==#==","color":"red"})
                         else:
-                            canvas.push({"type":"text","x":sx - 1,"y":max(2, sy - 1),"text":"[C]","color":"white"})
+                            canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 1),"text":"[CHEF]","color":"white"})
                             canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"/|\\","color":"yellow"})
 
-        # Project rabbits (alive vs KO)
+        # Project rabbits at exact body center (r.z + 0.45) so crosshair aligns dead-on!
+        aim_locked = false
         if game.rabbits != null && game.rabbit_state != null:
             for i in range(game.rabbits.length):
                 st = game.rabbit_state[i]
                 if st != 2:
                     r = game.rabbits[i]
-                    rx = r.x - px
-                    ry = r.y - py
-                    depth = rx * fwd_x + ry * fwd_y
-                    if depth > 0.8 && depth < 50:
-                        side = rx * right_x + ry * right_y
-                        sx = 48 + floor((side / depth) * 52)
-                        if sx >= 4 && sx <= 88:
-                            sy = clamp(horizon + floor(18 / depth), horizon, 25)
+                    dx = r.x - px
+                    dy = r.y - py
+                    dz = (r.z != null ? r.z : 6.0) + 0.45 - pz
+                    depth = dx * fx + dy * fy + dz * fz
+                    if depth > 0.8 && depth < 52:
+                        side = dx * rx_v + dy * ry_v
+                        up = dx * ux + dy * uy + dz * uz
+                        sx = floor(48 + (side / depth) * focal_x)
+                        sy = floor(15 - (up / depth) * focal_y)
+                        if sx >= 4 && sx <= 88 && sy >= 2 && sy <= 26:
+                            if st == 0 && abs(sx - 48) <= 2 && abs(sy - 15) <= 1:
+                                aim_locked = true
                             if st == 1:
                                 canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"(x_x)","color":"yellow"})
-                            else if depth < 12:
+                            else if depth < 14:
                                 canvas.push({"type":"text","x":sx - 2,"y":max(2, sy - 1),"text":"(\\_/)","color":"white"})
                                 canvas.push({"type":"text","x":sx - 2,"y":sy,"text":"(o.o)","color":"white"})
                             else:
                                 canvas.push({"type":"text","x":sx - 1,"y":sy,"text":"(\\/)","color":"white"})
 
-        # Project flying / stuck arrows
+        # Project flying / stuck arrows using true 3D elevation
         if game.arrows != null && game.arrow_state != null:
             for i in range(game.arrows.length):
                 if game.arrow_state[i] == 1 || game.arrow_state[i] == 2:
                     a = game.arrows[i]
-                    rx = a.x - px
-                    ry = a.y - py
-                    depth = rx * fwd_x + ry * fwd_y
-                    if depth > 0.8 && depth < 50:
-                        side = rx * right_x + ry * right_y
-                        sx = 48 + floor((side / depth) * 52)
-                        if sx >= 3 && sx <= 90:
-                            sy = clamp(horizon + floor(16 / depth), 3, 25)
+                    dx = a.x - px
+                    dy = a.y - py
+                    dz = (a.z != null ? a.z : 6.0) - pz
+                    depth = dx * fx + dy * fy + dz * fz
+                    if depth > 0.8 && depth < 52:
+                        side = dx * rx_v + dy * ry_v
+                        up = dx * ux + dy * uy + dz * uz
+                        sx = floor(48 + (side / depth) * focal_x)
+                        sy = floor(15 - (up / depth) * focal_y)
+                        if sx >= 3 && sx <= 90 && sy >= 2 && sy <= 26:
                             canvas.push({"type":"text","x":sx,"y":sy,"text":game.arrow_state[i] == 1 ? "*" : "/","color":"yellow"})
 
-        # Crosshair at screen center
-        canvas.push({"type":"text","x":47,"y":14,"text":"+","color":"yellow"})
+        # Crosshair centered at exact projection center (48, 15)
+        if aim_locked:
+            canvas.push({"type":"text","x":46,"y":15,"text":"[ + ]","color":"red"})
+        else:
+            canvas.push({"type":"text","x":48,"y":15,"text":"+","color":"yellow"})
+
+        # Bagging & Chef-delivery animated bunny arcs
+        if game.bag_anim != null && game.bag_anim > 0:
+            bt = (24 - game.bag_anim) / 24.0
+            bx = clamp(floor(46 - bt * 34), 4, 86)
+            by = clamp(floor(18 + bt * 7 - sin(bt * 180) * 6), 4, 25)
+            canvas.push({"type":"text","x":bx,"y":by,"text":"(x_x)","color":"yellow"})
+            canvas.push({"type":"text","x":8,"y":25,"text":"[BAG +1]","color":"green"})
+        if game.deliver_anim != null && game.deliver_anim > 0:
+            dt = (36 - game.deliver_anim) / 36.0
+            dx_a = clamp(floor(12 + dt * 36), 4, 86)
+            dy_a = clamp(floor(24 - dt * 10 - sin(dt * 180) * 7), 4, 25)
+            canvas.push({"type":"text","x":dx_a,"y":dy_a,"text":"(\\_/)","color":"white"})
+            canvas.push({"type":"text","x":39,"y":11,"text":">> TO THE CHEF! <<","color":"yellow"})
 
         # First-person longbow + draw tension bar at bottom-right
         charge = game.draw_charge != null ? game.draw_charge : 0

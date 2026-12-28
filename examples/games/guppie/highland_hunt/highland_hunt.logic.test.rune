@@ -61,5 +61,9 @@ run:
     assert state.dancers[2].x >= -2.6
     invoke reset
     assert state.status == "title"
+    assert state.music_started == false
     assert state.rabbits_cooked == 0
     assert state.arrows_left == 12
+    invoke start
+    assert state.status == "playing"
+    assert state.music_started == true

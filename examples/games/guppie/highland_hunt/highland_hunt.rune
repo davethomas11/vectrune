@@ -20,10 +20,11 @@ controls = meadow
 camera = player
 map = highland_sky
 lights = lights
-things = ["terrain", "landmarks", "meadow_flowers", "scenery", "camp", "camp_spit", "embers", "feast_props", "dancers", "rabbits", "rabbits_hop", "rabbits_ko", "arrows", "bow", "nocked_arrow"]
+things = ["terrain", "landmarks", "meadow_flowers", "scenery", "camp", "camp_spit", "embers", "feast_props", "dancers", "rabbits", "rabbits_hop", "rabbits_ko", "arrows", "bow", "nocked_arrow", "bag_bunny", "deliver_bunny"]
 ui = hud
 fov = 68
-alternate_render = {"ascii": "./highland-ascii.rune", "pixel": "./highland-pixel.rune"}
+web_fallback = "./highland-canvas2d.rune"
+alternate_render = {"ascii": "./highland-ascii.rune", "pixel": "./highland-pixel.rune", "pixel3d": "./highland-pixel3d.rune", "sprite2d": "./highland-sprite2d.rune"}
 
 @Controls/meadow
 keys:

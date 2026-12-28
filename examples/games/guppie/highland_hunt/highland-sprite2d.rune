@@ -1,0 +1,431 @@
+# Alternate HD Sprite2D vector renderer for Highland Hunt (Guppie).
+# Renders the title screen, crisp 960x540 first-person Highland meadow + radar,
+# and the warm nighttime camp feast dance scene using Sprite2D vector shapes!
+@App
+name = Highland Hunt Sprite2D
+type = sprite2d
+scene = highland_sprite2d
+resolution = [960, 540]
+tick_rate = 30
+
+@Sprite/crest
+size = [24, 24]
+origin = [12, 12]
+shapes:
+    circle 12 12 10 fill=#ffd95a
+
+@Scene/highland_sprite2d
+logic = artwork
+background = "#26589c"
+layers = [
+    {"type": "shapes", "state": "bg"},
+    {"type": "shapes", "state": "world"},
+    {"type": "shapes", "state": "entities"},
+    {"type": "shapes", "state": "fx"},
+    {"type": "shapes", "state": "hud"}
+]
+
+@Page/highland_sprite2d
+logic = artwork
+view:
+    canvas data-rune-sprite2d=true
+
+@Logic/artwork
+state:
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+    phase = 0
+action start:
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+    phase = 0
+action tick(input):
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+action paint(game):
+    if game.status != "paused":
+        phase = (phase + 1) % 240
+    bg = []
+    world = []
+    entities = []
+    fx = []
+    hud = []
+
+    # =========================================================================
+    # 1. TITLE SCREEN — HD Highland Sky, Rolling Hills, Camp & Hopping Rabbit
+    # =========================================================================
+    if game.status == "title":
+        bg.push({"kind":"rect","x":0,"y":0,"w":960,"h":160,"fill":"#26589c"})
+        bg.push({"kind":"rect","x":0,"y":160,"w":960,"h":140,"fill":"#6da0d4"})
+        bg.push({"kind":"rect","x":0,"y":280,"w":960,"h":260,"fill":"#4a7c38"})
+        # Soft drifting clouds
+        for i in range(5):
+            cx = (i * 210 + phase * 1.2) % 1040 - 40
+            cy = 58 + (i % 2) * 44
+            bg.push({"kind":"ellipse","x":cx,"y":cy,"rx":54,"ry":18,"fill":"#f7f2e6","alpha":0.92})
+            bg.push({"kind":"ellipse","x":cx - 26,"y":cy + 6,"rx":34,"ry":14,"fill":"#f7f2e6","alpha":0.92})
+            bg.push({"kind":"ellipse","x":cx + 28,"y":cy + 6,"rx":36,"ry":14,"fill":"#f7f2e6","alpha":0.92})
+        # Layered highland hills
+        for h in range(7):
+            bg.push({"kind":"ellipse","x":h * 170,"y":295,"rx":150,"ry":58,"fill":"#34632c"})
+            bg.push({"kind":"ellipse","x":h * 165 + 75,"y":318,"rx":140,"ry":48,"fill":"#528c3a"})
+        # Pavilion tent on the left
+        world.push({"kind":"poly","points":[[90,440],[185,310],[280,440]],"fill":"#c93b2b","stroke":"#ffd95a","width":3})
+        world.push({"kind":"poly","points":[[155,440],[185,380],[215,440]],"fill":"#181d22"})
+        world.push({"kind":"rect","x":182,"y":288,"w":6,"h":26,"fill":"#ffd95a"})
+        # Crackling campfire + glow
+        fx.push({"kind":"circle","x":390,"y":425,"r":58 + (phase % 12),"fill":"#ff9638","alpha":0.22,"blend":"lighter"})
+        world.push({"kind":"ellipse","x":390,"y":444,"rx":34,"ry":10,"fill":"#585c63"})
+        world.push({"kind":"poly","points":[[368,440],[390,388 - (phase % 8)],[412,440]],"fill":"#f28b30"})
+        world.push({"kind":"poly","points":[[378,440],[390,404 - (phase % 6)],[402,440]],"fill":"#ffd95a"})
+        # Hopping highland rabbit on the right
+        rx = 780 - (phase % 90) * 1.8
+        ry = 432 - abs(sin(phase * 15)) * 28
+        entities.push({"kind":"ellipse","x":rx,"y":ry,"rx":22,"ry":14,"fill":"#f7f5ee"})
+        entities.push({"kind":"circle","x":rx - 16,"y":ry - 12,"r":11,"fill":"#f7f5ee"})
+        entities.push({"kind":"ellipse","x":rx - 18,"y":ry - 28,"rx":4,"ry":12,"fill":"#f7f5ee"})
+        entities.push({"kind":"ellipse","x":rx - 11,"y":ry - 27,"rx":4,"ry":11,"fill":"#f7f5ee"})
+        entities.push({"kind":"circle","x":rx - 20,"y":ry - 14,"r":2.5,"fill":"#1b2026"})
+
+    # =========================================================================
+    # 2. FEAST VICTORY SCENE — Night Sky, Campfire Glow, Tent, Table & Dancers
+    # =========================================================================
+    else if game.status == "feast":
+        bg.push({"kind":"rect","x":0,"y":0,"w":960,"h":280,"fill":"#101c33"})
+        bg.push({"kind":"rect","x":0,"y":280,"w":960,"h":260,"fill":"#284a22"})
+        for i in range(24):
+            sx = 25 + (i * 41) % 910
+            sy = 20 + (i * 29) % 210
+            bg.push({"kind":"circle","x":sx,"y":sy,"r":(i + floor(phase / 8)) % 3 == 0 ? 2.5 : 1.4,"fill":"#ffd95a","alpha":0.85})
+        # Pavilion tent well to the left
+        world.push({"kind":"poly","points":[[50,430],[150,290],[250,430]],"fill":"#c93b2b","stroke":"#ffd95a","width":3})
+        world.push({"kind":"poly","points":[[122,430],[150,368],[178,430]],"fill":"#14181e"})
+        # Center roaring campfire + warm glow
+        fx.push({"kind":"circle","x":480,"y":390,"r":130 + (phase % 16),"fill":"#ff9638","alpha":0.24,"blend":"lighter"})
+        world.push({"kind":"ellipse","x":480,"y":425,"rx":44,"ry":12,"fill":"#585c63"})
+        world.push({"kind":"poly","points":[[450,420],[480,348 - (phase % 12)],[510,420]],"fill":"#e85a24"})
+        world.push({"kind":"poly","points":[[464,420],[480,370 - (phase % 8)],[496,420]],"fill":"#ffd95a"})
+        # Feast table on the right
+        world.push({"kind":"rect","x":735,"y":395,"w":155,"h":16,"fill":"#6b4423","stroke":"#472c16","width":2})
+        world.push({"kind":"rect","x":750,"y":411,"w":12,"h":30,"fill":"#472c16"})
+        world.push({"kind":"rect","x":862,"y":411,"w":12,"h":30,"fill":"#472c16"})
+        world.push({"kind":"ellipse","x":812,"y":390,"rx":28,"ry":10,"fill":"#f28b30"})
+        # Bouncing Chef near table
+        chop = abs(sin(phase * 12)) * 16
+        entities.push({"kind":"rect","x":668,"y":382 - chop,"w":28,"h":38,"fill":"#f7f5ee"})
+        entities.push({"kind":"circle","x":682,"y":368 - chop,"r":13,"fill":"#e0be96"})
+        entities.push({"kind":"rect","x":666,"y":342 - chop,"w":32,"h":18,"fill":"#f7f5ee"})
+        # 3 dancing villagers orbiting cleanly around the center campfire
+        for d in range(3):
+            ang = phase * 3 + d * 120
+            dx = 480 + cos(ang) * 150
+            dy = 430 + sin(ang) * 42 - abs(sin(phase * 14 + d * 60)) * 18
+            dcol = d == 0 ? "#4ef2ff" : (d == 1 ? "#ff6ec7" : "#65a844")
+            entities.push({"kind":"rect","x":dx - 12,"y":dy - 34,"w":24,"h":34,"fill":dcol})
+            entities.push({"kind":"circle","x":dx,"y":dy - 46,"r":11,"fill":"#e0be96"})
+            entities.push({"kind":"line","x1":dx - 12,"y1":dy - 26,"x2":dx - 26,"y2":dy - 44,"stroke":"#e0be96","width":4})
+            entities.push({"kind":"line","x1":dx + 12,"y1":dy - 26,"x2":dx + 26,"y2":dy - 44,"stroke":"#e0be96","width":4})
+
+    # =========================================================================
+    # 3. PLAYING — True 3D Projected HD Vector View + Rolling Hills + Radar
+    # =========================================================================
+    else if game.status != "title" && game.status != "feast":
+        px = game.player != null ? game.player.x : 0
+        py = game.player != null ? game.player.y : 0
+        pz = game.player != null && game.player.height != null ? game.player.height : 7.8
+        pang = game.player != null ? game.player.angle : 0
+        ppitch = game.player != null ? game.player.pitch : 0
+
+        # Exact camera orthonormal basis matching logic.rune (fov = 68 deg)
+        cy = cos(pang)
+        sy_v = sin(pang)
+        cp = cos(ppitch)
+        sp = sin(ppitch)
+        fwd_x = cy * cp
+        fwd_y = sy_v * cp
+        fwd_z = sp
+        rx_v = -sy_v
+        ry_v = cy
+        ux = -cy * sp
+        uy = -sy_v * sp
+        uz = cp
+        focal = 400.3
+        horizon = clamp(270 + (sp / max(0.25, cp)) * focal, 40, 500)
+
+        # Sky gradient bands & ground plane
+        bg.push({"kind":"rect","x":0,"y":0,"w":960,"h":horizon,"fill":"#245596"})
+        bg.push({"kind":"rect","x":0,"y":max(0, horizon - 115),"w":960,"h":115,"fill":"#7db4de","alpha":0.55})
+        bg.push({"kind":"rect","x":0,"y":max(0, horizon - 38),"w":960,"h":38,"fill":"#d6e6ec","alpha":0.55})
+        bg.push({"kind":"rect","x":0,"y":horizon,"w":960,"h":540 - horizon,"fill":"#3f7031"})
+
+        # Distant highland mountain silhouette scrolling with yaw
+        for m in range(7):
+            mx = ((m * 190 - pang * 3.0) % 1330 + 1330) % 1330 - 160
+            mh = 48 + (m % 3) * 26
+            bg.push({"kind":"poly","points":[[mx - 120,horizon + 4],[mx,horizon - mh],[mx + 120,horizon + 4]],"fill":"#35577a","alpha":0.7})
+
+        # Clouds scrolling with yaw
+        for i in range(5):
+            cx = ((i * 230 - pang * 4.2) % 1080 + 1080) % 1080 - 60
+            cy_c = max(24, horizon - 125 + (i % 2) * 38)
+            bg.push({"kind":"ellipse","x":cx,"y":cy_c,"rx":54,"ry":16,"fill":"#f7f2e6","alpha":0.88})
+            bg.push({"kind":"ellipse","x":cx - 24,"y":cy_c + 5,"rx":32,"ry":12,"fill":"#f7f2e6","alpha":0.82})
+            bg.push({"kind":"ellipse","x":cx + 26,"y":cy_c + 5,"rx":34,"ry":12,"fill":"#f7f2e6","alpha":0.82})
+
+        # True 3D projected rolling highland hills (4 depth bands x 11 columns)
+        for band in range(4):
+            dist = 44 - band * 10
+            hfill = band == 0 ? "#2d5c2a" : (band == 1 ? "#3a7030" : (band == 2 ? "#4c8637" : "#629c3f"))
+            hstroke = band == 0 ? "#234a22" : (band == 1 ? "#2e5c27" : "#3b6e2c")
+            for col in range(11):
+                lat = (col - 5) * (dist * 0.22)
+                wx = px + cy * dist + rx_v * lat
+                wy = py + sy_v * dist + ry_v * lat
+                wz = 6.0 + 2.4 * sin((wx * 0.06 + wy * 0.04) * 57.29578) + 1.4 * sin((wx * -0.08 + wy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((wx * 0.15 + wy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((wx * 0.26 + wy * 0.22 + 0.8) * 57.29578)
+                dx = wx - px
+                dy = wy - py
+                dz = wz - pz
+                depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                if depth > 2.0:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = 480 + (side / depth) * focal
+                    sy = 270 - (up / depth) * focal
+                    if sx >= -160 && sx <= 1120 && sy >= 40 && sy <= 620:
+                        hrx = clamp(1800 / depth, 65, 240)
+                        hry = clamp(540 / depth, 22, 95)
+                        bg.push({"kind":"ellipse","x":sx,"y":sy + hry * 0.5,"rx":hrx,"ry":hry,"fill":hfill,"stroke":hstroke,"width":1.5})
+
+        # Project landmarks (Loch & Stone Arch) and wildflowers
+        if game.landmarks != null:
+            for l in range(game.landmarks.length):
+                lm = game.landmarks[l]
+                if lm.model == "loch" || lm.model == "stone_arch":
+                    dx = lm.x - px
+                    dy = lm.y - py
+                    dz = (lm.z != null ? lm.z : 6.0) - pz
+                    depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                    if depth > 2.0 && depth < 62:
+                        side = dx * rx_v + dy * ry_v
+                        up = dx * ux + dy * uy + dz * uz
+                        sx = 480 + (side / depth) * focal
+                        sy = 270 - (up / depth) * focal
+                        if sx >= -140 && sx <= 1100 && sy >= -40 && sy <= 600:
+                            sc = clamp(280 / depth, 10, 150)
+                            if lm.model == "loch":
+                                bg.push({"kind":"ellipse","x":sx,"y":sy,"rx":sc * 1.4,"ry":sc * 0.35,"fill":"#2e6fa8","stroke":"#8cc4e8","width":2})
+                            else:
+                                world.push({"kind":"rect","x":sx - sc * 0.6,"y":sy - sc * 1.1,"w":sc * 0.25,"h":sc * 1.1,"fill":"#7c8087","stroke":"#4d5057","width":1.5})
+                                world.push({"kind":"rect","x":sx + sc * 0.35,"y":sy - sc * 1.1,"w":sc * 0.25,"h":sc * 1.1,"fill":"#7c8087","stroke":"#4d5057","width":1.5})
+                                world.push({"kind":"rect","x":sx - sc * 0.72,"y":sy - sc * 1.32,"w":sc * 1.44,"h":sc * 0.26,"fill":"#8d9198","stroke":"#4d5057","width":1.5})
+
+        if game.meadow_flowers != null:
+            for f in range(game.meadow_flowers.length):
+                fl = game.meadow_flowers[f]
+                dx = fl.x - px
+                dy = fl.y - py
+                dz = (fl.z != null ? fl.z : 6.0) - pz
+                depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                if depth > 1.2 && depth < 34:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = 480 + (side / depth) * focal
+                    sy = 270 - (up / depth) * focal
+                    if sx >= 0 && sx <= 960 && sy >= 20 && sy <= 540:
+                        sc = clamp(90 / depth, 2, 10)
+                        world.push({"kind":"circle","x":sx - sc,"y":sy - sc * 0.5,"r":sc * 0.45,"fill":"#c686e8"})
+                        world.push({"kind":"circle","x":sx + sc,"y":sy - sc * 0.3,"r":sc * 0.4,"fill":"#ffd95a"})
+
+        # Project scenery (trees, boulders, watchtower) with ground shadows & rich detail
+        if game.scenery != null:
+            for i in range(game.scenery.length):
+                s = game.scenery[i]
+                dx = s.x - px
+                dy = s.y - py
+                dz = (s.z != null ? s.z : 6.0) - pz
+                depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                if depth > 1.2 && depth < 58:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = 480 + (side / depth) * focal
+                    sy = 270 - (up / depth) * focal
+                    if sx >= -100 && sx <= 1060 && sy >= -60 && sy <= 620:
+                        sc = clamp(280 / depth, 8, 140)
+                        world.push({"kind":"ellipse","x":sx,"y":sy,"rx":sc * 0.55,"ry":sc * 0.14,"fill":"#152912","alpha":0.42})
+                        if s.model == "watchtower":
+                            world.push({"kind":"rect","x":sx - sc * 0.45,"y":sy - sc * 1.9,"w":sc * 0.9,"h":sc * 1.9,"fill":"#7a7e85","stroke":"#45484d","width":2})
+                            world.push({"kind":"rect","x":sx - sc * 0.55,"y":sy - sc * 2.15,"w":sc * 1.1,"h":sc * 0.28,"fill":"#8d9199","stroke":"#45484d","width":1.5})
+                            world.push({"kind":"rect","x":sx - sc * 0.08,"y":sy - sc * 1.45,"w":sc * 0.16,"h":sc * 0.32,"fill":"#181d22"})
+                            world.push({"kind":"rect","x":sx - sc * 0.08,"y":sy - sc * 0.85,"w":sc * 0.16,"h":sc * 0.32,"fill":"#181d22"})
+                        else if s.model == "boulder":
+                            world.push({"kind":"ellipse","x":sx,"y":sy - sc * 0.28,"rx":sc * 0.54,"ry":sc * 0.34,"fill":"#70747b","stroke":"#484b52","width":2})
+                            world.push({"kind":"ellipse","x":sx - sc * 0.14,"y":sy - sc * 0.38,"rx":sc * 0.24,"ry":sc * 0.14,"fill":"#9a9ea6","alpha":0.7})
+                        else if s.model == "pine_tree":
+                            world.push({"kind":"rect","x":sx - sc * 0.1,"y":sy - sc * 0.48,"w":sc * 0.2,"h":sc * 0.48,"fill":"#472c16"})
+                            world.push({"kind":"poly","points":[[sx - sc * 0.58,sy - sc * 0.38],[sx,sy - sc * 1.25],[sx + sc * 0.58,sy - sc * 0.38]],"fill":"#234f20","stroke":"#173815","width":1.5})
+                            world.push({"kind":"poly","points":[[sx - sc * 0.46,sy - sc * 0.88],[sx,sy - sc * 1.65],[sx + sc * 0.46,sy - sc * 0.88]],"fill":"#2e6428","stroke":"#1e451a","width":1.5})
+                            world.push({"kind":"poly","points":[[sx - sc * 0.32,sy - sc * 1.32],[sx,sy - sc * 1.98],[sx + sc * 0.32,sy - sc * 1.32]],"fill":"#3f7d34"})
+                        else:
+                            world.push({"kind":"rect","x":sx - sc * 0.13,"y":sy - sc * 0.82,"w":sc * 0.26,"h":sc * 0.82,"fill":"#6b4423","stroke":"#472c16","width":1.5})
+                            world.push({"kind":"circle","x":sx - sc * 0.32,"y":sy - sc * 1.05,"r":sc * 0.42,"fill":"#2e6326"})
+                            world.push({"kind":"circle","x":sx + sc * 0.32,"y":sy - sc * 1.05,"r":sc * 0.42,"fill":"#326b29"})
+                            world.push({"kind":"circle","x":sx,"y":sy - sc * 1.28,"r":sc * 0.52,"fill":"#448236","stroke":"#285721","width":1.5})
+                            world.push({"kind":"circle","x":sx - sc * 0.12,"y":sy - sc * 1.42,"r":sc * 0.22,"fill":"#69a848","alpha":0.7})
+
+        # Project Highland Camp with detailed striped pavilion, flames & chef
+        if game.camp != null:
+            for c in range(game.camp.length):
+                item = game.camp[c]
+                dx = item.x - px
+                dy = item.y - py
+                dz = (item.z != null ? item.z : 6.0) - pz
+                depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                if depth > 1.2 && depth < 60:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = 480 + (side / depth) * focal
+                    sy = 270 - (up / depth) * focal
+                    if sx >= -120 && sx <= 1080 && sy >= -60 && sy <= 620:
+                        sc = clamp(280 / depth, 8, 145)
+                        world.push({"kind":"ellipse","x":sx,"y":sy,"rx":sc * 0.72,"ry":sc * 0.16,"fill":"#152912","alpha":0.42})
+                        if item.model == "camp_tent":
+                            world.push({"kind":"poly","points":[[sx - sc * 0.95,sy],[sx,sy - sc * 1.35],[sx + sc * 0.95,sy]],"fill":"#c93b2b","stroke":"#ffd95a","width":2})
+                            world.push({"kind":"poly","points":[[sx - sc * 0.42,sy],[sx,sy - sc * 1.35],[sx + sc * 0.42,sy]],"fill":"#f5efe0","alpha":0.85})
+                            world.push({"kind":"poly","points":[[sx - sc * 0.26,sy],[sx,sy - sc * 0.58],[sx + sc * 0.26,sy]],"fill":"#181d22"})
+                            world.push({"kind":"line","x1":sx,"y1":sy - sc * 1.35,"x2":sx,"y2":sy - sc * 1.65,"stroke":"#ffd95a","width":2.5})
+                            world.push({"kind":"poly","points":[[sx,sy - sc * 1.65],[sx + sc * 0.3,sy - sc * 1.54],[sx,sy - sc * 1.44]],"fill":"#ffd95a"})
+                        else if item.model == "campfire":
+                            fx.push({"kind":"circle","x":sx,"y":sy - sc * 0.35,"r":sc * 0.85,"fill":"#ff9638","alpha":0.24,"blend":"lighter"})
+                            world.push({"kind":"ellipse","x":sx,"y":sy,"rx":sc * 0.42,"ry":sc * 0.14,"fill":"#585c63","stroke":"#383b40","width":1.5})
+                            world.push({"kind":"poly","points":[[sx - sc * 0.28,sy],[sx,sy - sc * 0.72 - (phase % 6)],[sx + sc * 0.28,sy]],"fill":"#f26b26"})
+                            world.push({"kind":"poly","points":[[sx - sc * 0.16,sy],[sx,sy - sc * 0.48 - (phase % 4)],[sx + sc * 0.16,sy]],"fill":"#ffd95a"})
+                            fx.push({"kind":"circle","x":sx + sin(phase * 12) * sc * 0.15,"y":sy - sc * 0.85 - (phase % 14),"r":max(2, sc * 0.06),"fill":"#ffd95a"})
+                        else:
+                            world.push({"kind":"rect","x":sx - sc * 0.22,"y":sy - sc * 0.72,"w":sc * 0.44,"h":sc * 0.72,"fill":"#f7f5ee","stroke":"#cfc9ba","width":1.5})
+                            world.push({"kind":"circle","x":sx,"y":sy - sc * 0.88,"r":sc * 0.19,"fill":"#e0be96"})
+                            world.push({"kind":"rect","x":sx - sc * 0.24,"y":sy - sc * 1.22,"w":sc * 0.48,"h":sc * 0.26,"fill":"#ffffff","stroke":"#d4d0c5","width":1.5})
+
+        # Project Rabbits with shadow, fluffy tail, pink inner ears & eye
+        aim_locked = false
+        if game.rabbits != null && game.rabbit_state != null:
+            for i in range(game.rabbits.length):
+                st = game.rabbit_state[i]
+                if st != 2:
+                    r = game.rabbits[i]
+                    dx = r.x - px
+                    dy = r.y - py
+                    dz = (r.z != null ? r.z : 6.0) - pz
+                    depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                    if depth > 0.8 && depth < 52:
+                        side = dx * rx_v + dy * ry_v
+                        up = dx * ux + dy * uy + dz * uz
+                        sx = 480 + (side / depth) * focal
+                        sy = 270 - (up / depth) * focal
+                        if sx >= -40 && sx <= 1000 && sy >= -20 && sy <= 580:
+                            sc = clamp(180 / depth, 6, 72)
+                            if st == 0 && abs(sx - 480) <= sc * 0.55 && abs((sy - sc * 0.35) - 270) <= sc * 0.55:
+                                aim_locked = true
+                            entities.push({"kind":"ellipse","x":sx,"y":sy,"rx":sc * 0.45,"ry":sc * 0.12,"fill":"#152912","alpha":0.4})
+                            if st == 1:
+                                entities.push({"kind":"ellipse","x":sx,"y":sy - sc * 0.16,"rx":sc * 0.56,"ry":sc * 0.24,"fill":"#f7f5ee","stroke":"#bfb9aa","width":1.5})
+                                fx.push({"kind":"circle","x":sx - sc * 0.24,"y":sy - sc * 0.52,"r":max(2, sc * 0.1),"fill":"#ffd95a"})
+                                fx.push({"kind":"circle","x":sx + sc * 0.24,"y":sy - sc * 0.52,"r":max(2, sc * 0.1),"fill":"#ffd95a"})
+                            else:
+                                entities.push({"kind":"circle","x":sx + sc * 0.36,"y":sy - sc * 0.28,"r":max(2, sc * 0.14),"fill":"#ffffff"})
+                                entities.push({"kind":"ellipse","x":sx,"y":sy - sc * 0.3,"rx":sc * 0.44,"ry":sc * 0.32,"fill":"#f7f5ee","stroke":"#bfb9aa","width":1.5})
+                                entities.push({"kind":"ellipse","x":sx - sc * 0.15,"y":sy - sc * 0.8,"rx":max(1.8, sc * 0.11),"ry":sc * 0.3,"fill":"#f7f5ee","stroke":"#bfb9aa","width":1})
+                                entities.push({"kind":"ellipse","x":sx + sc * 0.15,"y":sy - sc * 0.8,"rx":max(1.8, sc * 0.11),"ry":sc * 0.3,"fill":"#f7f5ee","stroke":"#bfb9aa","width":1})
+                                if sc >= 14:
+                                    entities.push({"kind":"ellipse","x":sx - sc * 0.15,"y":sy - sc * 0.8,"rx":sc * 0.05,"ry":sc * 0.18,"fill":"#e89aa8"})
+                                    entities.push({"kind":"ellipse","x":sx + sc * 0.15,"y":sy - sc * 0.8,"rx":sc * 0.05,"ry":sc * 0.18,"fill":"#e89aa8"})
+                                    entities.push({"kind":"circle","x":sx - sc * 0.14,"y":sy - sc * 0.38,"r":max(1.5, sc * 0.07),"fill":"#1b2026"})
+
+        # Project Flying / Stuck Arrows with true 3D elevation
+        if game.arrows != null && game.arrow_state != null:
+            for i in range(game.arrows.length):
+                if game.arrow_state[i] == 1 || game.arrow_state[i] == 2:
+                    a = game.arrows[i]
+                    dx = a.x - px
+                    dy = a.y - py
+                    dz = (a.z != null ? a.z : 6.0) - pz
+                    depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                    if depth > 0.8 && depth < 52:
+                        side = dx * rx_v + dy * ry_v
+                        up = dx * ux + dy * uy + dz * uz
+                        sx = 480 + (side / depth) * focal
+                        sy = 270 - (up / depth) * focal
+                        if sx >= 0 && sx <= 960 && sy >= 0 && sy <= 540:
+                            ar = clamp(55 / depth, 2.5, 8)
+                            fx.push({"kind":"line","x1":sx - ar * 1.4,"y1":sy + ar * 0.8,"x2":sx + ar * 1.4,"y2":sy - ar * 0.8,"stroke":"#6b4423","width":2.5})
+                            fx.push({"kind":"circle","x":sx + ar * 1.4,"y":sy - ar * 0.8,"r":max(2, ar * 0.45),"fill":"#ffd95a"})
+
+        # Center reticle + exact aim dot + live draw tension bar underneath
+        charge = game.draw_charge != null ? game.draw_charge : 0
+        pull = charge * 62
+        ret_col = aim_locked ? "#ff4252" : (charge >= 0.95 ? "#58f278" : "#ffd95a")
+        hud.push({"kind":"ring","x":480,"y":270,"r":aim_locked ? 14 : max(7, 13 - charge * 5),"stroke":ret_col,"width":aim_locked ? 3 : 2,"alpha":0.95})
+        hud.push({"kind":"circle","x":480,"y":270,"r":2.2,"fill":ret_col})
+        if charge > 0.02:
+            bar_col = charge >= 0.95 ? "#58f278" : (charge >= 0.5 ? "#ffd95a" : "#ff8b38")
+            hud.push({"kind":"rect","x":440,"y":292,"w":80,"h":7,"fill":"#0b1218","stroke":"#ffffff","width":1,"alpha":0.85})
+            hud.push({"kind":"rect","x":441,"y":293,"w":78 * charge,"h":5,"fill":bar_col})
+
+        # First-person curved oak longbow + V-pulled bowstring + nocked arrow
+        bow_top_x = 768 - charge * 18
+        bow_mid_x = 812 - charge * 8
+        bow_bot_x = 768 - charge * 18
+        nock_x = 768 - pull
+        hud.push({"kind":"line","x1":bow_top_x,"y1":326,"x2":nock_x,"y2":426,"stroke":"#f7f5ee","width":2.2})
+        hud.push({"kind":"line","x1":nock_x,"y1":426,"x2":bow_bot_x,"y2":526,"stroke":"#f7f5ee","width":2.2})
+        hud.push({"kind":"poly","points":[[bow_top_x,326],[bow_mid_x,380],[bow_mid_x + 4,426],[bow_mid_x,472],[bow_bot_x,526]],"stroke":"#6b4423","width":8})
+        hud.push({"kind":"rect","x":bow_mid_x - 3,"y":410,"w":11,"h":32,"fill":"#3a2210"})
+        # Nocked arrow pulling back smoothly with draw_charge
+        arr_tip_x = nock_x + 128
+        hud.push({"kind":"line","x1":nock_x,"y1":426,"x2":arr_tip_x,"y2":426,"stroke":"#c9944a","width":4})
+        hud.push({"kind":"poly","points":[[nock_x,426],[nock_x + 18,417],[nock_x + 12,426],[nock_x + 18,435]],"fill":"#f7f5ee"})
+        hud.push({"kind":"poly","points":[[arr_tip_x - 10,420],[arr_tip_x + 8,426],[arr_tip_x - 10,432]],"fill":charge >= 0.95 ? "#ffd95a" : "#cfd5dc"})
+
+        # Bagging & Chef-delivery animated bunny arcs + satchel HUD toast
+        if game.bag_anim != null && game.bag_anim > 0:
+            bt = (24 - game.bag_anim) / 24.0
+            bx = 480 - bt * 340
+            by = 290 + bt * 170 - sin(bt * 180) * 120
+            bs = max(10, 36 - bt * 24)
+            hud.push({"kind":"ellipse","x":130,"y":472,"rx":36,"ry":26,"fill":"#6b4423","stroke":"#ffd95a","width":3})
+            hud.push({"kind":"ellipse","x":bx,"y":by,"rx":bs,"ry":bs * 0.72,"fill":"#f7f5ee","stroke":"#58f278","width":2})
+            hud.push({"kind":"text","x":130,"y":432,"text":"BAGGED!","size":16,"weight":"bold","align":"center","fill":"#58f278"})
+        if game.deliver_anim != null && game.deliver_anim > 0:
+            dt = (36 - game.deliver_anim) / 36.0
+            dx_a = 130 + dt * 350
+            dy_a = 460 - dt * 190 - sin(dt * 180) * 150
+            ds = 14 + sin(dt * 180) * 24
+            hud.push({"kind":"ellipse","x":130,"y":472,"rx":36,"ry":26,"fill":"#6b4423","stroke":"#ffd95a","width":3})
+            hud.push({"kind":"ellipse","x":dx_a,"y":dy_a,"rx":ds,"ry":ds * 0.75,"fill":"#f7f5ee","stroke":"#ffd95a","width":2})
+            hud.push({"kind":"text","x":480,"y":215,"text":"TO THE CHEF!","size":20,"weight":"bold","align":"center","fill":"#ffd95a"})
+
+        # Top-right HD Highland Radar
+        hud.push({"kind":"rect","x":836,"y":16,"w":108,"h":108,"fill":"#0b1218","stroke":"#ffd95a","width":2,"alpha":0.85})
+        hud.push({"kind":"circle","x":890,"y":70,"r":4,"fill":"#ffd95a"})
+        camp_dx = 0 - px
+        camp_dy = -13 - py
+        camp_f = camp_dx * cy + camp_dy * sy_v
+        camp_r = camp_dx * rx_v + camp_dy * ry_v
+        hud.push({"kind":"circle","x":clamp(890 + camp_r * 1.2, 844, 936),"y":clamp(70 - camp_f * 1.2, 24, 116),"r":5,"fill":"#ff9638"})
+        if game.rabbits != null && game.rabbit_state != null:
+            for i in range(game.rabbits.length):
+                if game.rabbit_state[i] != 2:
+                    r = game.rabbits[i]
+                    rdx = r.x - px
+                    rdy = r.y - py
+                    rf = rdx * cy + rdy * sy_v
+                    rr = rdx * rx_v + rdy * ry_v
+                    hud.push({"kind":"circle","x":clamp(890 + rr * 1.2, 844, 936),"y":clamp(70 - rf * 1.2, 24, 116),"r":3,"fill":"#f7f5ee"})

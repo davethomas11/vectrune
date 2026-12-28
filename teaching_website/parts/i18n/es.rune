@@ -9,6 +9,7 @@ GuppieGuide {
     alternates = "Un juego también puede declarar una alternativa Canvas 2D y otras presentaciones. Pong conecta con ASCII Animator, Pixel, Pixel 3D y otro renderizador GPU, y cambia de vista sin reiniciar la partida."
     metal_link = "Conocer VectorMetal"
     pong_link = "Jugar a Guppie Pong y explorar su código"
+    highland_hunt_link = "Jugar a Highland Hunt en 3D y explorar su código"
     run_title = "Vista previa nativa"
     run = "Desde una copia de Vectrune, ejecuta Pong en una ventana GPU nativa. Usa lógica interpretada y requiere una GPU compatible y un binario de Vectrune compilado con la función guppie-preview predeterminada."
     build_title = "Compilar un juego nativo"
@@ -39,6 +40,22 @@ GuppiePong {
     source_title = "Explorar el código Rune"
     source_text = "La pestaña de código incluye el juego, la lógica, los shaders, la alternativa y los archivos de render. Las pruebas y el README están en GitHub. Ejecuta una vista local o exporta una página autónoma con los botones activados:"
     renderer_source = "Ver el proyecto completo de Pong en GitHub"
+}
+HighlandHunt {
+    title = "Highland Hunt"
+    play = "Jugar a Highland Hunt"
+    description = "Caza conejos saltarines por las colinas escocesas en 3D, guárdalos en tu bolsa, llévalos al chef del campamento para el festín y cambia entre seis vistas en vivo sin reiniciar."
+    try_it = "Haz clic en Start Hunt para apuntar, tensa el arco con clic izquierdo y cambia entre WebGPU 3D, ASCII, Pixel, Pixel 3D, Sprite 2D y Canvas 2D sin reiniciar."
+    standalone = "Abrir Highland Hunt en otra pestaña"
+    renderers_title = "Una cacería 3D, seis renderizadores en vivo"
+    engine_story = "Highland Hunt muestra los nuevos tipos 3D y de audio de Guppie: @GameModel carga modelos 3D glTF/GLB (conejos, árboles, arco, tienda, chef y bailarines) junto a colinas procedurales e iluminación de fogata, mientras @SampledVoice y @PCM impulsan voces muestreadas con PCM para la banda sonora escocesa, todo desde una sola lógica en Rune."
+    renderers = "Cambia en vivo entre WebGPU 3D (Shift+0), ASCII (Shift+1), Pixel (Shift+2), Pixel 3D (Shift+3), Sprite 2D (Shift+4) y Canvas 2D (Shift+5). La partida, el arco, los conejos y la música continúan sin interrupción."
+    controls = "Escritorio: WASD para caminar, Espacio para saltar, ratón para apuntar, mantén clic izquierdo (o F) para tensar el arco y suelta para disparar, M para silenciar, P para pausar, R para reiniciar y Esc para liberar el cursor. Táctil: usa el joystick izquierdo para caminar, arrastra para mirar, mantén DRAW (y arrastra para apuntar) para disparar, y toca JUMP."
+    requirements = "WebGPU 3D requiere un navegador compatible; en otros navegadores se muestran automáticamente las vistas alternativas y Canvas 2D. Haz clic o toca para activar el audio. La interfaz del juego está en inglés."
+    license = "Licencia del juego"
+    source_title = "Explorar el código Rune"
+    source_text = "La pestaña de código incluye la escena 3D, la lógica, la música, la vista Canvas 2D y los cuatro renderizadores alternativos. Ejecuta una vista local o exporta una página autónoma con los selectores activados:"
+    renderer_source = "Ver el proyecto completo de Highland Hunt en GitHub"
 }
 JetpackPost {
     title = "Jetpack Post"

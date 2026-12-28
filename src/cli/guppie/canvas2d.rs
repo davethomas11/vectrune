@@ -23,6 +23,9 @@ struct Shape {
     kind: String,
     x: Number,
     y: Number,
+    z: Option<Number>,
+    #[serde(default)]
+    z_offset: f64,
     width: Option<Number>,
     height: Option<Number>,
     radius: Option<Number>,
@@ -55,10 +58,48 @@ fn font_size() -> f64 {
     16.0
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Terrain {
+    base_height: f64,
+    waves: Vec<[f64; 4]>,
+    #[serde(default = "default_terrain_step")]
+    step: f64,
+    #[serde(default = "default_low_color")]
+    low_color: String,
+    #[serde(default = "default_mid_color")]
+    mid_color: String,
+    #[serde(default = "default_high_color")]
+    high_color: String,
+    #[serde(default = "default_grid_color")]
+    grid_color: String,
+}
+
+fn default_terrain_step() -> f64 {
+    4.5
+}
+fn default_low_color() -> String {
+    "#285a25".into()
+}
+fn default_mid_color() -> String {
+    "#468535".into()
+}
+fn default_high_color() -> String {
+    "#86a642".into()
+}
+fn default_grid_color() -> String {
+    "#8ff27844".into()
+}
+
 #[derive(Serialize)]
 pub(super) struct Canvas {
     width: f64,
     height: f64,
+    origin_x: f64,
+    origin_y: f64,
+    camera: Option<String>,
+    fov: f64,
+    terrain: Option<Terrain>,
     shapes: Vec<Shape>,
 }
 
@@ -102,8 +143,73 @@ pub(super) fn compile(
         "Canvas 2D fallback requires exactly one @Canvas2D section"
     );
     let section = &doc.sections[0];
-    super::fields(section, &["size"], &["draw"])?;
+    super::fields(
+        section,
+        &["size", "origin", "camera", "fov", "terrain"],
+        &["draw"],
+    )?;
     let [width, height] = super::pair(section, "size")?;
+    let camera = if section.kv.contains_key("camera") {
+        Some(super::text(section, "camera")?.to_string())
+    } else {
+        None
+    };
+    let terrain = if let Some(val) = section.kv.get("terrain") {
+        let raw = match val {
+            crate::rune_ast::Value::String(s) => s.clone(),
+            other => serde_json::to_string(other)?,
+        };
+        let t: Terrain = serde_json::from_str(&raw)
+            .with_context(|| format!("invalid Canvas 2D terrain: {raw}"))?;
+        ensure!(
+            t.base_height.is_finite() && t.step.is_finite() && t.step >= 1.0 && t.step <= 20.0,
+            "Canvas 2D terrain requires finite base_height and step in [1, 20]"
+        );
+        ensure!(
+            t.waves.len() <= 8
+                && t.waves
+                    .iter()
+                    .all(|w| w.iter().all(|n| n.is_finite())),
+            "Canvas 2D terrain waves must be at most 8 finite 4-tuples"
+        );
+        Some(t)
+    } else {
+        None
+    };
+    let fov = if let Some(val) = section.kv.get("fov") {
+        let crate::rune_ast::Value::Number(n) = val else {
+            anyhow::bail!("Canvas 2D fov must be a number");
+        };
+        ensure!(n.is_finite() && *n >= 20.0 && *n <= 120.0, "Canvas 2D fov must be in [20, 120]");
+        *n
+    } else {
+        68.0
+    };
+    let [origin_x, origin_y] = if let Some(val) = section.kv.get("origin") {
+        let list = match val {
+            crate::rune_ast::Value::List(list) => list.clone(),
+            crate::rune_ast::Value::String(raw) => serde_json::from_str::<serde_json::Value>(raw)
+                .context("invalid origin array")?
+                .as_array()
+                .context("origin must be an array")?
+                .iter()
+                .map(crate::rune_ast::json_to_ast_value)
+                .collect(),
+            _ => anyhow::bail!("origin must be an array"),
+        };
+        ensure!(list.len() == 2, "origin requires two numbers");
+        let mut out = [0.0; 2];
+        for (slot, item) in out.iter_mut().zip(&list) {
+            let crate::rune_ast::Value::Number(n) = item else {
+                anyhow::bail!("origin requires numbers");
+            };
+            ensure!(n.is_finite(), "origin coordinates must be finite");
+            *slot = *n;
+        }
+        out
+    } else {
+        [0.0, 0.0]
+    };
     ensure!(
         (width / height - f64::from(game_size[0]) / f64::from(game_size[1])).abs() < 1e-6,
         "Canvas 2D and game must have the same aspect ratio"
@@ -129,7 +235,7 @@ pub(super) fn compile(
                     && shape.x2.is_none()
                     && shape.y2.is_none()
             }
-            "circle" | "diamond" => {
+            "circle" | "diamond" | "triangle" => {
                 shape.radius.is_some()
                     && shape.width.is_none()
                     && shape.height.is_none()
@@ -197,6 +303,7 @@ pub(super) fn compile(
         for value in [
             Some(&shape.x),
             Some(&shape.y),
+            shape.z.as_ref(),
             shape.width.as_ref(),
             shape.height.as_ref(),
             shape.radius.as_ref(),
@@ -246,6 +353,11 @@ pub(super) fn compile(
     Ok(Canvas {
         width,
         height,
+        origin_x,
+        origin_y,
+        camera,
+        fov,
+        terrain,
         shapes,
     })
 }

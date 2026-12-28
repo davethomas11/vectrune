@@ -81,6 +81,99 @@ pixels:
     "ggllllllllllllllllllllgg"
     "gggggggggggggggggggggggg"
 
+@Sprite/hill_far
+palette = highland
+size = [24, 8]
+origin = [12, 8]
+pixels:
+    "........nnnnnnnn........"
+    ".....nnnnnnnnnnnnnn....."
+    "...nnnnnssssssssnnnnn..."
+    "..nnnnggggggggggggnnnn.."
+    ".nnnggggggggggggggggnnn."
+    "nnnggggggggggggggggggnnn"
+    "nnggggggggggggggggggggnn"
+    "gggggggggggggggggggggggg"
+
+@Sprite/oak
+palette = highland
+size = [14, 16]
+origin = [7, 16]
+pixels:
+    "....gggggg...."
+    "..ggllllllgg.."
+    ".gllhhllllllg."
+    "gglhhllllllllg"
+    "ggllllllllllgg"
+    "gggllllllllggg"
+    ".gggggggggggg."
+    "..gggggggggg.."
+    ".....dbbd....."
+    ".....dbbd....."
+    ".....dbbd....."
+    ".....dbbd....."
+    ".....dbbd....."
+    ".....dbbd....."
+    "....ddbbdd...."
+    "....dddddd...."
+
+@Sprite/crosshair_lock
+palette = highland
+size = [9, 9]
+origin = [4, 4]
+pixels:
+    "rr.....rr"
+    "r.......r"
+    "....r...."
+    "........."
+    "..r.y.r.."
+    "........."
+    "....r...."
+    "r.......r"
+    "rr.....rr"
+
+@Sprite/bow_drawn
+palette = highland
+size = [14, 18]
+origin = [7, 9]
+pixels:
+    "......bb......"
+    ".......bb....."
+    ".....w..bb...."
+    "....w....bb..."
+    "...w......b..."
+    "..w.......bb.."
+    ".w.........b.."
+    "w..........b.."
+    "wwyyyyyyyyyybb"
+    "w..........b.."
+    ".w.........b.."
+    "..w.......bb.."
+    "...w......b..."
+    "....w....bb..."
+    ".....w..bb...."
+    ".......bb....."
+    "......bb......"
+    ".............."
+
+@Sprite/bar_bg
+palette = highland
+size = [24, 4]
+origin = [12, 2]
+pixels:
+    "wwwwwwwwwwwwwwwwwwwwwwww"
+    "wkkkkkkkkkkkkkkkkkkkkkkw"
+    "wkkkkkkkkkkkkkkkkkkkkkkw"
+    "wwwwwwwwwwwwwwwwwwwwwwww"
+
+@Sprite/bar_fill
+palette = highland
+size = [4, 2]
+origin = [0, 1]
+pixels:
+    "yyyy"
+    "oooo"
+
 # --- Scenery & Camp Sprites ---
 @Sprite/tree
 palette = highland
@@ -471,14 +564,30 @@ action paint(game):
             fx.push({"sprite":"spark","x":156 + ((phase + e * 7) % 10),"y":116 - ((phase + e * 9) % 24)})
 
     # =========================================================================
-    # 3. PLAYING — First-Person 16-bit Perspective + Top-Right Radar + Bow
+    # 3. PLAYING — True 3D Projected 16-bit Perspective + Rolling Hills + Radar
     # =========================================================================
     else if game.status != "title" && game.status != "feast":
         px = game.player != null ? game.player.x : 0
         py = game.player != null ? game.player.y : 0
+        pz = game.player != null && game.player.height != null ? game.player.height : 7.8
         pang = game.player != null ? game.player.angle : 0
         ppitch = game.player != null ? game.player.pitch : 0
-        horizon = clamp(82 + floor(ppitch * 1.1), 40, 128)
+
+        # Exact camera orthonormal basis matching logic.rune (fov = 68 deg)
+        cy = cos(pang)
+        sy_v = sin(pang)
+        cp = cos(ppitch)
+        sp = sin(ppitch)
+        fwd_x = cy * cp
+        fwd_y = sy_v * cp
+        fwd_z = sp
+        rx_v = -sy_v
+        ry_v = cy
+        ux = -cy * sp
+        uy = -sy_v * sp
+        uz = cp
+        focal = 133.4
+        horizon = clamp(floor(90 + (sp / max(0.25, cp)) * focal), 12, 168)
 
         for x in range(10):
             bg.push({"sprite":"sky_band","x":x * 32,"y":max(0, horizon - 48),"scale":3})
@@ -487,76 +596,133 @@ action paint(game):
         for i in range(4):
             cx = ((i * 90 - floor(pang * 1.4)) % 340 + 340) % 340 - 10
             bg.push({"sprite":"cloud","x":cx,"y":max(8, horizon - 42 + (i % 2) * 14),"scale":2})
-        for h in range(8):
-            hx = ((h * 52 - floor(pang * 1.8)) % 380 + 380) % 380 - 30
-            bg.push({"sprite":"hill","x":hx,"y":horizon + 4,"scale":2})
 
-        fwd_x = cos(pang)
-        fwd_y = sin(pang)
-        right_x = -fwd_y
-        right_y = fwd_x
+        # True 3D projected rolling highland hills (3 depth rings x 9 columns)
+        for band in range(3):
+            dist = 36 - band * 11
+            for col in range(9):
+                lat = (col - 4) * (dist * 0.28)
+                wx = px + cy * dist + rx_v * lat
+                wy = py + sy_v * dist + ry_v * lat
+                wz = 6.0 + 2.4 * sin((wx * 0.06 + wy * 0.04) * 57.29578) + 1.4 * sin((wx * -0.08 + wy * 0.10 + 1.2) * 57.29578) + 0.7 * sin((wx * 0.15 + wy * -0.13 + 2.5) * 57.29578) + 0.35 * sin((wx * 0.26 + wy * 0.22 + 0.8) * 57.29578)
+                dx = wx - px
+                dy = wy - py
+                dz = wz - pz
+                depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                if depth > 2.0:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = floor(160 + (side / depth) * focal)
+                    sy = floor(90 - (up / depth) * focal)
+                    if sx >= -30 && sx <= 350 && sy >= 10 && sy <= 190:
+                        bg.push({"sprite":band == 0 ? "hill_far" : "hill","x":sx,"y":sy + 4,"scale":band == 2 ? 3 : 2})
 
-        # Project scenery
+        # Project scenery with distinct oak, pine, boulder, watchtower sprites
         if game.scenery != null:
             for i in range(game.scenery.length):
                 s = game.scenery[i]
-                rx = s.x - px
-                ry = s.y - py
-                depth = rx * fwd_x + ry * fwd_y
-                if depth > 1.5 && depth < 55:
-                    side = rx * right_x + ry * right_y
-                    sx = 160 + floor((side / depth) * 170)
-                    if sx >= -20 && sx <= 340:
-                        sy = clamp(horizon + floor(96 / depth), horizon + 2, 178)
+                dx = s.x - px
+                dy = s.y - py
+                dz = (s.z != null ? s.z : 6.0) - pz
+                depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                if depth > 1.5 && depth < 56:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = floor(160 + (side / depth) * focal)
+                    sy = floor(90 - (up / depth) * focal)
+                    if sx >= -20 && sx <= 340 && sy >= -10 && sy <= 200:
                         sc = depth < 12 ? 3 : (depth < 24 ? 2 : 1)
-                        spr = s.model == "watchtower" ? "tower" : (s.model == "boulder" ? "boulder" : "tree")
+                        spr = s.model == "watchtower" ? "tower" : (s.model == "boulder" ? "boulder" : (s.model == "oak_tree" ? "oak" : "tree"))
                         world.push({"sprite":spr,"x":sx,"y":sy,"scale":sc})
 
-        # Project Camp
+        # Project Camp with true 3D elevation
         if game.camp != null:
             for c in range(game.camp.length):
                 item = game.camp[c]
-                rx = item.x - px
-                ry = item.y - py
-                depth = rx * fwd_x + ry * fwd_y
-                if depth > 1.2 && depth < 55:
-                    side = rx * right_x + ry * right_y
-                    sx = 160 + floor((side / depth) * 170)
-                    if sx >= -20 && sx <= 340:
-                        sy = clamp(horizon + floor(96 / depth), horizon + 2, 178)
+                dx = item.x - px
+                dy = item.y - py
+                dz = (item.z != null ? item.z : 6.0) - pz
+                depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                if depth > 1.2 && depth < 58:
+                    side = dx * rx_v + dy * ry_v
+                    up = dx * ux + dy * uy + dz * uz
+                    sx = floor(160 + (side / depth) * focal)
+                    sy = floor(90 - (up / depth) * focal)
+                    if sx >= -24 && sx <= 344 && sy >= -10 && sy <= 200:
                         sc = depth < 12 ? 3 : (depth < 24 ? 2 : 1)
                         spr = item.model == "camp_tent" ? "tent" : (item.model == "campfire" ? (phase % 8 < 4 ? "campfire_a" : "campfire_b") : "chef")
                         world.push({"sprite":spr,"x":sx,"y":sy,"scale":sc})
 
-        # Project Rabbits
+        # Project Rabbits at exact ground+body center so crosshair aligns!
+        aim_locked = false
         if game.rabbits != null && game.rabbit_state != null:
             for i in range(game.rabbits.length):
                 st = game.rabbit_state[i]
                 if st != 2:
                     r = game.rabbits[i]
-                    rx = r.x - px
-                    ry = r.y - py
-                    depth = rx * fwd_x + ry * fwd_y
-                    if depth > 0.9 && depth < 48:
-                        side = rx * right_x + ry * right_y
-                        sx = 160 + floor((side / depth) * 170)
-                        if sx >= -16 && sx <= 336:
-                            sy = clamp(horizon + floor(100 / depth), horizon + 2, 178)
+                    dx = r.x - px
+                    dy = r.y - py
+                    dz = (r.z != null ? r.z : 6.0) - pz
+                    depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                    if depth > 0.9 && depth < 50:
+                        side = dx * rx_v + dy * ry_v
+                        up = dx * ux + dy * uy + dz * uz
+                        sx = floor(160 + (side / depth) * focal)
+                        sy = floor(90 - (up / depth) * focal)
+                        if sx >= -16 && sx <= 336 && sy >= -10 && sy <= 195:
                             sc = depth < 10 ? 3 : (depth < 20 ? 2 : 1)
+                            if st == 0 && abs(sx - 160) <= 6 * sc && abs((sy - 4 * sc) - 90) <= 6 * sc:
+                                aim_locked = true
                             entities.push({"sprite":st == 1 ? "rabbit_ko" : "rabbit","x":sx,"y":sy,"scale":sc})
 
-        # First-person bow + center crosshair
+        # Project Flying / Stuck Arrows with true 3D elevation
+        if game.arrows != null && game.arrow_state != null:
+            for i in range(game.arrows.length):
+                if game.arrow_state[i] == 1 || game.arrow_state[i] == 2:
+                    a = game.arrows[i]
+                    dx = a.x - px
+                    dy = a.y - py
+                    dz = (a.z != null ? a.z : 6.0) - pz
+                    depth = dx * fwd_x + dy * fwd_y + dz * fwd_z
+                    if depth > 0.8 && depth < 52:
+                        side = dx * rx_v + dy * ry_v
+                        up = dx * ux + dy * uy + dz * uz
+                        sx = floor(160 + (side / depth) * focal)
+                        sy = floor(90 - (up / depth) * focal)
+                        if sx >= 0 && sx <= 320 && sy >= 0 && sy <= 180:
+                            fx.push({"sprite":"spark","x":sx,"y":sy,"scale":depth < 12 ? 2 : 1})
+
+        # First-person bow (switches to drawn sprite) + target-lock crosshair + tension gauge
         charge = game.draw_charge != null ? game.draw_charge : 0
-        hud.push({"sprite":"crosshair","x":160,"y":90})
-        hud.push({"sprite":"bow","x":258 - floor(charge * 12),"y":148 + floor(charge * 4),"scale":2})
+        hud.push({"sprite":aim_locked ? "crosshair_lock" : "crosshair","x":160,"y":90})
+        if charge > 0.05:
+            hud.push({"sprite":"bar_bg","x":160,"y":102})
+            segs = clamp(floor(charge * 5) + 1, 1, 5)
+            for s_i in range(segs):
+                hud.push({"sprite":"bar_fill","x":150 + s_i * 4,"y":102})
+        hud.push({"sprite":charge >= 0.35 ? "bow_drawn" : "bow","x":258 - floor(charge * 16),"y":146 + floor(charge * 4),"scale":2})
+
+        # Bagging & Chef-delivery animated bunny arcs
+        if game.bag_anim != null && game.bag_anim > 0:
+            bt = (24 - game.bag_anim) / 24.0
+            bx = floor(160 - bt * 116)
+            by = floor(105 + bt * 52 - sin(bt * 180) * 42)
+            hud.push({"sprite":"rabbit_ko","x":bx,"y":by,"scale":bt < 0.5 ? 2 : 1})
+            fx.push({"sprite":"spark","x":bx,"y":by - 6})
+        if game.deliver_anim != null && game.deliver_anim > 0:
+            dt = (36 - game.deliver_anim) / 36.0
+            dx_a = floor(44 + dt * 116)
+            dy_a = floor(156 - dt * 66 - sin(dt * 180) * 48)
+            hud.push({"sprite":"rabbit","x":dx_a,"y":dy_a,"scale":2})
+            fx.push({"sprite":"spark","x":dx_a,"y":dy_a - 8})
 
         # Top-right Highland Radar (36x36)
         hud.push({"sprite":"radar_bg","x":278,"y":6})
         hud.push({"sprite":"dot_player","x":296,"y":24})
         camp_dx = 0 - px
         camp_dy = -13 - py
-        camp_f = camp_dx * fwd_x + camp_dy * fwd_y
-        camp_r = camp_dx * right_x + camp_dy * right_y
+        camp_f = camp_dx * cy + camp_dy * sy_v
+        camp_r = camp_dx * rx_v + camp_dy * ry_v
         hud.push({"sprite":"dot_camp","x":clamp(296 + floor(camp_r * 0.45), 281, 311),"y":clamp(24 - floor(camp_f * 0.45), 9, 39)})
         if game.rabbits != null && game.rabbit_state != null:
             for i in range(game.rabbits.length):
@@ -564,6 +730,6 @@ action paint(game):
                     r = game.rabbits[i]
                     rdx = r.x - px
                     rdy = r.y - py
-                    rf = rdx * fwd_x + rdy * fwd_y
-                    rr = rdx * right_x + rdy * right_y
+                    rf = rdx * cy + rdy * sy_v
+                    rr = rdx * rx_v + rdy * ry_v
                     hud.push({"sprite":"dot_rabbit","x":clamp(296 + floor(rr * 0.45), 281, 311),"y":clamp(24 - floor(rf * 0.45), 9, 39)})

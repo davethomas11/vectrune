@@ -83,6 +83,11 @@ title = %i18n.GuppiePong.title% — Vectrune
 description = %i18n.GuppiePong.description%
 image = /assets/rune-logo.png
 
+@SEO/highland-hunt
+title = %i18n.HighlandHunt.title% — Vectrune
+description = %i18n.HighlandHunt.description%
+image = /assets/highland-hunt-cover.png
+
 @SEO/vectraiders
 title = VectRaiders Arcade — Built with Vectrune & Rune-Web
 description = Defend the vector grid in pure retro arcade action built entirely with declarative Rune-Web — featuring a 25fps game loop ticker, 2D collisions, real-time sound synthesizer, and touch controls.

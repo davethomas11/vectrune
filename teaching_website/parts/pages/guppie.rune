@@ -18,6 +18,7 @@ view:
             div .learn-path-links:
                 a .content-link href="{i18n.Common.base_path}experimental/#vectormetal" "%i18n.GuppieGuide.metal_link%"
                 LearnLink route=guppie-pong label="{i18n.GuppieGuide.pong_link}"
+                LearnLink route=highland-hunt label="{i18n.GuppieGuide.highland_hunt_link}"
         section .card .engine-lesson:
             h2 "%i18n.GuppieGuide.run_title%"
             p "%i18n.GuppieGuide.run%"

@@ -83,6 +83,19 @@ state:
     fly_pitch = 0
     fly_life = 0
     fly_bounces = 0
+    aim_x = 0
+    aim_y = 0
+    # Bagging & Chef-delivery animated bunny props (shared across all 6 renderers!)
+    bag_bunny = {"x":0,"y":0,"z":-20,"model":"rabbit_ko","angle":0,"pitch":0,"scale":1.0,"visible":false}
+    bag_anim = 0
+    bag_sx = 0
+    bag_sy = 0
+    bag_sz = 0
+    deliver_bunny = {"x":0,"y":0,"z":-20,"model":"rabbit","angle":0,"pitch":0,"scale":1.0,"visible":false}
+    deliver_anim = 0
+    deliver_sx = 0
+    deliver_sy = 0
+    deliver_sz = 0
     # Medieval highland scenery: 0..9 = oak/pine trees (stick!), 10..14 = boulders/watchtower (bounce!)
     scenery = [{"x":18,"y":14,"z":6,"model":"oak_tree","angle":15,"pitch":0,"scale":1.25},{"x":-16,"y":22,"z":6,"model":"oak_tree","angle":85,"pitch":0,"scale":1.4},{"x":30,"y":-16,"z":6,"model":"oak_tree","angle":200,"pitch":0,"scale":1.3},{"x":-28,"y":-8,"z":6,"model":"oak_tree","angle":130,"pitch":0,"scale":1.35},{"x":12,"y":-28,"z":6,"model":"pine_tree","angle":40,"pitch":0,"scale":1.35},{"x":26,"y":26,"z":6,"model":"pine_tree","angle":110,"pitch":0,"scale":1.5},{"x":-26,"y":14,"z":6,"model":"pine_tree","angle":250,"pitch":0,"scale":1.45},{"x":-12,"y":-26,"z":6,"model":"pine_tree","angle":15,"pitch":0,"scale":1.3},{"x":38,"y":8,"z":6,"model":"pine_tree","angle":75,"pitch":0,"scale":1.55},{"x":-36,"y":-20,"z":6,"model":"pine_tree","angle":190,"pitch":0,"scale":1.4},{"x":12,"y":-5,"z":6,"model":"boulder","angle":25,"pitch":0,"scale":1.15},{"x":-10,"y":11,"z":6,"model":"boulder","angle":140,"pitch":0,"scale":1.3},{"x":24,"y":4,"z":6,"model":"boulder","angle":70,"pitch":0,"scale":1.05},{"x":-22,"y":-18,"z":6,"model":"boulder","angle":220,"pitch":0,"scale":1.25},{"x":42,"y":20,"z":6,"model":"watchtower","angle":215,"pitch":0,"scale":1.15}]
     scenery_radius = [1.05, 1.15, 1.05, 1.1, 0.85, 0.9, 0.9, 0.85, 0.95, 0.9, 1.35, 1.5, 1.25, 1.45, 2.7]
@@ -131,6 +144,9 @@ run:
 
 @Action/meadow/reset
 run:
+    if status == "feast":
+        music.stop
+    music_started = false
     status = "title"
     title_heading = "HIGHLAND HUNT"
     title_subtitle = "A MEDIEVAL ARCHERY & CAMP FEAST EXPEDITION"
@@ -148,6 +164,10 @@ run:
     message = ""
     bow.visible = false
     nocked_arrow.visible = false
+    bag_bunny.visible = false
+    bag_anim = 0
+    deliver_bunny.visible = false
+    deliver_anim = 0
     camp_spit[0].visible = false
     feast_props[0].visible = false
     for d in range(3):
@@ -229,7 +249,7 @@ run:
         crosshair = "+"
         bow.visible = true
         message = "HUNT RABBITS, BAG THEM & BRING THEM TO THE CHEF AT CAMP (SOUTH)!"
-        if !music_started:
+        if !muted:
             music_started = true
             music.play "highland_theme"
         sound.play "rabbit_hit"
@@ -283,6 +303,8 @@ run:
     local sway_y = abs(cos(walk_phase)) * 0.018
     local side_off = 0.34 - draw_charge * 0.08 + sway_x
     local up_off = -0.26 + draw_charge * 0.05 - sway_y
+    aim_x = player.x + cy * (6.0 + draw_charge * 8.0)
+    aim_y = player.y + sy * (6.0 + draw_charge * 8.0)
     bow.x = player.x + fx * dist + rx * side_off + ux * up_off
     bow.y = player.y + fy * dist + ry * side_off + uy * up_off
     bow.z = player.height + fz * dist + uz * up_off
@@ -323,7 +345,26 @@ run:
     fly_x = player.x + cy * 0.9
     fly_y = player.y + sy * 0.9
     fly_z = player.height - 0.12
-    fly_pitch = -player.pitch
+    # Ballistic vertical elevation assist when horizontally lined up on a live rabbit
+    if abs(player.pitch) <= 32:
+        local best_fwd = 29.0
+        local best_vz = fly_vz
+        local found_target = false
+        local hspd = max(0.35, cp * speed)
+        for ri in range(8):
+            if rabbit_state[ri] == 0:
+                local rdx = rabbits[ri].x - fly_x
+                local rdy = rabbits[ri].y - fly_y
+                local fwd = rdx * cy + rdy * sy
+                local lat = abs(-rdx * sy + rdy * cy)
+                if fwd > 1.2 && fwd < best_fwd && lat <= 1.5:
+                    local t = fwd / hspd
+                    best_fwd = fwd
+                    best_vz = clamp((rabbits[ri].z + 0.45 - fly_z) / t + 0.0055 * t, -0.45, 0.55)
+                    found_target = true
+        if found_target:
+            fly_vz = best_vz
+    fly_pitch = -atan2(fly_vz, max(0.01, cp * speed))
     fly_life = 0
     fly_bounces = 0
     arrows[slot].x = fly_x
@@ -383,6 +424,10 @@ run:
     status = "feast"
     bow.visible = false
     nocked_arrow.visible = false
+    bag_bunny.visible = false
+    bag_anim = 0
+    deliver_bunny.visible = false
+    deliver_anim = 0
     crosshair = ""
     camp_spit[0].visible = true
     feast_props[0].visible = true
@@ -638,6 +683,16 @@ run:
                 rabbits_hop[ri].visible = false
                 rabbits_ko[ri].visible = false
                 rabbits_carried += 1
+                # Trigger bagging arc animation from the ground into your satchel!
+                bag_anim = 24
+                bag_sx = rabbits[ri].x
+                bag_sy = rabbits[ri].y
+                bag_sz = rabbits[ri].z
+                bag_bunny.x = bag_sx
+                bag_bunny.y = bag_sy
+                bag_bunny.z = bag_sz
+                bag_bunny.scale = 1.0
+                bag_bunny.visible = true
                 # Also reclaim any arrow stuck in this bunny
                 for a in range(12):
                     if arrow_state[a] == 3 && arrow_target[a] == ri:
@@ -656,11 +711,52 @@ run:
             score = score + rabbits_carried * 150
             rabbits_carried = 0
             camp_spit[0].visible = true
+            # Trigger delivery arc animation pulling bunny from bag to the Chef!
+            deliver_anim = 36
+            deliver_sx = player.x + cos(player.angle) * 0.7
+            deliver_sy = player.y + sin(player.angle) * 0.7
+            deliver_sz = player.height - 0.5
+            deliver_bunny.x = deliver_sx
+            deliver_bunny.y = deliver_sy
+            deliver_bunny.z = deliver_sz
+            deliver_bunny.scale = 0.35
+            deliver_bunny.visible = true
             if rabbits_cooked >= goal_rabbits:
                 call start_feast
                 stop when true
             else:
                 message = "CHEF: SPLENDID CATCH! INTO THE STEW POT! GO HUNT MORE!"
                 sound.play "chef_cook"
+    # Animate bunny leaping into bag
+    if bag_anim > 0:
+        bag_anim -= 1
+        local bt = (24 - bag_anim) / 24.0
+        local btx = player.x + cos(player.angle) * 0.85 - sin(player.angle) * 0.32
+        local bty = player.y + sin(player.angle) * 0.85 + cos(player.angle) * 0.32
+        local btz = player.height - 0.62
+        bag_bunny.x = bag_sx + (btx - bag_sx) * bt
+        bag_bunny.y = bag_sy + (bty - bag_sy) * bt
+        bag_bunny.z = bag_sz + (btz - bag_sz) * bt + sin(bt * 180) * 1.35
+        bag_bunny.angle = bt * 540
+        bag_bunny.scale = max(0.25, 1.0 - bt * 0.75)
+        if bag_anim == 0:
+            bag_bunny.visible = false
+    # Animate bunny pulled from bag and tossed to the Chef
+    if deliver_anim > 0:
+        deliver_anim -= 1
+        local dt = (36 - deliver_anim) / 36.0
+        local dtx = camp[2].x
+        local dty = camp[2].y
+        local dtz = camp[2].z + 1.15
+        deliver_bunny.x = deliver_sx + (dtx - deliver_sx) * dt
+        deliver_bunny.y = deliver_sy + (dty - deliver_sy) * dt
+        deliver_bunny.z = deliver_sz + (dtz - deliver_sz) * dt + sin(dt * 180) * 2.1
+        deliver_bunny.angle = dt * 720
+        deliver_bunny.scale = 0.35 + sin(dt * 180) * 0.65
+        local chef_g = 6.0 + 2.4 * sin((camp[2].x * 0.06 + camp[2].y * 0.04) * 57.29578) + 1.4 * sin((camp[2].x * -0.08 + camp[2].y * 0.10 + 1.2) * 57.29578) + 0.7 * sin((camp[2].x * 0.15 + camp[2].y * -0.13 + 2.5) * 57.29578) + 0.35 * sin((camp[2].x * 0.26 + camp[2].y * 0.22 + 0.8) * 57.29578) - 0.08
+        camp[2].z = chef_g + abs(sin(dt * 540)) * 0.42
+        if deliver_anim == 0:
+            deliver_bunny.visible = false
+            camp[2].z = chef_g
     call update_rabbits
     call update_bow

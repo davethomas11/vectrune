@@ -303,8 +303,14 @@ fn alternate_renders_are_named_validated_and_opt_in() {
         .assert()
         .success();
     let html = String::from_utf8_lossy(&result.get_output().stdout);
-    assert!(html.contains("Use alpha</button>") && html.contains("Use zeta</button>"));
-    assert!(html.find("Use alpha</button>").unwrap() < html.find("Use zeta</button>").unwrap());
+    assert!(
+        html.contains("Use alpha<small>Shift+1</small></button>")
+            && html.contains("Use zeta<small>Shift+2</small></button>")
+    );
+    assert!(
+        html.find("Use alpha<small>Shift+1</small></button>").unwrap()
+            < html.find("Use zeta<small>Shift+2</small></button>").unwrap()
+    );
     for replacement in [
         r#"alternate_render = "./pong-ascii.rune""#,
         r#"alternate_render = {"bad name": "./pong-ascii.rune"}"#,

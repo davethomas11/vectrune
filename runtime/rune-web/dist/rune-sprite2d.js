@@ -18692,6 +18692,7 @@ self.onmessage = (message) => handler.onmessage(message);
   }
 
   // src/sprite2d/index.ts
+  Object.assign(globalThis, { __RuneSprite2DHost: { renderFrame, SpriteCache } });
   var settings;
   function configure(config) {
     settings = config;

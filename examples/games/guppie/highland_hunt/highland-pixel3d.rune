@@ -1,0 +1,337 @@
+# Alternate Pixel 3D voxel renderer for Highland Hunt (Guppie).
+# Tracks the live first-person camera and renders the highland meadow, camp,
+# rabbits, arrows, and feast dance scene in crisp 3D voxel art!
+@App
+type = pixel-3d
+name = Highland Hunt Pixel 3D
+scene = meadow
+resolution = [640, 360]
+tick_rate = 30
+
+@Palette/highland
+colors = {"g":"#3c7a32","l":"#65a844","h":"#8db84e","b":"#6b4423","d":"#472c16","s":"#8a8c91","m":"#585c63","k":"#1b2026","w":"#f7f5ee","r":"#c93b2b","o":"#f28b30","y":"#ffd95a","c":"#e0be96","p":"#a65ec9","t":"#2e6fa8"}
+
+@Model/hh/hill_low
+palette = highland
+unit = 1.0
+blocks:
+    {"from":[-2,-2,-4],"size":[4,4,3],"color":"d"}
+    {"from":[-2,-2,-1],"size":[4,4,1],"color":"g"}
+
+@Model/hh/hill_mid
+palette = highland
+unit = 1.0
+blocks:
+    {"from":[-2,-2,-4],"size":[4,4,3],"color":"b"}
+    {"from":[-2,-2,-1],"size":[4,4,1],"color":"l"}
+
+@Model/hh/hill_high
+palette = highland
+unit = 1.0
+blocks:
+    {"from":[-2,-2,-4],"size":[4,4,3],"color":"m"}
+    {"from":[-2,-2,-1],"size":[4,4,1],"color":"h"}
+
+@Model/hh/hill_far_low
+palette = highland
+unit = 1.0
+blocks:
+    {"from":[-6,-6,-5],"size":[12,12,4],"color":"d"}
+    {"from":[-6,-6,-1],"size":[12,12,1],"color":"g"}
+
+@Model/hh/hill_far_mid
+palette = highland
+unit = 1.0
+blocks:
+    {"from":[-6,-6,-5],"size":[12,12,4],"color":"b"}
+    {"from":[-6,-6,-1],"size":[12,12,1],"color":"l"}
+
+@Model/hh/hill_far_high
+palette = highland
+unit = 1.0
+blocks:
+    {"from":[-6,-6,-5],"size":[12,12,4],"color":"m"}
+    {"from":[-6,-6,-1],"size":[12,12,1],"color":"h"}
+
+@Model/hh/bow
+palette = highland
+unit = 0.06
+blocks:
+    {"from":[0,-1,-9],"size":[2,2,4],"color":"b"}
+    {"from":[1,-1,-5],"size":[2,2,10],"color":"d"}
+    {"from":[0,-1,5],"size":[2,2,4],"color":"b"}
+    {"from":[-1,0,-8],"size":[1,1,16],"color":"w"}
+
+@Model/hh/oak_tree
+palette = highland
+unit = 0.35
+blocks:
+    {"from":[-1,-1,0],"size":[2,2,5],"color":"b"}
+    {"from":[-4,-4,4],"size":[8,8,4],"color":"g"}
+    {"from":[-3,-3,8],"size":[6,6,3],"color":"l"}
+    {"from":[-2,-2,10],"size":[4,4,2],"color":"h"}
+
+@Model/hh/pine_tree
+palette = highland
+unit = 0.35
+blocks:
+    {"from":[-1,-1,0],"size":[2,2,4],"color":"d"}
+    {"from":[-4,-4,3],"size":[8,8,3],"color":"g"}
+    {"from":[-3,-3,6],"size":[6,6,3],"color":"g"}
+    {"from":[-2,-2,9],"size":[4,4,3],"color":"l"}
+    {"from":[-1,-1,12],"size":[2,2,2],"color":"h"}
+
+@Model/hh/boulder
+palette = highland
+unit = 0.32
+blocks:
+    {"from":[-3,-3,0],"size":[6,6,3],"color":"m"}
+    {"from":[-2,-2,3],"size":[4,4,2],"color":"s"}
+
+@Model/hh/watchtower
+palette = highland
+unit = 0.45
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,12],"color":"m"}
+    {"from":[-3,-3,1],"size":[6,6,11],"color":"s"}
+    {"from":[-5,-5,12],"size":[10,10,2],"color":"s"}
+    {"from":[-5,-5,14],"size":[2,2,2],"color":"m"}
+    {"from":[3,-5,14],"size":[2,2,2],"color":"m"}
+    {"from":[-5,3,14],"size":[2,2,2],"color":"m"}
+    {"from":[3,3,14],"size":[2,2,2],"color":"m"}
+
+@Model/hh/camp_tent
+palette = highland
+unit = 0.42
+blocks:
+    {"from":[-6,-6,0],"size":[12,12,5],"color":"r"}
+    {"from":[-5,-5,5],"size":[10,10,2],"color":"y"}
+    {"from":[-4,-4,7],"size":[8,8,2],"color":"r"}
+    {"from":[-2,-2,9],"size":[4,4,2],"color":"w"}
+    {"from":[-1,-1,11],"size":[2,2,2],"color":"y"}
+    {"from":[-2,5,0],"size":[4,2,4],"color":"k"}
+
+@Model/hh/campfire
+palette = highland
+unit = 0.25
+blocks:
+    {"from":[-4,-4,0],"size":[8,8,1],"color":"m"}
+    {"from":[-3,-1,1],"size":[6,2,1],"color":"d"}
+    {"from":[-1,-3,1],"size":[2,6,1],"color":"b"}
+    {"from":[-2,-2,2],"size":[4,4,2],"color":"r"}
+    {"from":[-1,-1,4],"size":[2,2,2],"color":"o"}
+    {"from":[0,0,6],"size":[1,1,2],"color":"y"}
+
+@Model/hh/chef
+palette = highland
+unit = 0.16
+blocks:
+    {"from":[-2,-1,0],"size":[2,2,4],"color":"d"}
+    {"from":[0,-1,0],"size":[2,2,4],"color":"d"}
+    {"from":[-3,-2,4],"size":[6,4,5],"color":"w"}
+    {"from":[-2,-2,9],"size":[4,4,3],"color":"c"}
+    {"from":[-3,-3,12],"size":[6,6,3],"color":"w"}
+
+@Model/hh/feast_table
+palette = highland
+unit = 0.24
+blocks:
+    {"from":[-5,-2,0],"size":[1,1,3],"color":"d"}
+    {"from":[4,-2,0],"size":[1,1,3],"color":"d"}
+    {"from":[-5,1,0],"size":[1,1,3],"color":"d"}
+    {"from":[4,1,0],"size":[1,1,3],"color":"d"}
+    {"from":[-6,-3,3],"size":[12,6,1],"color":"b"}
+    {"from":[-4,-1,4],"size":[3,2,1],"color":"y"}
+    {"from":[1,-1,4],"size":[3,2,1],"color":"o"}
+
+@Model/hh/dancer
+palette = highland
+unit = 0.15
+blocks:
+    {"from":[-2,-1,0],"size":[2,2,4],"color":"g"}
+    {"from":[0,-1,0],"size":[2,2,4],"color":"g"}
+    {"from":[-3,-2,4],"size":[6,4,5],"color":"r"}
+    {"from":[-5,-1,7],"size":[2,2,3],"color":"c"}
+    {"from":[3,-1,7],"size":[2,2,3],"color":"c"}
+    {"from":[-2,-2,9],"size":[4,4,3],"color":"c"}
+    {"from":[-2,-2,12],"size":[4,4,1],"color":"b"}
+
+@Model/hh/rabbit
+palette = highland
+unit = 0.14
+blocks:
+    {"from":[-3,-2,0],"size":[6,4,3],"color":"w"}
+    {"from":[1,-2,3],"size":[3,4,3],"color":"w"}
+    {"from":[2,-2,6],"size":[1,1,3],"color":"w"}
+    {"from":[2,1,6],"size":[1,1,3],"color":"w"}
+    {"from":[-4,-1,1],"size":[1,2,2],"color":"w"}
+
+@Model/hh/rabbit_ko
+palette = highland
+unit = 0.14
+blocks:
+    {"from":[-3,-2,0],"size":[6,4,2],"color":"w"}
+    {"from":[2,-2,1],"size":[3,4,2],"color":"w"}
+    {"from":[2,-1,4],"size":[1,1,1],"color":"y"}
+    {"from":[3,1,4],"size":[1,1,1],"color":"y"}
+
+@Model/hh/arrow
+palette = highland
+unit = 0.12
+blocks:
+    {"from":[-4,0,0],"size":[8,1,1],"color":"b"}
+    {"from":[4,0,0],"size":[2,1,1],"color":"s"}
+    {"from":[-5,-1,0],"size":[2,3,1],"color":"w"}
+
+@Model/hh/ember
+palette = highland
+unit = 0.14
+shapes:
+    {"type":"sphere","center":[0,0,0],"radius":0.7,"color":"y"}
+
+@Model/hh/flower
+palette = highland
+unit = 0.16
+blocks:
+    {"from":[-2,-2,0],"size":[4,4,1],"color":"l"}
+    {"from":[-1,-1,1],"size":[1,1,1],"color":"p"}
+    {"from":[1,0,1],"size":[1,1,1],"color":"y"}
+
+@Model/hh/stone_arch
+palette = highland
+unit = 0.45
+blocks:
+    {"from":[-5,-2,0],"size":[3,4,9],"color":"m"}
+    {"from":[2,-2,0],"size":[3,4,9],"color":"m"}
+    {"from":[-6,-2,9],"size":[12,4,3],"color":"s"}
+
+@Model/hh/camp_fence
+palette = highland
+unit = 0.25
+blocks:
+    {"from":[-5,0,0],"size":[1,1,4],"color":"d"}
+    {"from":[4,0,0],"size":[1,1,4],"color":"d"}
+    {"from":[-5,0,2],"size":[10,1,1],"color":"b"}
+    {"from":[-5,0,3],"size":[10,1,1],"color":"b"}
+
+@Scene/meadow
+logic = artwork
+map = highland_sky
+camera = camera
+things = ["pieces"]
+
+@Map/highland_sky
+sky = {"seed":404,"zenith":"#26589c","horizon":"#d4e3e8","cloud":"#f7f2e6","below":"#4a7c38"}
+legend = {".":{}}
+grid:
+    "..."
+    "..."
+    "..."
+
+@Page/meadow
+logic = artwork
+view:
+    canvas data-rune-pixel-3d=true
+
+@Logic/artwork
+state:
+    camera = {"x":0,"y":0,"height":7.8,"angle":20,"pitch":0}
+    pieces = []
+action start:
+    pieces = []
+action tick(input):
+    pieces = []
+action paint(game):
+    if game.player != null:
+        camera = {"x":game.player.x,"y":game.player.y,"height":game.player.height,"angle":game.player.angle,"pitch":game.player.pitch}
+    pieces = []
+
+    # Near crisp 4-unit blocky voxel hills (±22 units around camera)
+    base_gx = floor(camera.x / 4) * 4
+    base_gy = floor(camera.y / 4) * 4
+    for gx_i in range(11):
+        for gy_i in range(11):
+            tx = base_gx + (gx_i - 5) * 4
+            ty = base_gy + (gy_i - 5) * 4
+            th = 6.0 + 2.4 * sin((tx * 0.06 + ty * 0.04) * 57.29578) + 1.4 * sin((tx * -0.08 + ty * 0.10 + 1.2) * 57.29578) + 0.7 * sin((tx * 0.15 + ty * -0.13 + 2.5) * 57.29578) + 0.35 * sin((tx * 0.26 + ty * 0.22 + 0.8) * 57.29578)
+            tz = floor(th * 2) / 2
+            hm = tz < 5.2 ? "hh/hill_low" : (tz > 7.4 ? "hh/hill_high" : "hh/hill_mid")
+            pieces.push({"model":hm,"x":tx,"y":ty,"z":tz})
+
+    # Far 12-unit macro-hill ring out to ±60 units for long-distance horizon ground
+    far_gx = floor(camera.x / 12) * 12
+    far_gy = floor(camera.y / 12) * 12
+    for fx_i in range(11):
+        for fy_i in range(11):
+            ftx = far_gx + (fx_i - 5) * 12
+            fty = far_gy + (fy_i - 5) * 12
+            if abs(ftx - camera.x) > 19 || abs(fty - camera.y) > 19:
+                fth = 6.0 + 2.4 * sin((ftx * 0.06 + fty * 0.04) * 57.29578) + 1.4 * sin((ftx * -0.08 + fty * 0.10 + 1.2) * 57.29578) + 0.7 * sin((ftx * 0.15 + fty * -0.13 + 2.5) * 57.29578) + 0.35 * sin((ftx * 0.26 + fty * 0.22 + 0.8) * 57.29578)
+                ftz = floor(fth * 2) / 2 - 0.25
+                fhm = ftz < 5.2 ? "hh/hill_far_low" : (ftz > 7.4 ? "hh/hill_far_high" : "hh/hill_far_mid")
+                pieces.push({"model":fhm,"x":ftx,"y":fty,"z":ftz})
+
+    # First-person voxel longbow & nocked arrow
+    if game.bow != null && game.bow.visible == true:
+        pieces.push({"model":"hh/bow","x":game.bow.x,"y":game.bow.y,"z":game.bow.z,"angle":game.bow.angle,"pitch":game.bow.pitch,"scale":game.bow.scale})
+    if game.nocked_arrow != null && game.nocked_arrow.visible == true:
+        pieces.push({"model":"hh/arrow","x":game.nocked_arrow.x,"y":game.nocked_arrow.y,"z":game.nocked_arrow.z,"angle":game.nocked_arrow.angle,"pitch":game.nocked_arrow.pitch,"scale":game.nocked_arrow.scale})
+    if game.bag_bunny != null && game.bag_bunny.visible == true:
+        pieces.push({"model":"hh/rabbit_ko","x":game.bag_bunny.x,"y":game.bag_bunny.y,"z":game.bag_bunny.z,"angle":game.bag_bunny.angle,"scale":game.bag_bunny.scale})
+    if game.deliver_bunny != null && game.deliver_bunny.visible == true:
+        pieces.push({"model":"hh/rabbit","x":game.deliver_bunny.x,"y":game.deliver_bunny.y,"z":game.deliver_bunny.z,"angle":game.deliver_bunny.angle,"scale":game.deliver_bunny.scale})
+
+    if game.scenery != null:
+        for i in range(game.scenery.length):
+            s = game.scenery[i]
+            m = s.model == "watchtower" ? "hh/watchtower" : (s.model == "boulder" ? "hh/boulder" : (s.model == "pine_tree" ? "hh/pine_tree" : "hh/oak_tree"))
+            pieces.push({"model":m,"x":s.x,"y":s.y,"z":s.z,"angle":s.angle,"scale":s.scale})
+
+    if game.camp != null:
+        for c in range(game.camp.length):
+            item = game.camp[c]
+            m = item.model == "camp_tent" ? "hh/camp_tent" : (item.model == "campfire" ? "hh/campfire" : "hh/chef")
+            pieces.push({"model":m,"x":item.x,"y":item.y,"z":item.z,"angle":item.angle,"scale":item.scale})
+
+    if game.landmarks != null:
+        for l in range(game.landmarks.length):
+            lm = game.landmarks[l]
+            if lm.model == "stone_arch":
+                pieces.push({"model":"hh/stone_arch","x":lm.x,"y":lm.y,"z":lm.z,"angle":lm.angle,"scale":lm.scale})
+            else if lm.model == "camp_fence":
+                pieces.push({"model":"hh/camp_fence","x":lm.x,"y":lm.y,"z":lm.z,"angle":lm.angle,"scale":lm.scale})
+
+    if game.meadow_flowers != null:
+        for f in range(game.meadow_flowers.length):
+            fl = game.meadow_flowers[f]
+            pieces.push({"model":"hh/flower","x":fl.x,"y":fl.y,"z":fl.z,"angle":fl.angle,"scale":fl.scale})
+
+    if game.embers != null:
+        for e in range(game.embers.length):
+            em = game.embers[e]
+            pieces.push({"model":"hh/ember","x":em.x,"y":em.y,"z":em.z,"scale":em.scale})
+
+    if game.feast_props != null:
+        for f in range(game.feast_props.length):
+            fp = game.feast_props[f]
+            if fp.visible == true:
+                pieces.push({"model":"hh/feast_table","x":fp.x,"y":fp.y,"z":fp.z,"angle":fp.angle,"scale":fp.scale})
+
+    if game.dancers != null:
+        for d in range(game.dancers.length):
+            dn = game.dancers[d]
+            if dn.visible == true:
+                pieces.push({"model":"hh/dancer","x":dn.x,"y":dn.y,"z":dn.z,"angle":dn.angle,"scale":dn.scale})
+
+    if game.rabbits != null && game.rabbit_state != null:
+        for i in range(game.rabbits.length):
+            st = game.rabbit_state[i]
+            if st != 2:
+                r = game.rabbits[i]
+                pieces.push({"model":st == 1 ? "hh/rabbit_ko" : "hh/rabbit","x":r.x,"y":r.y,"z":r.z,"angle":r.angle,"scale":r.scale})
+
+    if game.arrows != null && game.arrow_state != null:
+        for i in range(game.arrows.length):
+            if game.arrow_state[i] == 1 || game.arrow_state[i] == 2 || game.arrow_state[i] == 3:
+                a = game.arrows[i]
+                pieces.push({"model":"hh/arrow","x":a.x,"y":a.y,"z":a.z,"angle":a.angle,"scale":a.scale})

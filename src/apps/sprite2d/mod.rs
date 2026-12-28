@@ -70,7 +70,7 @@ pub fn compile(doc: &RuneDocument) -> Result<Game> {
     compile_with_runtime(doc, browser_runtime().source)
 }
 
-fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game> {
+pub(crate) fn compile_with_runtime(doc: &RuneDocument, runtime_source: &str) -> Result<Game> {
     use crate::apps::rune_web::{jscodegen::JsCodegen, parser::parse_rune_web_frontend};
 
     let app = doc.get_section("App").context("sprite2d game needs @App")?;

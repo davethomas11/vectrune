@@ -6,6 +6,8 @@ import { Sprite2DEngine } from './engine';
 import { SpriteCache, renderFrame } from './canvas';
 import type { Input, Sprite2DConfig } from './types';
 
+Object.assign(globalThis, { __RuneSprite2DHost: { renderFrame, SpriteCache } });
+
 let settings: Sprite2DConfig;
 export function configure(config: Sprite2DConfig): void {
   settings = config;

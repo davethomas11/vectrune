@@ -1,0 +1,35 @@
+@Component/HighlandHuntPage
+view:
+    div .page .application-guide .space-invaders-page:
+        section .card .showcase-intro:
+            div .section-heading:
+                span .tag .tag-advanced "Guppie"
+                h1 "%i18n.HighlandHunt.title%"
+                p .lead "%i18n.HighlandHunt.description%"
+            p .showcase-try "%i18n.HighlandHunt.try_it%"
+            a .secondary-cta href="/assets/games/highland-hunt/index.html" target=_blank rel=noopener "%i18n.HighlandHunt.standalone%"
+
+        WebExample game=true title="{i18n.HighlandHunt.title}" preview="/assets/games/highland-hunt/index.html" files="{sources ../../../examples/games/guppie/highland_hunt}" show_heading=false
+
+        section .card .guppie-introduction:
+            img .guppie-pie src="/assets/guppie-pie.svg" width=144 height=144 alt=""
+            div:
+                span .tag .tag-advanced "%i18n.GuppiePong.engine_tag%"
+                h2 "%i18n.GuppiePong.engine_title%"
+                p .guppie-name "%i18n.GuppiePong.engine_name%"
+                p "%i18n.HighlandHunt.engine_story%"
+                LearnLink route=game-engines/guppie label="{i18n.GuppieGuide.guide_link}"
+
+        section .card:
+            h2 "%i18n.HighlandHunt.renderers_title%"
+            p "%i18n.HighlandHunt.renderers%"
+            p "%i18n.HighlandHunt.controls%"
+            p "%i18n.HighlandHunt.requirements%"
+            a .content-link href="/assets/games/license.txt" "%i18n.HighlandHunt.license%"
+
+        details .card .showcase-notes:
+            summary "%i18n.HighlandHunt.source_title%"
+            p "%i18n.HighlandHunt.source_text%"
+            a .content-link href="https://github.com/davethomas11/vectrune/tree/main/examples/games/guppie/highland_hunt" "%i18n.HighlandHunt.renderer_source%"
+            CommandBlock code="vectrune examples/games/guppie/highland_hunt/highland_hunt.rune -o web --show-alternate-renders"
+            CommandBlock code="vectrune examples/games/guppie/highland_hunt/highland_hunt.rune -o html --show-alternate-renders > highland_hunt.html"

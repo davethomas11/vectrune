@@ -87,6 +87,7 @@ view:
                     "static"          -> StaticOverviewPage
                     "games"           -> SpaceInvadersPage
                     "guppie-pong"     -> GuppiePongPage
+                    "highland-hunt"   -> HighlandHuntPage
                     "vectraiders"     -> SpaceInvadersPage
                     "space_invaders"  -> SpaceInvadersPage
                     "vectworms"       -> VectWormsPage

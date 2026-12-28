@@ -9,6 +9,7 @@ GuppieGuide {
     alternates = "A game can also declare a Canvas 2D fallback and alternate presentations. Pong connects to ASCII Animator, Pixel, Pixel 3D and a separate GPU renderer, switching views without restarting the match."
     metal_link = "Learn about VectorMetal"
     pong_link = "Play Guppie Pong and browse its source"
+    highland_hunt_link = "Play Highland Hunt in 3D and browse its source"
     run_title = "Preview natively"
     run = "From a Vectrune checkout, run Pong in a native GPU window. This uses interpreted logic and requires a compatible GPU and a Vectrune binary built with the default guppie-preview feature."
     build_title = "Compile a native game"
@@ -39,6 +40,22 @@ GuppiePong {
     source_title = "Explore the Rune source"
     source_text = "The source tab includes the game, its logic, shaders, fallback and alternate renderer files. Tests and the README are available on GitHub. Run a local preview or export a self-contained page with the switches enabled:"
     renderer_source = "Browse the complete Pong project on GitHub"
+}
+HighlandHunt {
+    title = "Highland Hunt"
+    play = "Play Highland Hunt"
+    description = "Hunt leaping rabbits across rolling 3D Scottish highlands, bag your catch, bring it to the camp chef for a campfire feast, and switch between six live renderers on the fly."
+    try_it = "Click Start Hunt to lock aim, draw your bow with Left Click, and switch between WebGPU 3D, ASCII, Pixel, Pixel 3D, Sprite 2D, and Star Fox-style Canvas 2D without restarting."
+    standalone = "Open Highland Hunt in a new tab"
+    renderers_title = "One 3D hunt, six live renderers"
+    engine_story = "Highland Hunt showcases Guppie's new 3D and audio types: @GameModel loads 3D glTF/GLB meshes (rabbits, trees, bow, tent, chef, dancers) alongside procedural rolling hills and dynamic campfire lighting, while @SampledVoice and @PCM power PCM-fed sampled voices for the Scottish highland soundtrack — all driving six live renderers from one shared Rune logic core."
+    renderers = "Switch live between WebGPU 3D (Shift+0), ASCII (Shift+1), Pixel (Shift+2), Pixel 3D (Shift+3), Sprite 2D (Shift+4), and Star Fox-style Canvas 2D (Shift+5). Your hunt, bow draw, bagged rabbits, and music continue seamlessly."
+    controls = "Desktop: WASD to walk, Space to jump, mouse to look, hold Left Click (or F) to draw your bow and release to shoot, M to mute, P to pause, R to reset, Esc to free cursor. Touch: use the left joystick to walk, drag anywhere to look, hold DRAW (and drag to aim while drawing) to loose arrows, and tap JUMP."
+    requirements = "WebGPU 3D requires a WebGPU-capable browser; on other browsers the included alternate renderers and Canvas 2D fallback are available automatically. Click or touch to unlock audio. The game interface is in English."
+    license = "Game license"
+    source_title = "Explore the Rune source"
+    source_text = "The source tab includes the 3D scene, game logic, music, Canvas 2D fallback, and all four alternate renderers. Run a local preview or export a self-contained HTML bundle with renderer switches enabled:"
+    renderer_source = "Browse the complete Highland Hunt project on GitHub"
 }
 JetpackPost {
     title = "Jetpack Post"

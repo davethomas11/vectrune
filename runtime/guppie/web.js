@@ -23,6 +23,7 @@ let workerMs = 0;
 let responses = 0;
 let musicPlaying = false;
 let renderer = 'gpu';
+let webgpuAvailable = !!navigator.gpu;
 let generation = 0;
 let fallbackFrame = 0;
 let asciiWorker;
@@ -96,10 +97,39 @@ function stopAscii() {
   asciiWorker = null;
 }
 
+function setButtonLabel(button, label, slot) {
+  button.textContent = label;
+  if (slot >= 1 && slot <= 9) {
+    const hint = document.createElement('small');
+    hint.textContent = `Shift+${slot}`;
+    button.appendChild(hint);
+  }
+}
+
 function updateButtons() {
-  if (switchButton) switchButton.textContent = renderer === 'fallback' ? 'Use WebGPU' : 'Use Canvas 2D';
+  if (switchButton) {
+    const slot = GAME.alternates.length + 1;
+    if (renderer === 'fallback') {
+      switchButton.hidden = !webgpuAvailable;
+      setButtonLabel(switchButton, 'Use WebGPU', slot);
+    } else {
+      switchButton.hidden = false;
+      setButtonLabel(switchButton, 'Use Canvas 2D', slot);
+    }
+  }
   alternateButtons.forEach((button, index) => {
-    button.textContent = renderer === `ascii-${index}` ? 'Use WebGPU' : `Use ${GAME.alternates[index][0]}`;
+    const isGpuAlt = GAME.alternates[index][1].kind === 'guppie-render';
+    if (!webgpuAvailable && isGpuAlt) {
+      button.hidden = true;
+      return;
+    }
+    if (renderer === `ascii-${index}`) {
+      button.hidden = !webgpuAvailable;
+      setButtonLabel(button, 'Use WebGPU', index + 1);
+    } else {
+      button.hidden = false;
+      setButtonLabel(button, `Use ${GAME.alternates[index][0]}`, index + 1);
+    }
   });
 }
 
@@ -381,8 +411,51 @@ async function start() {
     __RuneGuppieAudio.unlockAudio();
     if (!musicPlaying || !active()) __RuneGuppieAudio.pauseMusic();
   };
+  const toggleFallback = () => {
+    if (stopped || !switchButton) return;
+    if (renderer === 'fallback' && !webgpuAvailable) return;
+    worker.postMessage({ type: 'suspend' });
+    try {
+      if (renderer !== 'fallback') mountFallback();
+      else { dirty = true; mountGpu(); }
+    } catch (error) { fail(error); }
+  };
+  const toggleAlternate = index => {
+    if (stopped || index < 0 || index >= GAME.alternates.length) return;
+    const isGpuAlt = GAME.alternates[index][1].kind === 'guppie-render';
+    if (!webgpuAvailable && isGpuAlt) return;
+    if (renderer === `ascii-${index}` && !webgpuAvailable) return;
+    worker.postMessage({ type: 'suspend' });
+    try {
+      if (renderer === `ascii-${index}`) { dirty = true; mountGpu(); }
+      else if (isGpuAlt) mountGpu(index);
+      else mountAscii(index);
+    } catch (error) { fail(error); }
+  };
   window.addEventListener('keydown', event => {
     if (stopped) return;
+    if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.repeat) {
+      if (event.code === 'Digit0' && renderer !== 'gpu' && webgpuAvailable) {
+        event.preventDefault();
+        worker.postMessage({ type: 'suspend' });
+        try { dirty = true; mountGpu(); } catch (error) { fail(error); }
+        return;
+      }
+      const match = /^Digit([1-9])$/.exec(event.code);
+      if (match) {
+        const index = Number(match[1]) - 1;
+        if (index < GAME.alternates.length) {
+          event.preventDefault();
+          toggleAlternate(index);
+          return;
+        }
+        if (index === GAME.alternates.length && switchButton) {
+          event.preventDefault();
+          toggleFallback();
+          return;
+        }
+      }
+    }
     if (event.target instanceof Element && event.target.closest('[data-guppie-controls]')) return;
     if (keys.has(event.code)) {
       event.preventDefault();
@@ -394,40 +467,290 @@ async function start() {
     if (keys.has(event.code) && !stopped) worker.postMessage({ type: 'up', code: event.code });
   });
   window.addEventListener('pointerdown', () => { if (!stopped) unlockAudio(); });
-  canvas.addEventListener('click', event => {
+  const stage = document.querySelector('main') || canvas;
+  const activeCanvas = () => (!asciiCanvas.hidden ? asciiCanvas : (!fallbackCanvas.hidden ? fallbackCanvas : canvas));
+  const isPointerLocked = () => document.pointerLockElement === stage || document.pointerLockElement === activeCanvas();
+  const is2dFallback = () => renderer === 'fallback' && !GAME.fallback?.camera;
+  stage.addEventListener('click', event => {
     if (stopped || !GAME.scene3d) return;
+    if (event.target instanceof Element && event.target.closest('[data-guppie-controls]')) return;
     unlockAudio();
-    if (document.pointerLockElement !== canvas) {
-      const rect = canvas.getBoundingClientRect();
+    if (is2dFallback() || !isPointerLocked()) {
+      const target = activeCanvas();
+      const rect = target.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         const ux = ((event.clientX - rect.left) / rect.width) * (GAME.size?.[0] || 960);
         const uy = ((event.clientY - rect.top) / rect.height) * (GAME.size?.[1] || 540);
         worker.postMessage({ type: 'ui_click', x: ux, y: uy });
       }
-      canvas.requestPointerLock?.();
-    }
-  });
-  window.addEventListener('mousemove', event => {
-    if (stopped || !GAME.scene3d) return;
-    if (document.pointerLockElement === canvas || (event.buttons & 1)) {
-      if (event.movementX || event.movementY) {
-        worker.postMessage({ type: 'mouse_look', dx: event.movementX, dy: event.movementY });
+      if (!is2dFallback()) {
+        Promise.resolve(stage.requestPointerLock?.()).catch(() => {});
       }
     }
   });
-  canvas.addEventListener('mousedown', event => {
-    if (stopped || event.button !== 0 || document.pointerLockElement !== canvas) return;
+  stage.addEventListener('mousedown', event => {
+    if (stopped || event.button !== 0) return;
+    if (!is2dFallback() && !isPointerLocked()) return;
+    if (event.target instanceof Element && event.target.closest('[data-guppie-controls]')) return;
     if (keys.has('MouseLeft')) {
       unlockAudio();
       worker.postMessage({ type: 'down', code: 'MouseLeft', repeat: false });
+    }
+  });
+  window.addEventListener('mousemove', event => {
+    if (stopped || !GAME.scene3d || is2dFallback()) return;
+    if (isPointerLocked() || (event.buttons & 1)) {
+      if (event.movementX || event.movementY) {
+        worker.postMessage({ type: 'mouse_look', dx: event.movementX, dy: event.movementY });
+      }
     }
   });
   window.addEventListener('mouseup', event => {
     if (stopped || event.button !== 0) return;
     if (keys.has('MouseLeft')) worker.postMessage({ type: 'up', code: 'MouseLeft' });
   });
+  let releaseTouchInputs = () => {};
+  if (GAME.scene3d) {
+    const hasMove = keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD');
+    const shootCode = keys.has('MouseLeft') ? 'MouseLeft' : (keys.has('KeyF') ? 'KeyF' : null);
+    const hasJump = keys.has('Space');
+    if (hasMove || shootCode || hasJump) {
+      const style = document.createElement('style');
+      style.textContent = `
+        main{touch-action:none}
+        .guppie-touch{position:fixed;inset:0;pointer-events:none;display:none;z-index:20;user-select:none;-webkit-user-select:none;touch-action:none}
+        @media (pointer:coarse),(hover:none){.guppie-touch{display:block}}
+        .guppie-touch.is-touch{display:block}
+        .guppie-touch button{pointer-events:auto;touch-action:none;box-sizing:border-box;color:#fff4d6;background:#121e28aa;border:2px solid #f4c85499;font:700 11px ui-monospace,monospace;letter-spacing:.04em;box-shadow:0 2px 12px #0009;user-select:none;-webkit-user-select:none}
+        .guppie-touch .gt-stick{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(54px,env(safe-area-inset-bottom));width:clamp(84px,24vmin,116px);height:clamp(84px,24vmin,116px);border-radius:50%;padding:0;background:radial-gradient(circle,#26404d88,#0c151f88)}
+        .guppie-touch .gt-stick:before{content:'MOVE';position:absolute;left:0;right:0;top:7px;font-size:9px;letter-spacing:1px;color:#d6e4ecaa}
+        .guppie-touch .gt-thumb{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#f4c854aa;border:2px solid #fff3c4;pointer-events:none;will-change:transform}
+        .guppie-touch .gt-shoot{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(56px,env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;background:#8f3224cc;border-color:#ffb482;font-size:11px}
+        .guppie-touch .gt-shoot.active{background:#c4452fee;transform:scale(0.95)}
+        .guppie-touch .gt-jump{position:fixed;right:max(96px,env(safe-area-inset-right));bottom:max(60px,env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;background:#2b5438cc;border-color:#8de89a;font-size:10px}
+        .guppie-touch .gt-top{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:6px;pointer-events:none}
+        .guppie-touch .gt-top button{border-radius:6px;min-height:34px;padding:4px 9px;font-size:10px}
+      `;
+      document.head.appendChild(style);
+      const touchUi = document.createElement('div');
+      touchUi.className = 'guppie-touch';
+      touchUi.setAttribute('data-guppie-controls', 'touch');
+      const parts = [];
+      if (hasMove) parts.push('<button type="button" class="gt-stick" aria-label="Move joystick"><span class="gt-thumb"></span></button>');
+      if (hasJump) parts.push('<button type="button" class="gt-jump" aria-label="Jump">JUMP</button>');
+      if (shootCode) parts.push('<button type="button" class="gt-shoot" aria-label="Hold to draw and aim, release to shoot">DRAW</button>');
+      const topBtns = [];
+      if (keys.has('KeyM')) topBtns.push('<button type="button" data-gt-cmd="KeyM" aria-label="Mute">MUTE</button>');
+      if (keys.has('KeyP')) topBtns.push('<button type="button" data-gt-cmd="KeyP" aria-label="Pause">PAUSE</button>');
+      if (keys.has('KeyR')) topBtns.push('<button type="button" data-gt-cmd="KeyR" aria-label="Reset">RESET</button>');
+      topBtns.push('<button type="button" data-gt-full="1" aria-label="Fullscreen">FULL</button>');
+      parts.push(`<div class="gt-top">${topBtns.join('')}</div>`);
+      touchUi.innerHTML = parts.join('');
+      document.body.appendChild(touchUi);
+      const held = new Set();
+      const setKey = (code, down) => {
+        if (!keys.has(code)) return;
+        if (down && !held.has(code)) {
+          held.add(code);
+          worker.postMessage({ type: 'down', code, repeat: false });
+        } else if (!down && held.has(code)) {
+          held.delete(code);
+          worker.postMessage({ type: 'up', code });
+        }
+      };
+      const stick = touchUi.querySelector('.gt-stick');
+      const thumb = touchUi.querySelector('.gt-thumb');
+      let stickId = null;
+      const resetStick = () => {
+        stickId = null;
+        if (thumb) thumb.style.transform = '';
+        setKey('KeyW', false); setKey('KeyS', false); setKey('KeyA', false); setKey('KeyD', false);
+      };
+      if (stick) {
+        const updateStick = touch => {
+          const rect = stick.getBoundingClientRect();
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.5;
+          const maxR = Math.max(18, rect.width * 0.38);
+          let dx = touch.clientX - cx;
+          let dy = touch.clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+          if (thumb) thumb.style.transform = `translate(${dx}px, ${dy}px)`;
+          const nx = dx / maxR, ny = dy / maxR;
+          setKey('KeyW', ny < -0.24);
+          setKey('KeyS', ny > 0.24);
+          setKey('KeyA', nx < -0.24);
+          setKey('KeyD', nx > 0.24);
+        };
+        stick.addEventListener('touchstart', event => {
+          if (stopped) return;
+          event.preventDefault();
+          touchUi.classList.add('is-touch');
+          unlockAudio();
+          if (stickId === null && event.changedTouches.length) {
+            stickId = event.changedTouches[0].identifier;
+            updateStick(event.changedTouches[0]);
+          }
+        }, { passive: false });
+        stick.addEventListener('touchmove', event => {
+          if (stopped || stickId === null) return;
+          for (const t of event.changedTouches) {
+            if (t.identifier === stickId) { event.preventDefault(); updateStick(t); break; }
+          }
+        }, { passive: false });
+        const endStick = event => {
+          for (const t of event.changedTouches) {
+            if (t.identifier === stickId) { event.preventDefault(); resetStick(); break; }
+          }
+        };
+        stick.addEventListener('touchend', endStick, { passive: false });
+        stick.addEventListener('touchcancel', endStick, { passive: false });
+      }
+      const shootBtn = touchUi.querySelector('.gt-shoot');
+      let shootId = null, shootLastX = 0, shootLastY = 0;
+      const resetShoot = () => {
+        shootId = null;
+        if (shootBtn) shootBtn.classList.remove('active');
+        if (shootCode) setKey(shootCode, false);
+      };
+      if (shootBtn && shootCode) {
+        shootBtn.addEventListener('touchstart', event => {
+          if (stopped) return;
+          event.preventDefault();
+          touchUi.classList.add('is-touch');
+          unlockAudio();
+          if (shootId === null && event.changedTouches.length) {
+            const t = event.changedTouches[0];
+            shootId = t.identifier;
+            shootLastX = t.clientX;
+            shootLastY = t.clientY;
+            shootBtn.classList.add('active');
+            setKey(shootCode, true);
+          }
+        }, { passive: false });
+        shootBtn.addEventListener('touchmove', event => {
+          if (stopped || shootId === null) return;
+          for (const t of event.changedTouches) {
+            if (t.identifier === shootId) {
+              event.preventDefault();
+              const dx = (t.clientX - shootLastX) * 1.45;
+              const dy = (t.clientY - shootLastY) * 1.45;
+              shootLastX = t.clientX; shootLastY = t.clientY;
+              if (dx || dy) worker.postMessage({ type: 'mouse_look', dx, dy });
+              break;
+            }
+          }
+        }, { passive: false });
+        const endShoot = event => {
+          for (const t of event.changedTouches) {
+            if (t.identifier === shootId) { event.preventDefault(); resetShoot(); break; }
+          }
+        };
+        shootBtn.addEventListener('touchend', endShoot, { passive: false });
+        shootBtn.addEventListener('touchcancel', endShoot, { passive: false });
+      }
+      const jumpBtn = touchUi.querySelector('.gt-jump');
+      let jumpId = null;
+      if (jumpBtn) {
+        jumpBtn.addEventListener('touchstart', event => {
+          if (stopped) return;
+          event.preventDefault();
+          touchUi.classList.add('is-touch');
+          unlockAudio();
+          if (jumpId === null && event.changedTouches.length) {
+            jumpId = event.changedTouches[0].identifier;
+            setKey('Space', true);
+          }
+        }, { passive: false });
+        const endJump = event => {
+          for (const t of event.changedTouches) {
+            if (t.identifier === jumpId) { event.preventDefault(); jumpId = null; setKey('Space', false); break; }
+          }
+        };
+        jumpBtn.addEventListener('touchend', endJump, { passive: false });
+        jumpBtn.addEventListener('touchcancel', endJump, { passive: false });
+      }
+      for (const btn of touchUi.querySelectorAll('[data-gt-cmd]')) {
+        const code = btn.getAttribute('data-gt-cmd');
+        btn.addEventListener('click', event => {
+          event.stopPropagation();
+          if (stopped || !code) return;
+          unlockAudio();
+          worker.postMessage({ type: 'down', code, repeat: false });
+          worker.postMessage({ type: 'up', code });
+        });
+      }
+      const fullBtn = touchUi.querySelector('[data-gt-full]');
+      if (fullBtn) {
+        fullBtn.addEventListener('click', event => {
+          event.stopPropagation();
+          if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+          else document.documentElement.requestFullscreen?.().catch(() => {});
+        });
+      }
+      let lookId = null, lookStartX = 0, lookStartY = 0, lookLastX = 0, lookLastY = 0, lookStartTime = 0, lookMoved = false;
+      stage.addEventListener('touchstart', event => {
+        if (stopped) return;
+        touchUi.classList.add('is-touch');
+        if (event.target instanceof Element && event.target.closest('[data-guppie-controls]')) return;
+        unlockAudio();
+        if (lookId === null && event.changedTouches.length) {
+          const t = event.changedTouches[0];
+          lookId = t.identifier;
+          lookStartX = lookLastX = t.clientX;
+          lookStartY = lookLastY = t.clientY;
+          lookStartTime = performance.now();
+          lookMoved = false;
+        }
+      }, { passive: true });
+      stage.addEventListener('touchmove', event => {
+        if (stopped || lookId === null) return;
+        for (const t of event.changedTouches) {
+          if (t.identifier === lookId) {
+            event.preventDefault();
+            const dx = t.clientX - lookLastX;
+            const dy = t.clientY - lookLastY;
+            lookLastX = t.clientX; lookLastY = t.clientY;
+            if (Math.hypot(t.clientX - lookStartX, t.clientY - lookStartY) > 8) lookMoved = true;
+            if (!is2dFallback() && (dx || dy)) {
+              worker.postMessage({ type: 'mouse_look', dx: dx * 1.45, dy: dy * 1.45 });
+            }
+            break;
+          }
+        }
+      }, { passive: false });
+      const endLook = event => {
+        for (const t of event.changedTouches) {
+          if (t.identifier === lookId) {
+            if (!lookMoved && performance.now() - lookStartTime < 320) {
+              const target = activeCanvas();
+              const rect = target.getBoundingClientRect();
+              if (rect.width > 0 && rect.height > 0) {
+                const ux = ((t.clientX - rect.left) / rect.width) * (GAME.size?.[0] || 960);
+                const uy = ((t.clientY - rect.top) / rect.height) * (GAME.size?.[1] || 540);
+                worker.postMessage({ type: 'ui_click', x: ux, y: uy });
+              }
+            }
+            lookId = null;
+            break;
+          }
+        }
+      };
+      stage.addEventListener('touchend', endLook, { passive: true });
+      stage.addEventListener('touchcancel', () => { lookId = null; }, { passive: true });
+      releaseTouchInputs = () => {
+        resetStick();
+        resetShoot();
+        jumpId = null;
+        lookId = null;
+        for (const code of Array.from(held)) setKey(code, false);
+      };
+    }
+  }
   const suspend = () => {
     if (!stopped) {
+      releaseTouchInputs();
       sharedInput?.clear();
       worker.postMessage({ type: 'suspend' });
       __RuneGuppieAudio.pauseMusic();
@@ -577,6 +900,7 @@ async function start() {
   function mountFallback() {
     generation++;
     renderer = 'fallback';
+    if (!GAME.fallback?.camera && document.pointerLockElement) document.exitPointerLock?.();
     setRendererControls(null);
     stopAscii();
     cancelAnimationFrame(fallbackFrame);
@@ -637,6 +961,41 @@ self.onmessage = ({ data }) => {
     __RuneWeb.invoke('paint', [data.state]);
     const result = JSON.parse(__RuneWeb.snapshot());
     self.postMessage({ drawings: result.state[${JSON.stringify(config.canvas)}], ticks: data.ticks });
+  } catch (error) {
+    self.postMessage({ error: String(error && (error.stack || error.message) || error) });
+  }
+};`;
+    } else if (config.kind === 'sprite2d') {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      asciiCanvas.width = Math.round(config.width * dpr);
+      asciiCanvas.height = Math.round(config.height * dpr);
+      asciiCanvas.style.imageRendering = '';
+      const context = asciiCanvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Alternate renderer requires Canvas 2D');
+      let cache = null;
+      draw = data => {
+        if (!cache && data.spriteConfig) {
+          cache = new __RuneSprite2DHost.SpriteCache(data.spriteConfig, dpr);
+        }
+        if (cache && data.drawList) {
+          __RuneSprite2DHost.renderFrame(context, data.drawList, cache, dpr);
+        }
+        asciiCanvas.dataset.tick = String(data.ticks);
+      };
+      source = `${config.program}
+let sentConfig = false;
+self.onmessage = ({ data }) => {
+  try {
+    const game = __RuneSprite2D;
+    game.invoke('paint', [data.state]);
+    game.ticks = data.ticks;
+    const drawList = game.frame();
+    const msg = { drawList, ticks: data.ticks };
+    if (!sentConfig) {
+      msg.spriteConfig = game.config;
+      sentConfig = true;
+    }
+    self.postMessage(msg);
   } catch (error) {
     self.postMessage({ error: String(error && (error.stack || error.message) || error) });
   }
@@ -706,22 +1065,11 @@ self.onmessage = ({ data }) => {
     fallbackFrame = requestAnimationFrame(frame);
   }
   if (switchButton) switchButton.addEventListener('click', () => {
-    if (stopped) return;
-    worker.postMessage({ type: 'suspend' });
-    try {
-      if (renderer !== 'fallback') mountFallback();
-      else { dirty = true; mountGpu(); }
-    } catch (error) { fail(error); }
+    toggleFallback();
     switchButton.blur();
   });
   alternateButtons.forEach((button, index) => button.addEventListener('click', () => {
-    if (stopped) return;
-    worker.postMessage({ type: 'suspend' });
-    try {
-      if (renderer === `ascii-${index}`) { dirty = true; mountGpu(); }
-      else if (GAME.alternates[index][1].kind === 'guppie-render') mountGpu(index);
-      else mountAscii(index);
-    } catch (error) { fail(error); }
+    toggleAlternate(index);
     button.blur();
   }));
   await mountGpu();

@@ -3,6 +3,7 @@ props: [instance]
 view:
     div .game-preview id="game-preview-{instance}" data-rune-memo="{i18n.Common.base_path}" data-game-preview=true role=region aria-label="%i18n.GamePreview.label%":
         div .game-preview-track:
+            GamePreviewSlide route=highland-hunt title="{i18n.HighlandHunt.title}" image=/assets/highland-hunt-cover.png
             GamePreviewSlide route=guppie-pong title="{i18n.GuppiePong.title}" image=/assets/guppie-pong-cover.png
             GamePreviewSlide route=glowtide-aquarium title="{i18n.GlowtideAquarium.title}" image=/assets/glowtide-aquarium-cover.png
             GamePreviewSlide route=neon-circuit title="{i18n.NeonCircuit.title}" image=/assets/neon-circuit-cover.png

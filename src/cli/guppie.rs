@@ -70,6 +70,12 @@ fn pixel3d_runtime() -> RuntimeBundle {
         crate::util::runtime_assets::rune_pixel_3d(),
     )
 }
+fn sprite2d_runtime() -> RuntimeBundle {
+    RuntimeBundle::new(
+        "rune-sprite2d",
+        crate::util::runtime_assets::rune_sprite2d(),
+    )
+}
 
 fn module_url(config: &graphics::config::Config, runtime: Option<(&Path, &str)>) -> Result<String> {
     if let Some((directory, prefix)) = runtime {
@@ -131,13 +137,16 @@ pub fn web_html(
     } else {
         Some(section(doc, "Render", Some(text(scene, "render")?))?)
     };
+    let fallback_owner = render.unwrap_or(scene);
     ensure!(
-        !show_fallback || render.is_some_and(|render| render.kv.contains_key("web_fallback")),
-        "--show-web-fallback requires @Render web_fallback"
+        !show_fallback || fallback_owner.kv.contains_key("web_fallback"),
+        "--show-web-fallback requires @Render or @Scene web_fallback"
     );
-    let fallback = if show_fallback {
+    let include_fallback =
+        show_fallback || (show_alternates && fallback_owner.kv.contains_key("web_fallback"));
+    let fallback = if include_fallback {
         Some(canvas2d::compile(
-            render.expect("fallback validated"),
+            fallback_owner,
             source,
             &logic,
             [config.window.width, config.window.height],
@@ -356,7 +365,7 @@ pub fn web_html(
     let html = format!(
         r#"<!doctype html>
 <html lang="en" data-rune-game-state="loading"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title><style>html,body{{margin:0;width:100%;height:100%;background:#040e11;color:#e6f4f2;font:16px system-ui}}main{{position:relative;width:100%;height:100%;overflow:hidden}}canvas{{display:block;width:100%;height:100%}}[data-guppie-ui]{{position:absolute;transform-origin:top left;pointer-events:none}}[hidden]{{display:none!important}}[data-guppie-error]{{padding:1rem}}[data-guppie-fps]{{position:absolute;right:1rem;top:1rem;color:#a9efff;font:12px monospace;pointer-events:none}}[data-guppie-control-hint]{{position:absolute;left:1rem;bottom:1rem;z-index:2;padding:.4rem;background:#102936;color:white;border-radius:.3rem;font-size:.8rem;pointer-events:none}}[data-guppie-controls]{{position:absolute;right:1rem;bottom:1rem;z-index:2;display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}}[data-guppie-controls] button{{padding:.55rem .8rem;background:#102936;color:white;border:1px solid #50dfff;border-radius:.4rem;cursor:pointer}}@media(pointer:coarse),(hover:none){{[data-guppie-controls]{{max-width:calc(100% - 96px);flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;touch-action:pan-x}}[data-guppie-controls] button{{flex:none;white-space:nowrap}}}}</style></head>
+<title>{title}</title><style>html,body{{margin:0;width:100%;height:100%;background:#040e11;color:#e6f4f2;font:16px system-ui}}main{{position:relative;width:100%;height:100%;overflow:hidden}}canvas{{display:block;width:100%;height:100%}}[data-guppie-ui]{{position:absolute;transform-origin:top left;pointer-events:none}}[hidden]{{display:none!important}}[data-guppie-error]{{padding:1rem}}[data-guppie-fps]{{position:absolute;right:1rem;top:1rem;color:#a9efff;font:12px monospace;pointer-events:none}}[data-guppie-control-hint]{{position:absolute;left:1rem;bottom:1rem;z-index:2;padding:.4rem;background:#102936;color:white;border-radius:.3rem;font-size:.8rem;pointer-events:none}}[data-guppie-controls]{{position:absolute;right:1rem;bottom:1rem;z-index:2;display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end}}[data-guppie-controls] button{{padding:.55rem .8rem;background:#102936;color:white;border:1px solid #50dfff;border-radius:.4rem;cursor:pointer}}[data-guppie-controls] button small{{opacity:.72;font-size:.72em;margin-left:.35rem}}@media(pointer:coarse),(hover:none){{[data-guppie-controls]{{max-width:calc(100% - 96px);flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;touch-action:pan-x}}[data-guppie-controls] button{{flex:none;white-space:nowrap}}}}</style></head>
 <body><main><canvas data-guppie-canvas aria-label="{title}"></canvas><canvas data-guppie-fallback-canvas aria-label="{title}" hidden></canvas><canvas data-guppie-ascii-canvas aria-label="{title} alternate display" hidden></canvas><canvas data-guppie-input tabindex="-1" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none"></canvas><div data-guppie-ui></div><div data-guppie-fps hidden></div><div data-guppie-control-hint hidden></div><div data-guppie-error hidden role="alert">Unable to start Guppie.<p data-guppie-status></p></div>{controls}</main>
 <script src="{audio}"></script>
 {input}
@@ -372,24 +381,44 @@ pub fn web_html(
         },
         module = serde_json::to_string(&module)?.replace('<', "\\u003c"),
         worker = crate::util::base64::encode_standard(worker_program.as_bytes()),
-        ascii = if alternates
-            .iter()
-            .any(|(_, config)| config["kind"] == "ascii")
-        {
-            format!("<script src=\"{}\"></script>", script_url(&ASCII_BROWSER)?)
-        } else {
-            String::new()
-        },
-        controls = if show_fallback || !alternates.is_empty() {
-            let mut buttons = String::new();
-            if show_fallback {
-                buttons
-                    .push_str("<button data-guppie-switch type=\"button\">Use Canvas 2D</button>");
+        ascii = {
+            let mut scripts = String::new();
+            if alternates.iter().any(|(_, config)| config["kind"] == "ascii") {
+                scripts.push_str(&format!(
+                    "<script src=\"{}\"></script>",
+                    script_url(&ASCII_BROWSER)?
+                ));
             }
+            if alternates.iter().any(|(_, config)| config["kind"] == "sprite2d") {
+                scripts.push_str(&format!(
+                    "<script src=\"{}\"></script>",
+                    script_url(&sprite2d_runtime())?
+                ));
+            }
+            scripts
+        },
+        controls = if include_fallback || !alternates.is_empty() {
+            let mut buttons = String::new();
             for (index, (name, _)) in alternates.iter().enumerate() {
+                let badge = if index < 9 {
+                    format!("<small>Shift+{}</small>", index + 1)
+                } else {
+                    String::new()
+                };
                 buttons.push_str(&format!(
-                    "<button data-guppie-alternate=\"{index}\" type=\"button\">Use {}</button>",
+                    "<button data-guppie-alternate=\"{index}\" type=\"button\">Use {}{badge}</button>",
                     crate::apps::rune_web::html_escape(name)
+                ));
+            }
+            if include_fallback {
+                let slot = alternates.len() + 1;
+                let badge = if slot <= 9 {
+                    format!("<small>Shift+{slot}</small>")
+                } else {
+                    String::new()
+                };
+                buttons.push_str(&format!(
+                    "<button data-guppie-switch type=\"button\">Use Canvas 2D{badge}</button>"
                 ));
             }
             format!("<div data-guppie-controls>{buttons}</div>")
@@ -416,8 +445,9 @@ fn compile_alternate(
         kind.eq_ignore_ascii_case("ascii-animator")
             || kind == "pixel"
             || kind == "pixel-3d"
+            || kind == "sprite2d"
             || kind == "guppie-render",
-        "alternate render type must be ascii-animator, pixel, pixel-3d, or guppie-render"
+        "alternate render type must be ascii-animator, pixel, pixel-3d, sprite2d, or guppie-render"
     );
     let scene_name = text(app, "scene")?;
     if kind == "guppie-render" {
@@ -549,6 +579,13 @@ fn compile_alternate(
             crate::apps::pixel::compile(doc)?
         };
         (game.width, game.height, game.script)
+    } else if kind == "sprite2d" {
+        let game = if runtime.is_some() {
+            crate::apps::sprite2d::compile_with_runtime(doc, "")?
+        } else {
+            crate::apps::sprite2d::compile(doc)?
+        };
+        (game.width, game.height, game.script)
     } else {
         let game = if runtime.is_some() {
             crate::apps::pixel3d::compile_with_runtime(doc, "")?
@@ -575,6 +612,8 @@ fn compile_alternate(
         .map(|(directory, prefix)| {
             if kind == "pixel" {
                 pixel_runtime().publish(directory, prefix)
+            } else if kind == "sprite2d" {
+                sprite2d_runtime().publish(directory, prefix)
             } else {
                 pixel3d_runtime().publish(directory, prefix)
             }
@@ -1295,7 +1334,7 @@ fn compile(
         scene,
         if is_3d {
             &[
-                "logic", "controls", "camera", "things", "lights", "enhanced_lighting", "fov", "ui", "world", "map", "persistence", "tick", "alternate_render",
+                "logic", "controls", "camera", "things", "lights", "enhanced_lighting", "fov", "ui", "world", "map", "persistence", "tick", "alternate_render", "web_fallback",
             ]
         } else {
             &["logic", "controls", "camera", "render", "ui", "persistence", "tick"]

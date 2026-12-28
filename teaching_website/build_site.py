@@ -301,6 +301,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     projects = studio["site_projects"](binary)
     project_exports = {}
     game_entries = [("guppie-pong", "guppie/pong/pong.rune"),
+                        ("highland-hunt", "guppie/highland_hunt/highland_hunt.rune"),
                         ("vectraiders", "rune-web/space_invaders/space_invaders.rune"),
                         ("vectworms", "rune-web/vectworms/vectworms.rune"),
                         ("tic-tac-toe", "rune-web/tic_tac_toe/tic_tac_toe.rune"),
@@ -325,7 +326,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
         game = games / slug
         game.mkdir(parents=True, exist_ok=True)
         options = ([*game_runtime_flags, "--show-web-fallback", "--show-alternate-renders"]
-                   if slug == "guppie-pong" else game_runtime_flags)
+                   if slug in {"guppie-pong", "highland-hunt"} else game_runtime_flags)
         if slug in projects:
             if (SITE.parent / "examples/games" / entry).resolve() != projects[slug][1]:
                 raise ValueError(f"SideMap project conflicts with game {slug}")
@@ -336,9 +337,11 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
         )
         if slug == "guppie-pong" and not all(f"Use {name}" in result.stdout for name in ("Canvas 2D", "ascii", "gpu3d", "pixel", "pixel3d")):
             raise RuntimeError(f"{binary} did not compile Guppie Pong's renderer switches.")
+        if slug == "highland-hunt" and not all(f"Use {name}" in result.stdout for name in ("Canvas 2D", "ascii", "pixel", "pixel3d", "sprite2d")):
+            raise RuntimeError(f"{binary} did not compile Highland Hunt's renderer switches.")
         if slug in projects:
             project_exports[slug] = (projects[slug][0], result.stdout)
-        elif slug not in {"guppie-pong", "vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
+        elif slug not in {"guppie-pong", "highland-hunt", "vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
             raise RuntimeError(f"{binary} did not compile {slug}'s @Controls profile. "
                                "Build the compiler from this checkout (omit --binary).")
         html = starfall_web_app(result.stdout, game) if slug == 'starfall' else result.stdout

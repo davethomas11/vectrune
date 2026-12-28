@@ -120,6 +120,7 @@ view:
                         div .nav-group:
                             h3 "Guppie"
                             a .nav-link href="{i18n.Common.base_path}guppie-pong" data-route-link=true aria-current="{activePage == 'guppie-pong' ? 'page' : 'false'}" click="navigate('guppie-pong')" "%i18n.GuppiePong.title%"
+                            a .nav-link href="{i18n.Common.base_path}highland-hunt" data-route-link=true aria-current="{activePage == 'highland-hunt' ? 'page' : 'false'}" click="navigate('highland-hunt')" "%i18n.HighlandHunt.title%"
                             h3 "Rune-Web"
                             a .nav-link href="{i18n.Common.base_path}games" data-route-link=true aria-current="{activePage == 'games' or activePage == 'vectraiders' or activePage == 'space_invaders' ? 'page' : 'false'}" click="navigate('games')" "%i18n.Nav.vectraiders%"
                             a .nav-link href="{i18n.Common.base_path}vectworms" data-route-link=true aria-current="{activePage == 'vectworms' ? 'page' : 'false'}" click="navigate('vectworms')" "%i18n.Nav.vectworms%"

@@ -49,6 +49,9 @@ view:
                         a .showcase-tile href="{i18n.Common.base_path}dog-walker" data-route-link=true click="navigate('dog-walker')":
                             img src=/assets/dog-walker-cover.png width=640 height=400 alt="" decoding=async loading=lazy
                             strong "%i18n.DogWalker.play%"
+                        a .showcase-tile href="{i18n.Common.base_path}highland-hunt" data-route-link=true click="navigate('highland-hunt')":
+                            img src=/assets/highland-hunt-cover.png width=640 height=400 alt="" decoding=async loading=lazy
+                            strong "%i18n.HighlandHunt.play%"
                         a .showcase-tile href="{i18n.Common.base_path}guppie-pong" data-route-link=true click="navigate('guppie-pong')":
                             img src=/assets/guppie-pong-cover.png width=640 height=400 alt="" decoding=async loading=lazy
                             strong "%i18n.GuppiePong.play%"
