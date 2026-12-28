@@ -256,7 +256,7 @@ fn custom_canvas_imports_and_document_export_work_without_a_terminal() {
 fn runaway_actions_are_interrupted() {
     let source = SIMPLE.replace(
         "    ticks += 1",
-        "    for i in range(0, 1000000):\n        ticks += 1",
+        "    for i in range(0, 10000):\n        for j in range(0, 10000):\n            ticks += 1",
     );
     let mut game = engine(&source);
     let start = std::time::Instant::now();

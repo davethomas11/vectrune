@@ -37,7 +37,7 @@ COPY native ./native
 COPY runtime ./runtime
 COPY --from=rune-web-builder /src/runtime/rune-web/dist ./runtime/rune-web/dist
 
-RUN touch src/main.rs src/lib.rs \
+RUN touch build.rs src/main.rs src/lib.rs \
     && cargo build --release --no-default-features --bin vectrune \
     && strip target/release/vectrune
 

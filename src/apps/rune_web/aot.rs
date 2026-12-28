@@ -637,8 +637,31 @@ fn tokenize_expr(src: &str) -> Option<Vec<Tok>> {
             let mut closed = false;
             while i < chars.len() {
                 if chars[i] == '\\' && i + 1 < chars.len() {
-                    buf.push(chars[i + 1]);
-                    i += 2;
+                    match chars[i + 1] {
+                        'n' => { buf.push('\n'); i += 2; }
+                        'r' => { buf.push('\r'); i += 2; }
+                        't' => { buf.push('\t'); i += 2; }
+                        '0' => { buf.push('\0'); i += 2; }
+                        '\\' => { buf.push('\\'); i += 2; }
+                        '"' => { buf.push('"'); i += 2; }
+                        '\'' => { buf.push('\''); i += 2; }
+                        '/' => { buf.push('/'); i += 2; }
+                        'u' if i + 5 < chars.len() => {
+                            let hex: String = chars[i + 2..i + 6].iter().collect();
+                            let code = u32::from_str_radix(&hex, 16).ok()?;
+                            let ch = char::from_u32(code)?;
+                            buf.push(ch);
+                            i += 6;
+                        }
+                        'x' if i + 3 < chars.len() => {
+                            let hex: String = chars[i + 2..i + 4].iter().collect();
+                            let code = u32::from_str_radix(&hex, 16).ok()?;
+                            let ch = char::from_u32(code)?;
+                            buf.push(ch);
+                            i += 4;
+                        }
+                        _ => return None,
+                    }
                 } else if chars[i] == q {
                     closed = true;
                     i += 1;
