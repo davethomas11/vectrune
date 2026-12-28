@@ -112,7 +112,7 @@ jobs:
 
       - name: Install cargo-zigbuild
         if: contains(matrix.platform.target, 'linux')
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
 
       - name: Build Linux audio dependency
         if: contains(matrix.platform.target, 'linux')
