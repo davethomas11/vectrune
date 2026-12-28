@@ -118,7 +118,7 @@ class ManPageTests(unittest.TestCase):
         self.assertNotIn('export ALSA_STATIC=1', workflow)
         self.assertNotIn('goto-bus-stop/setup-zig', workflow)
         self.assertIn('ziglang==0.14.1', workflow)
-        self.assertIn('cargo install cargo-zigbuild --version 0.24.1 --locked', workflow)
+        self.assertIn('cargo install cargo-zigbuild --version 0.25.1 --locked', workflow)
         for name in ['Install Zig', 'Install cargo-zigbuild']:
             step_text = workflow.split(f'      - name: {name}\n', 1)[1].split('\n      - name:', 1)[0]
             self.assertIn("if: contains(matrix.platform.target, 'linux')", step_text)
