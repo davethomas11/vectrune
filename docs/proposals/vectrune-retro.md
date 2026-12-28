@@ -1,7 +1,7 @@
 # Vectrune Retro (`vectrune retro`) Specification
 
-Status: Phases 1–4 Complete (NES, Sega Genesis, and SNES End-to-End)
-Targets: NES (`nes`), Sega Genesis / Mega Drive (`genesis`), Super Nintendo (`snes`)
+Status: Complete (14 Chipsets, `@Target` & Scoped Overrides, Multi-Track Music, `retro-web` & `retro-web-emu`)
+Targets: NES (`nes`), Genesis (`genesis`), SNES (`snes`), C64 (`c64`), PC Engine (`pce`), Atari 7800 (`atari7800`), Atari 800 (`atari800`), Game Boy (`gb`), Game Boy Color (`gbc`), Master System (`sms`), Game Gear (`gg`), GBA (`gba`), Neo Geo (`neogeo`), Amiga (`amiga`)
 
 ## 1. Overview
 
@@ -146,4 +146,4 @@ tests/retro_cli.rs                      # Unit & CLI integration tests
 1. **Phase 1 (Complete):** Spec doc, directory layout, `src/apps/retro/` parser & multi-chipset hardware budget validator (reusing `pixel::assets`), `vectrune retro check`, `vectrune retro build` preflight & missing-toolchain diagnostics, `vectrune retro toolchain status|install` (with interactive Yes/No gates, clickable repo/release links, SHA-256 verification, and path-traversal checks), `vectrune retro emulators`, `vectrune retro run`, example game, and tests.
 2. **Phase 2 (Complete):** NES asset compiler (`src/apps/retro/nes_assets.rs`) emitting NTSC 2C02 quantized palettes, 8KB 2bpp planar CHR-ROM with embedded `font8x8` ASCII glyphs, nametables, attributes, collision grids, spawns, actors, rules, HUDs, menus, and 2A03 SFX tables.
 3. **Phase 3 (Complete):** NES C HAL (`runtime/retro/nes/retro_hal_nes.c`) + C codegen (`src/apps/retro/nes_codegen.rs`) with `--emit-c <dir>` inspection and `llvm-mos` (`mos-nes-nrom-clang -Os`) iNES ROM build & `NES\x1a` header verification.
-4. **Phase 4 (Complete):** Genesis (`SGDK`) 9-bit BGR + 4bpp packed-nibble encoder & HAL (`src/apps/retro/genesis_codegen.rs`, `runtime/retro/genesis/retro_hal_genesis.c`), SNES (`PVSnesLib`) 15-bit BGR555 + 4bpp planar encoder & HAL (`src/apps/retro/snes_codegen.rs`, `runtime/retro/snes/retro_hal_snes.c`), and `knowledge/runtime/retro.md`.
+4. **Phase 4 (Complete):** Genesis (`SGDK`) 9-bit BGR + 4bpp packed-nibble encoder & HAL, SNES (`PVSnesLib`) 15-bit BGR555 + 4bpp planar encoder & HAL, Tier 1 (`c64`, `pce`, `atari7800`, `atari800`), Tier 2 (`gb`, `gbc`, `sms`, `gg` via `GBDK-2020`), Tier 3 (`gba`, `neogeo`, `amiga`), `@Target` & scoped `@Palette`/`@Hud` overrides, multi-track `@Music`, `retro-web` AOT preview, `retro-web-emu` WebAssembly runner, and `knowledge/runtime/retro.md`.

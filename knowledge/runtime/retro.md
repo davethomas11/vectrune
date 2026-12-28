@@ -1,51 +1,80 @@
 # Vectrune Retro (`@App type = retro`)
 
-`vectrune retro` compiles declarative `.rune` games into classic console ROMs
-for **NES** (`nes`), **Sega Genesis / Mega Drive** (`genesis`), and
-**Super Nintendo** (`snes`) from a single source file.
+`vectrune retro` compiles declarative `.rune` games into playable ROMs across
+**14 classic 8-bit and 16-bit console and computer architectures**, plus two
+browser preview engines (`retro-web` AOT HTML5 and `retro-web-emu` WebAssembly).
 
-Runnable starter game: [`examples/games/retro/cavern_hop/cavern_hop.rune`](../../examples/games/retro/cavern_hop/cavern_hop.rune).
+Modular 3-level starter game:
+[`examples/games/retro/cavern_hop/cavern_hop.rune`](../../examples/games/retro/cavern_hop/cavern_hop.rune).
 
-## Quick Commands
+## Supported Architectures
+
+| Tier | Chipsets (`--chipset`) | Output | Toolchain |
+|---|---|---|---|
+| **Core** | `nes`, `genesis`, `snes` | `.nes`, `.bin`, `.sfc` | `llvm-mos` (`install nes`), `SGDK`, `PVSnesLib` |
+| **Tier 1** | `c64`, `pce`, `atari7800`, `atari800` | `.prg`, `.pce`, `.a78`, `.xex` | `llvm-mos` (shared with NES) |
+| **Tier 2** | `gb`, `gbc`, `sms`, `gg` | `.gb`, `.gbc`, `.sms`, `.gg` | `GBDK-2020` (`install gb`) |
+| **Tier 3** | `gba`, `neogeo`, `amiga` | `.gba`, `.neo`, `.adf` | `devkitARM`, `NGDevKit`, `Amiga GCC` |
+
+## Commands
 
 ```sh
+# Validate assets, multi-chipset hardware budgets, viewport, and Work RAM
 vectrune retro check examples/games/retro/cavern_hop/cavern_hop.rune
+
+# Compile ROMs (or inspect generated C/CHR/tilemaps with --emit-c)
 vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset nes -o cavern_hop.nes
-vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset genesis -o cavern_hop.bin
-vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset snes -o cavern_hop.sfc
+vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset gbc -o cavern_hop.gbc
 vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset nes --emit-c /tmp/cavern_c
+
+# Native emulator playback
 vectrune retro run cavern_hop.nes
+
+# Phase 1 Web Preview (retro-web): zero-toolchain AOT HTML5 with live chipset switcher
+vectrune examples/games/retro/cavern_hop/cavern_hop.rune -o web
+vectrune examples/games/retro/cavern_hop/cavern_hop.rune -o html > cavern_hop.html
+vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset gb -o cavern_gb.html
+
+# Phase 2 Web Preview (retro-web-emu): run real compiled ROMs in browser via WebAssembly
+vectrune retro emulators install-web
+vectrune retro run cavern_hop.nes --web             # offline via ~/.vectrune/web-emus
+vectrune retro run cavern_hop.nes --web --cdn       # instant via cdn.emulatorjs.org
+vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset nes -o web-emu
 ```
 
 ## Toolchains & Emulators
 
 ```sh
-vectrune retro toolchain status
-vectrune retro toolchain install nes            # Interactive Yes/No gates + repo/release inspection + SHA-256
-vectrune retro toolchain install nes --latest
+vectrune retro toolchain list                       # alias: status
+vectrune retro toolchain install nes                # llvm-mos (NES, C64, PCE, Atari 7800/800)
+vectrune retro toolchain install gb                 # GBDK-2020 (GB, GBC, SMS, GG)
 vectrune retro toolchain install nes --version <TAG> --sha256 <64-CHAR-HEX>
-vectrune retro emulators
+
+vectrune retro emulators list                       # alias: status
+vectrune retro emulators install mesen              # GitHub release + SHA-256 + macOS SDL2 check
+vectrune retro emulators install ares               # Homebrew / Flatpak / winget
+vectrune retro emulators install-web                # Local EmulatorJS WASM bundle
 ```
 
-- **Core**: **NES** (`nes`, `llvm-mos`), **Sega Genesis** (`genesis`, `SGDK`), **SNES** (`snes`, `PVSnesLib`).
-- **Tier 1 (`llvm-mos`, zero extra compiler)**: **Commodore 64** (`c64` → `.prg`), **PC Engine** (`pce` → `.pce`), **Atari 7800** (`atari7800` → `.a78`), **Atari 800/XL/XE** (`atari800` → `.xex`).
-- **Tier 2 (`GBDK-2020`, installable via `vectrune retro toolchain install gb`)**: **Game Boy** (`gb` → `.gb`), **Game Boy Color** (`gbc` → `.gbc`), **Sega Master System** (`sms` → `.sms`), **Game Gear** (`gg` → `.gg`).
-- **Tier 3 (ARM7 / 68000)**: **Game Boy Advance** (`gba` → `.gba`, `devkitARM`), **Neo Geo** (`neogeo` → `.neo`, `NGDevKit`), **Commodore Amiga** (`amiga` → `.adf`, `Amiga GCC`).
-- **Emulators**: Detects **Mesen**, **ares**, **FCEUX**, **BlastEm**, **SameBoy**, **mGBA**, **VICE**, **Atari800**, **FS-UAE**, **Snes9x**, and **RetroArch**, and prints OS-specific install commands when none are installed.
+Every automated installer prints the upstream repository, clickable release/homepage
+link, exact download URL or package-manager command, SHA-256 digest (for archives),
+archive path-traversal checks, and interactive `[y/N]` confirmation gates (`-y` for CI).
 
 ## Declarative Sections
 
-Reuses `@Palette`, `@Sprite`, `@Animation`, `@Controls`, `@Music`, `@Sound`, and `@Scene`, and adds:
-- `@Tile/<name>` (`solid`, `hazard`, `one_way`, `ladder`, `water`, `breakable`)
-- `@Room/<name>` (`scroll`, `hud`, `music`, `legend`, `grid:`)
-- `@Actor/<name>` (`sprite`, `behavior`, `hitbox`, `speed`, `gravity`, `jump`, `hp`, `max_instances`)
-- `@Rule/<name>` (`when <actor> touches <actor|tile>:`)
-- `@Hud/<name>` (`position`, `font`, `slots:`)
-- `@Menu/<name>` (`title`, `subtitle`, `music`, `items:`)
-- `@Target/<chipset|8bit|16bit|handheld>` — per-architecture launch & hardware setup (`mapper`, `cartridge`, `double_speed`, `shades`, `hud_mode`, `camera`, `parallax`, `audio`, `border`). Exact `@Target/<chipset>` overrides family groups (`8bit`, `16bit`, `handheld`).
-- Scoped overrides (`@Palette/<name>/<chipset>`, `@Hud/<name>/<chipset>`) — hand-tune palettes or compact HUDs per console; each override is validated against its own target chipset’s hardware budget.
+`type = retro` reuses `@Palette`, `@Sprite`, `@Animation`, `@Sound`, `@Music`,
+`@Controls`, and `@Scene`, and adds:
 
-`vectrune retro check` enforces the strictest hardware budget across every
-chipset listed in `@App supported = [...]`.
+- **`@Tile/<name>`**: 8×8 or 16×16 background tile with `solid`, `hazard`, `one_way`, `ladder`, `water`, `breakable`.
+- **`@Room/<name>`**: Level grid with `scroll`, `hud`, `music`, `legend`, `grid:`.
+- **`@Actor/<name>`**: Entity blueprint with `sprite`, `behavior` (`platformer_player`, `topdown_player`, `patrol`, `collectible`, `bounce`, ...), `hitbox`, `speed`, `gravity`, `gravity_interval`, `max_fall`, `jump`, `jump_sfx`, `hp`, `invuln_ticks`, `max_instances`.
+- **`@Rule/<name>`**: Declarative triggers (`when <actor> touches <actor|tile>:`) with actions `add score`, `damage`, `play`, `destroy other`, `bounce`, `respawn`, `goto`, `next_level`.
+- **`@Hud/<name>`**: Status bar (`position`, `font`, `slots:`).
+- **`@Menu/<name>`**: Title, Game Over, and Victory screens (`title`, `subtitle`, `music`, `items:`), wired via `@Scene` `start`, `gameover`, `victory`.
+- **`@Target/<chipset|8bit|16bit|handheld>`**: Per-architecture launch & hardware setups (`mapper`, `cartridge`, `double_speed`, `shades`, `hud_mode`, `camera`, `parallax`, `audio`, `border`). Exact `@Target/<chipset>` overrides family groups.
+- **Scoped overrides (`@Palette/<name>/<chipset>`, `@Hud/<name>/<chipset>`)**: Hand-tuned per-console palettes or compact HUDs; each override is validated against its own target chipset’s hardware budget.
+
+Multi-track `@Music` supports distinct tracks per `@Menu` and `@Room`, with
+`loop = true | false` for looping themes vs. one-shot Game Over / Victory jingles.
 
 Source: `src/apps/retro/`, `src/cli/retro.rs`, `runtime/retro/`, `tests/retro_cli.rs`.
