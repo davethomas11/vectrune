@@ -117,6 +117,12 @@
         const entering = previousMain?.classList.contains('route-enter');
         const result = render.apply(this, args);
         const main = root.querySelector('main[data-route]');
+        if (main && previousRoute && main.dataset.route !== previousRoute) {
+          if (!pending) {
+            pending = { route: main.dataset.route, anchor: location.hash === '#app' ? '' : location.hash };
+          }
+          schedule();
+        }
         if (main && previousRoute && main.dataset.route !== previousRoute &&
             !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           const currentTransition = ++transition;
@@ -168,6 +174,19 @@
     document.addEventListener('focusin', dismissOutsideMenu);
     narrow.addEventListener('change', closeMenu);
 
+    function scrollInstant(left, top) {
+      const html = document.documentElement;
+      const prev = html.style.scrollBehavior;
+      html.style.scrollBehavior = 'auto';
+      window.scrollTo(left, top);
+      html.scrollLeft = left;
+      html.scrollTop = top;
+      if (document.body) {
+        document.body.scrollLeft = left;
+        document.body.scrollTop = top;
+      }
+      html.style.scrollBehavior = prev;
+    }
     function savePosition() {
       if (!pending) history.replaceState({ ...history.state, sitePosition: [scrollX, scrollY] }, '', location.href);
     }
@@ -191,11 +210,20 @@
       target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
       if (navigation.position) {
-        window.scrollTo({ left: navigation.position[0], top: navigation.position[1], behavior: 'instant' });
+        scrollInstant(navigation.position[0], navigation.position[1]);
       } else if (navigation.anchor) {
-        target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        const html = document.documentElement;
+        const prev = html.style.scrollBehavior;
+        html.style.scrollBehavior = 'auto';
+        target.scrollIntoView({ block: 'start', behavior: 'auto' });
+        html.style.scrollBehavior = prev;
       } else {
-        window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+        scrollInstant(0, 0);
+        requestAnimationFrame(() => {
+          if (!pending && (window.scrollY > 0 || document.documentElement.scrollTop > 0)) {
+            scrollInstant(0, 0);
+          }
+        });
       }
       savePosition();
     }
