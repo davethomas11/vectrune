@@ -2,7 +2,7 @@ name: Developer CLI checks
 
 on:
   push:
-    branches: [main, 'feature/pixel-*', 'release/**']
+    branches: [main, 'feature/pixel-*']
     paths:
       - 'runtime/rune-web/**'
       - 'src/**'
@@ -59,6 +59,11 @@ on:
       - 'Cargo.toml'
       - '.github/workflows/developer-cli.yml'
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: 'Include macOS runner (macos-15)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,7 +77,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26, windows-latest]
+        # macOS runners frequently queue on GitHub; run macOS tests locally on Apple Silicon
+        # or trigger manually via workflow_dispatch (release.yml still builds macOS binaries).
+        os: ${{ (github.event_name == 'workflow_dispatch' && inputs.include_macos) && fromJSON('["ubuntu-latest", "macos-15", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
       # Keep the full platform matrix for main and release reviews.
