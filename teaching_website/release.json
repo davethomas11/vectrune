@@ -1,89 +1,119 @@
 {
-  "version": "0.4.3",
+  "version": "0.4.4",
   "locales": {
     "en_us": {
-      "intro": "New @GameModel 3D pipeline, @SampledVoice audio, Highland Hunt with six live renderers, touch controls, and a 50% smaller binary.",
-      "summary": "Vectrune 0.4.3 introduces @GameModel for 3D glTF/GLB meshes and procedural terrain, @SampledVoice/@PCM for sampled audio, Highland Hunt with six live renderers and 3D touch controls, and cuts the release binary size in half.",
+      "intro": "New vectrune retro multi-console ROM compiler across 16 classic systems (1977–2001), Cavern Hop showcase, era-accurate web previews, and guided toolchain installers.",
+      "summary": "Vectrune 0.4.4 introduces vectrune retro (@App type = retro) to compile one declarative .rune game across 16 classic systems from 1977 Atari 2600 to 2001 GBA, adds guided toolchain and emulator installers, and launches the 7-level Cavern Hop showcase.",
       "highlights": [
         {
-          "title": "New @GameModel 3D pipeline & @SampledVoice audio",
+          "title": "New vectrune retro compiler across 16 classic eras (1977–2001)",
           "items": [
-            "Author 3D Guppie worlds with @GameModel (procedural harmonic hills, glTF/GLB models, contact shadows, wind sway) and @SampledVoice/@PCM sampled instruments and voices.",
-            "Play Highland Hunt on the web with six live renderers (WebGPU 3D, ASCII, Pixel, Pixel 3D, Sprite 2D, and 3D-terrain Canvas 2D), Shift+0–Shift+5 hotkeys, and 3D touch controls."
+            "Compile one declarative @App type = retro project with compile-time hardware budget checks (palettes, OAM sprites, Work RAM, viewports) and scoped overrides (@Target, @Palette, @Sprite/16bit, @Room, @Music/16bit).",
+            "Install llvm-mos, GBDK-2020, and native/WASM emulators with GitHub inspection links, SHA-256 verification, and Yes/No confirmation gates."
           ]
         },
         {
-          "title": "50% smaller release binary & dependency slimming",
+          "title": "Cavern Hop showcase & retro-web interactive timeline",
           "items": [
-            "Replaced 18 direct dependencies (-85 crates in Cargo.lock) with lightweight native Rust implementations and unit tests.",
-            "Added thin LTO, symbol stripping, and gzip-compressed embedded runtime JS bundles, cutting the Apple Silicon release binary from ~54 MB to ~27 MB."
+            "Play Cavern Hop (7 levels, 4 soundtracks, heart pickups, animated 8-bit/16-bit sprites) live across all 16 eras with an animated lifespan timeline, per-chipset Web Audio synths, 16-bit parallax, and CRT / 4:3 TV toggles.",
+            "Explore the new /cavern-hop/ full-width showcase, /game-engines/retro/ architecture guide, and /docs/retro/ reference page."
           ]
         },
         {
-          "title": "Parser, terminal & game polish",
+          "title": "Game & developer improvements",
           "items": [
-            "Fixed @Logic else/else if blocks after # comments and fixed ASCII Animator screen clearing on terminal resize.",
-            "Expanded Eldoria with Chapter 2, Active ATB, Shrines of Light, shops, and keyboard pause navigation."
+            "Added dynamic weapon sprites for Rowan in Eldoria and reorganized the teaching site Games menu into 3 balanced columns.",
+            "Sped up Developer CLI CI with Apple Silicon macOS runners and faster Linux linking."
           ]
         }
       ]
     },
     "es": {
-      "intro": "Nuevo pipeline 3D @GameModel, audio @SampledVoice, Highland Hunt con seis vistas en vivo, controles táctiles y un binario 50 % más pequeño.",
-      "summary": "Vectrune 0.4.3 presenta @GameModel para modelos 3D glTF/GLB y terreno procedural, @SampledVoice/@PCM para audio muestreado, Highland Hunt con seis renderizadores en vivo y controles táctiles 3D, y reduce el binario a la mitad.",
+      "intro": "Nuevo compilador multiconsola vectrune retro para 16 sistemas clásicos (1977–2001), Cavern Hop en vivo, vistas previas web por era e instaladores guiados.",
+      "summary": "Vectrune 0.4.4 presenta vectrune retro (@App type = retro) para compilar un único juego .rune declarativo en 16 sistemas clásicos desde Atari 2600 (1977) hasta GBA (2001), junto con instaladores guiados y el juego Cavern Hop.",
       "highlights": [
         {
-          "title": "Nuevos @GameModel 3D y audio @SampledVoice",
+          "title": "Nuevo compilador vectrune retro para 16 eras clásicas (1977–2001)",
           "items": [
-            "Crea mundos 3D en Guppie con @GameModel (colinas procedurales, modelos glTF/GLB, sombras de contacto y viento) y audio muestreado con @SampledVoice/@PCM.",
-            "Juega a Highland Hunt en la web con seis vistas en vivo (WebGPU 3D, ASCII, Pixel, Pixel 3D, Sprite 2D y Canvas 2D con terreno 3D), atajos Shift+0–Shift+5 y controles táctiles 3D."
+            "Compila un proyecto @App type = retro con validación de presupuestos de hardware (paletas, sprites OAM, RAM, pantallas) y anulaciones por consola (@Target, @Palette, @Sprite/16bit, @Room, @Music/16bit).",
+            "Instala llvm-mos, GBDK-2020 y emuladores nativos/WASM con enlaces de inspección en GitHub, SHA-256 y confirmación Sí/No."
           ]
         },
         {
-          "title": "Binario 50 % más ligero y menos dependencias",
+          "title": "Cavern Hop y vista previa interactiva retro-web",
           "items": [
-            "Reemplazamos 18 dependencias directas (-85 crates en Cargo.lock) por implementaciones ligeras en Rust nativo con pruebas unitarias.",
-            "Añadimos thin LTO, eliminación de símbolos y runtimes JS embebidos con gzip, reduciendo el binario de ~54 MB a ~27 MB."
+            "Juega a Cavern Hop (7 niveles, 4 pistas musicales, corazones y sprites animados) en las 16 eras con línea de tiempo animada, sintetizadores Web Audio por chip, paralaje 16-bit y filtros CRT / TV 4:3.",
+            "Explora las nuevas páginas /cavern-hop/, /game-engines/retro/ con diagrama de arquitectura y /docs/retro/."
           ]
         },
         {
-          "title": "Correcciones de parser, terminal y juegos",
+          "title": "Mejoras en juegos y flujo de desarrollo",
           "items": [
-            "Corregimos bloques else/else if tras comentarios # en @Logic y el limpiado de pantalla al redimensionar en ASCII Animator.",
-            "Ampliamos Eldoria con el Capítulo 2, Active ATB, Santuarios de Luz, tiendas y navegación por teclado en pausa."
+            "Añadimos sprites dinámicos de armas para Rowan en Eldoria y un menú de Juegos en 3 columnas.",
+            "Aceleramos la CI de Developer CLI con runners macOS Apple Silicon y enlazado más rápido en Linux."
           ]
         }
       ]
     },
     "fr": {
-      "intro": "Nouveau pipeline 3D @GameModel, audio @SampledVoice, Highland Hunt avec six rendus en direct, commandes tactiles et un binaire 50 % plus léger.",
-      "summary": "Vectrune 0.4.3 introduit @GameModel pour les modèles 3D glTF/GLB et terrains procéduraux, @SampledVoice/@PCM pour l’audio échantillonné, Highland Hunt avec six rendus en direct et commandes tactiles 3D, et divise par deux la taille du binaire.",
+      "intro": "Nouveau compilateur multi-consoles vectrune retro sur 16 systèmes classiques (1977–2001), vitrine Cavern Hop, aperçus web d’époque et installateurs guidés.",
+      "summary": "Vectrune 0.4.4 introduit vectrune retro (@App type = retro) pour compiler un seul jeu .rune déclaratif sur 16 systèmes classiques d’Atari 2600 (1977) à la GBA (2001), avec installateurs guidés et la vitrine Cavern Hop.",
       "highlights": [
         {
-          "title": "Nouveaux @GameModel 3D et audio @SampledVoice",
+          "title": "Nouveau compilateur vectrune retro sur 16 générations (1977–2001)",
           "items": [
-            "Créez des mondes 3D Guppie avec @GameModel (collines procédurales, modèles glTF/GLB, ombres de contact, vent) et des instruments échantillonnés avec @SampledVoice/@PCM.",
-            "Jouez à Highland Hunt sur le web avec six rendus en direct (WebGPU 3D, ASCII, Pixel, Pixel 3D, Sprite 2D et Canvas 2D avec terrain 3D), raccourcis Shift+0–Shift+5 et commandes tactiles 3D."
+            "Compilez un projet @App type = retro avec contrôle des budgets matériels (palettes, sprites OAM, RAM, résolutions) et surcharges ciblées (@Target, @Palette, @Sprite/16bit, @Room, @Music/16bit).",
+            "Installez llvm-mos, GBDK-2020 et les émulateurs natifs/WASM avec inspection GitHub, SHA-256 et confirmation Oui/Non."
           ]
         },
         {
-          "title": "Binaire réduit de moitié et allègement des dépendances",
+          "title": "Vitrine Cavern Hop et aperçu interactif retro-web",
           "items": [
-            "Remplacement de 18 dépendances directes (-85 crates dans Cargo.lock) par des implémentations Rust natives légères et testées.",
-            "Activation de thin LTO, suppression des symboles et compression gzip des runtimes JS embarqués, ramenant le binaire de ~54 Mo à ~27 Mo."
+            "Jouez à Cavern Hop (7 niveaux, 4 thèmes musicaux, cœurs et sprites animés) sur les 16 générations avec frise chronologique animée, synthés Web Audio par puce, parallaxe 16 bits et options CRT / TV 4:3.",
+            "Découvrez les nouvelles pages /cavern-hop/, /game-engines/retro/ avec schéma d’architecture et /docs/retro/."
           ]
         },
         {
-          "title": "Corrections du parseur, du terminal et des jeux",
+          "title": "Améliorations jeux et outils développeur",
           "items": [
-            "Correction des blocs else/else if après un commentaire # dans @Logic et du rafraîchissement d’écran lors du redimensionnement dans ASCII Animator.",
-            "Extension d’Eldoria avec le Chapitre 2, Active ATB, les Sanctuaires de Lumière, les boutiques et la navigation clavier en pause."
+            "Ajout de sprites d’armes dynamiques pour Rowan dans Eldoria et réorganisation du menu Jeux en 3 colonnes.",
+            "Accélération de la CI Developer CLI avec des runners macOS Apple Silicon et un édition de liens Linux plus rapide."
           ]
         }
       ]
     }
   },
   "releases": [
+    {
+      "tag": "v0.4.4",
+      "tagged_on": null,
+      "github_tag": false,
+      "published_on": null,
+      "summary": "Vectrune 0.4.4 introduces vectrune retro (@App type = retro) to compile one declarative .rune game across 16 classic systems from 1977 Atari 2600 to 2001 GBA, adds guided toolchain and emulator installers, and launches the 7-level Cavern Hop showcase.",
+      "highlights": [
+        {
+          "title": "New vectrune retro compiler across 16 classic eras (1977–2001)",
+          "items": [
+            "Compile one declarative @App type = retro project with compile-time hardware budget checks (palettes, OAM sprites, Work RAM, viewports) and scoped overrides (@Target, @Palette, @Sprite/16bit, @Room, @Music/16bit).",
+            "Install llvm-mos, GBDK-2020, and native/WASM emulators with GitHub inspection links, SHA-256 verification, and Yes/No confirmation gates."
+          ]
+        },
+        {
+          "title": "Cavern Hop showcase & retro-web interactive timeline",
+          "items": [
+            "Play Cavern Hop (7 levels, 4 soundtracks, heart pickups, animated 8-bit/16-bit sprites) live across all 16 eras with an animated lifespan timeline, per-chipset Web Audio synths, 16-bit parallax, and CRT / 4:3 TV toggles.",
+            "Explore the new /cavern-hop/ full-width showcase, /game-engines/retro/ architecture guide, and /docs/retro/ reference page."
+          ]
+        },
+        {
+          "title": "Game & developer improvements",
+          "items": [
+            "Added dynamic weapon sprites for Rowan in Eldoria and reorganized the teaching site Games menu into 3 balanced columns.",
+            "Sped up Developer CLI CI with Apple Silicon macOS runners and faster Linux linking."
+          ]
+        }
+      ]
+    },
     {
       "tag": "v0.4.3",
       "tagged_on": "2026-12-27",
