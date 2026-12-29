@@ -77,9 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners frequently queue on GitHub; run macOS tests locally on Apple Silicon
-        # or trigger manually via workflow_dispatch (release.yml still builds macOS binaries).
-        os: ${{ (github.event_name == 'workflow_dispatch' && inputs.include_macos) && fromJSON('["ubuntu-latest", "macos-15", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest"]') }}
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       # Keep the full platform matrix for main and release reviews.
@@ -192,6 +190,25 @@ jobs:
       - name: Test Starfall Protocol
         if: env.FULL_COVERAGE == 'true'
         run: target/debug/vectrune test examples/games/pixel-3d/starfall --type logic --timeout 60 --json
+
+  test-macos-cloud:
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && inputs.include_macos)
+    environment: macos-cloud-fallback
+    runs-on: macos-15
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test package management and CLI smoke coverage
+        run: cargo test --test dependencies --test native_approval_cli --test kafka_cli_activation --test package_commands
+      - name: Test portable CLI entry points and Retro suite
+        run: cargo test --test developer_cli --test integration_vect_cli --test integration_vectrune_cli --test retro_cli
+      - name: Test CLI support, deployment packaging, and subsystems
+        run: 'cargo test --lib -- cli:: apps::pixel:: apps::game_controls apps::pixel3d::voxel::tests apps::retro::'
 
       - name: Test Marble Run
         if: env.FULL_COVERAGE == 'true'
