@@ -14,6 +14,7 @@ pub mod pixel;
 pub mod pixel3d;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod rest;
+#[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
 pub mod retro;
 pub mod rune_web;
