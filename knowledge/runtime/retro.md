@@ -77,4 +77,16 @@ archive path-traversal checks, and interactive `[y/N]` confirmation gates (`-y` 
 Multi-track `@Music` supports distinct tracks per `@Menu` and `@Room`, with
 `loop = true | false` for looping themes vs. one-shot Game Over / Victory jingles.
 
+## Frame-Rate-Independent Timing & Game Speed
+
+`@App` accepts optional timing configuration:
+
+- `tick_rate = 60` (`15..=120` Hz; defaults to `60` for `region = ntsc` and `50` for `region = pal`).
+- `speed = 1.0` (`0.25..=4.0` multiplier; defaults to `1.0`).
+
+The `retro-web` HTML5 preview runs a fixed-timestep accumulator (`tick_rate * speed`)
+so gameplay, animations, and music play at identical speed on 60 Hz, 120 Hz, 144 Hz,
+and 240 Hz displays, and includes an interactive **SPEED** dial in the console control
+bar (click `SPEED` to reset to the game's configured default).
+
 Source: `src/apps/retro/`, `src/cli/retro.rs`, `runtime/retro/`, `tests/retro_cli.rs`.

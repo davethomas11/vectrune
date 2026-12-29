@@ -88,6 +88,8 @@ pub struct RetroProject {
     pub name: String,
     pub supported: Vec<Chipset>,
     pub region: VideoRegion,
+    pub tick_rate: u32,
+    pub speed: f64,
     pub mapper: String,
     pub strictest_budget: HardwareBudget,
     pub assets: RetroAssetSummary,
@@ -169,6 +171,22 @@ fn section_usize(section: &Section, key: &str, default: usize) -> Result<usize> 
     }
 }
 
+fn section_f64(section: &Section, key: &str, default: f64) -> Result<f64> {
+    let Some(val) = section.kv.get(key) else {
+        return Ok(default);
+    };
+    match val {
+        Value::Number(n) if n.is_finite() => Ok(*n),
+        Value::String(s) => s
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|n| n.is_finite())
+            .with_context(|| format!("Invalid number for {key}: '{s}'")),
+        _ => bail!("Expected finite number for {key}"),
+    }
+}
+
 /// Validate a parsed `RuneDocument` as a `@App type = retro` project.
 pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
     let app = doc.get_section("App").context("Retro game requires @App")?;
@@ -198,6 +216,20 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         Some(r) => VideoRegion::parse(r)?,
         None => VideoRegion::Ntsc,
     };
+    let default_tick_rate = match region {
+        VideoRegion::Ntsc => 60,
+        VideoRegion::Pal => 50,
+    };
+    let tick_rate = section_usize(app, "tick_rate", default_tick_rate)? as u32;
+    ensure!(
+        (15..=120).contains(&tick_rate),
+        "@App tick_rate must be between 15 and 120 Hz (got {tick_rate})"
+    );
+    let speed = section_f64(app, "speed", 1.0)?;
+    ensure!(
+        (0.25..=4.0).contains(&speed),
+        "@App speed must be between 0.25 and 4.0 (got {speed})"
+    );
     let mapper = section_str(app, "mapper").unwrap_or("nrom").to_string();
     let strictest_budget = Chipset::strictest_budget(&supported);
 
@@ -574,6 +606,8 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         name,
         supported,
         region,
+        tick_rate,
+        speed,
         mapper,
         strictest_budget,
         assets,
@@ -590,4 +624,27 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         estimated_max_oam,
         estimated_ram_bytes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rune_parser::load_rune_document_from_path;
+    use std::path::Path;
+
+    #[test]
+    fn cavern_hop_parses_tick_rate_and_speed_and_renders_fixed_timestep_dial() {
+        let doc = load_rune_document_from_path(Path::new(
+            "examples/games/retro/cavern_hop/cavern_hop.rune",
+        ))
+        .unwrap();
+        let project = parse_and_validate(&doc).unwrap();
+        assert_eq!(project.tick_rate, 60);
+        assert!((project.speed - 1.0).abs() < 1e-9);
+        let html = web_preview::compile_retro_web_html(&doc, None).unwrap();
+        assert!(html.contains("\"tickRate\":60"));
+        assert!(html.contains("\"speed\":1.0"));
+        assert!(html.contains("id=\"speed-dial\""));
+        assert!(html.contains("tickAccumulator"));
+    }
 }

@@ -12,6 +12,8 @@ name = Cavern Hop
 type = retro
 supported = [atari2600, atari800, c64, zxspectrum, nes, amiga, sms, atari7800, pce, genesis, gb, gg, neogeo, snes, gbc, gba]
 region = ntsc
+tick_rate = 60
+speed = 1.0
 mapper = nrom
 
 # --- Per-architecture launch setups ---

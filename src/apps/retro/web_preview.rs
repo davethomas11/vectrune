@@ -544,6 +544,8 @@ pub fn compile_retro_web_html(
 
     let game_json = serde_json::to_string(&json!({
         "name": project.name,
+        "tickRate": project.tick_rate,
+        "speed": project.speed,
         "defaultChipset": default_chipset.id(),
         "chipsets": chipsets_meta,
         "palettes": palettes_json,
@@ -669,6 +671,13 @@ pub fn compile_retro_web_html(
   .pad-btn[data-btn="a"] {{ background: var(--btn-act); border-color: var(--accent); border-radius: 999px; padding: 9px 16px; }}
   .pad-btn.util-btn {{ padding: 6px 9px; font-size: 10px; opacity: 0.85; }}
   .pad-btn:active {{ filter: brightness(1.22); border-color: var(--accent); transform: translateY(1px); box-shadow: none; }}
+  .speed-dial-wrap {{ display: inline-flex; align-items: center; gap: 6px; background: var(--btn-bg); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 10px; color: var(--muted); }}
+  .speed-dial-label {{ background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-weight: 700; letter-spacing: 0.05em; cursor: pointer; }}
+  .speed-dial-label:hover {{ color: var(--accent); }}
+  .speed-dial {{ -webkit-appearance: none; appearance: none; width: 78px; height: 4px; border-radius: 999px; background: #263455; outline: none; cursor: pointer; accent-color: var(--accent); }}
+  .speed-dial::-webkit-slider-thumb {{ -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #0b0e17; box-shadow: 0 0 6px rgba(115,239,247,0.65); cursor: pointer; }}
+  .speed-dial::-moz-range-thumb {{ width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #0b0e17; box-shadow: 0 0 6px rgba(115,239,247,0.65); cursor: pointer; }}
+  .speed-dial-val {{ min-width: 30px; text-align: right; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }}
 </style>
 </head>
 <body>
@@ -722,6 +731,11 @@ pub fn compile_retro_web_html(
         <button class="pad-btn" data-btn="a">A • JUMP</button>
       </div>
       <div class="ctrl-group">
+        <div class="speed-dial-wrap" title="Adjust game speed (click SPEED to reset)">
+          <button class="speed-dial-label" id="speed-reset" type="button">SPEED</button>
+          <input class="speed-dial" id="speed-dial" type="range" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Game speed" />
+          <span class="speed-dial-val" id="speed-value">1.0x</span>
+        </div>
         <button class="pad-btn util-btn" id="btn-reset">RESET</button>
         <button class="pad-btn util-btn" id="btn-mute">SFX: ON</button>
         <button class="pad-btn util-btn" id="btn-crt" title="Toggle CRT scanlines, phosphor grille & glass vignette">CRT: ON</button>
@@ -965,7 +979,7 @@ function playChipNote(freq, frames, role) {{
     ensureAudioFx();
     const chip = activeChipset.audioChip || "2a03";
     const now = audioCtx.currentTime;
-    const rawDur = Math.max(0.05, frames / 60);
+    const rawDur = Math.max(0.05, frames / Math.max(10, baseTickRate * gameSpeed));
     const gate = role === "harmony" ? 0.88 : (role === "bass" ? 0.76 : 0.82);
     const dur = Math.max(0.04, rawDur * gate);
     const vol = role === "bass" ? 0.050 : (role === "harmony" ? 0.022 : 0.036);
@@ -1864,7 +1878,50 @@ document.getElementById("btn-tv").onclick = (e) => {{
   updateCanvasAspect();
 }};
 
-function loop() {{ tick(); render(); requestAnimationFrame(loop); }}
+const baseTickRate = Math.max(15, Math.min(120, Number(RETRO_GAME.tickRate) || 60));
+const defaultSpeed = Math.max(0.25, Math.min(4.0, Number(RETRO_GAME.speed) || 1.0));
+const minDialSpeed = Math.min(0.5, defaultSpeed);
+const maxDialSpeed = Math.max(2.0, defaultSpeed);
+let gameSpeed = defaultSpeed;
+const speedDial = document.getElementById("speed-dial");
+const speedValue = document.getElementById("speed-value");
+const speedReset = document.getElementById("speed-reset");
+if (speedDial) {{
+  speedDial.min = minDialSpeed.toFixed(2);
+  speedDial.max = maxDialSpeed.toFixed(2);
+}}
+function applyGameSpeed(next) {{
+  const clamped = Math.round(Math.max(minDialSpeed, Math.min(maxDialSpeed, Number(next) || defaultSpeed)) * 100) / 100;
+  gameSpeed = clamped;
+  if (speedDial) speedDial.value = String(clamped);
+  if (speedValue) speedValue.textContent = clamped.toFixed(1) + "x";
+}}
+applyGameSpeed(defaultSpeed);
+if (speedDial) {{
+  speedDial.addEventListener("input", () => applyGameSpeed(speedDial.value));
+  speedDial.addEventListener("change", () => speedDial.blur());
+}}
+if (speedReset) {{
+  speedReset.addEventListener("click", () => {{ applyGameSpeed(defaultSpeed); speedReset.blur(); }});
+}}
+
+let lastFrameTime = null;
+let tickAccumulator = 0;
+function loop(now) {{
+  if (lastFrameTime === null) lastFrameTime = now;
+  const dt = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.1);
+  lastFrameTime = now;
+  tickAccumulator += dt * baseTickRate * gameSpeed;
+  let steps = 0;
+  while (tickAccumulator >= 1 && steps < 5) {{
+    tick();
+    tickAccumulator -= 1;
+    steps++;
+  }}
+  if (steps >= 5 && tickAccumulator > 1) tickAccumulator = 0;
+  render();
+  requestAnimationFrame(loop);
+}}
 requestAnimationFrame(loop);
 document.documentElement.dataset.runeGameState = "ready";
 try {{ if (window.parent && window.parent !== window) window.parent.postMessage({{ type: "rune-game-ready" }}, "*"); }} catch (_) {{}}
