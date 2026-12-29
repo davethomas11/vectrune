@@ -1,6 +1,22 @@
 version: 1
 status: starter
 app_types:
+  - name: retro
+    summary: Declarative classic console games compiled to playable ROMs across 14 8-bit and 16-bit architectures, with AOT browser previews and WebAssembly emulation.
+    behavior:
+      - "@App type = retro declares supported = [nes, gb, gbc, genesis, snes, c64, pce, atari7800, atari800, sms, gg, gba, neogeo, amiga]."
+      - "vectrune retro check enforces the strictest hardware budget across supported chipsets (palette colors, OAM sprites, 8x8 tile banks, non-scrolling viewport size, and Work RAM)."
+      - "Reuses @Palette, @Sprite, @Animation, @Sound, @Music, @Controls, and @Scene, adding @Tile, @Room, @Actor (declarative jump/gravity/patrol/invuln/SFX), @Rule, @Hud, @Menu, @Target/<chipset|8bit|16bit|handheld>, and scoped overrides (@Palette/<name>/<chipset>, @Hud/<name>/<chipset>)."
+      - "vectrune retro build compiles ROMs via llvm-mos (NES, C64, PCE, Atari 7800/800), GBDK-2020 (GB, GBC, SMS, GG), SGDK (Genesis), PVSnesLib (SNES), devkitARM (GBA), or m68k-elf-gcc (Neo Geo, Amiga), and supports --emit-c <DIR> without cross-compilers."
+      - "vectrune retro toolchain list|install and vectrune retro emulators list|install|install-web provide transparent repo/release inspection, SHA-256 verification, and Yes/No confirmation gates."
+      - "vectrune SOURCE -o web (and -o html) serves or exports a zero-toolchain retro-web AOT HTML5 preview with live chipset switching; vectrune retro run ROM --web boots real compiled ROMs in WebAssembly (EmulatorJS libretro cores)."
+    sources:
+      - src/cli/retro.rs
+      - src/apps/retro/
+      - runtime/retro/
+      - examples/games/retro/cavern_hop/
+      - knowledge/runtime/retro.md
+      - tests/retro_cli.rs
   - name: guppie
     summary: Experimental native games with compiled CPU logic and a VectorMetal GPU window.
     behavior:

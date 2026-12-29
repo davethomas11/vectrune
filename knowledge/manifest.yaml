@@ -4,6 +4,39 @@ purpose:
   - shared knowledge source for AI and docs
   - stable reference layer between runtime behavior and rendered docs
 pages:
+  - id: runtime.retro
+    path: runtime/retro.md
+    kind: page
+    title: Vectrune Retro (NES, Genesis, SNES, GB/GBC, C64, PCE, Atari, GBA)
+    audience: [ai, human]
+    sources:
+      - src/cli/retro.rs
+      - src/apps/retro/mod.rs
+      - src/apps/retro/chipset.rs
+      - src/apps/retro/assets.rs
+      - src/apps/retro/targets.rs
+      - src/apps/retro/nes_assets.rs
+      - src/apps/retro/nes_codegen.rs
+      - src/apps/retro/genesis_codegen.rs
+      - src/apps/retro/snes_codegen.rs
+      - src/apps/retro/tier1_codegen.rs
+      - src/apps/retro/gbdk_codegen.rs
+      - src/apps/retro/tier3_codegen.rs
+      - src/apps/retro/toolchain.rs
+      - src/apps/retro/emulator.rs
+      - src/apps/retro/web_preview.rs
+      - src/apps/retro/web_emu.rs
+      - runtime/retro/retro_hal.h
+      - runtime/retro/nes/retro_hal_nes.c
+      - runtime/retro/genesis/retro_hal_genesis.c
+      - runtime/retro/snes/retro_hal_snes.c
+      - runtime/retro/gb/retro_hal_gb.c
+      - examples/games/retro/cavern_hop/cavern_hop.rune
+      - examples/games/retro/cavern_hop/art.rune
+      - examples/games/retro/cavern_hop/actors.rune
+      - examples/games/retro/cavern_hop/music.rune
+      - examples/games/retro/cavern_hop/rooms.rune
+      - tests/retro_cli.rs
   - id: runtime.vectormetal-graphics
     path: runtime/vectormetal-graphics.md
     kind: page

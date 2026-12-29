@@ -1,0 +1,593 @@
+//! Vectrune Retro (`@App type = retro`) compiler front-end, validator,
+//! toolchain manager, and emulator launcher.
+
+pub mod assets;
+pub mod chipset;
+pub mod emulator;
+pub mod gbdk_codegen;
+pub mod genesis_codegen;
+pub mod nes_assets;
+pub mod nes_codegen;
+pub mod snes_codegen;
+pub mod targets;
+pub mod tier1_codegen;
+pub mod tier3_codegen;
+pub mod toolchain;
+pub mod web_emu;
+pub mod web_preview;
+
+use crate::apps::retro::assets::{compile_and_validate_assets, RetroAssetSummary};
+use crate::apps::retro::chipset::{Chipset, HardwareBudget, VideoRegion};
+use crate::apps::retro::targets::{resolve_targets, ResolvedTargetConfig};
+use crate::rune_ast::{RuneDocument, Section, SourceStatement, Value};
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::{json, Value as Json};
+use std::collections::{BTreeMap, BTreeSet};
+
+const DISALLOWED_SECTIONS: &[&str] = &[
+    "Page",
+    "Style",
+    "Frontend",
+    "Canvas2D",
+    "Shader",
+    "Pipeline",
+    "Pass",
+    "Buffer",
+    "Window",
+    "Model",
+    "Mesh",
+    "Ascii3D",
+    "Voice",
+    "AudioEffects",
+    "DataSource",
+    "Memory",
+    "Websocket",
+    "Route",
+];
+
+const VALID_BEHAVIORS: &[&str] = &[
+    "platformer_player",
+    "topdown_player",
+    "shooter_player",
+    "patrol",
+    "chase",
+    "bounce",
+    "projectile",
+    "collectible",
+    "npc",
+    "custom",
+];
+
+#[derive(Debug, Clone)]
+pub struct RetroActor {
+    pub name: String,
+    pub sprite: String,
+    pub behavior: String,
+    pub max_instances: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct RetroRoom {
+    pub name: String,
+    pub width_tiles: usize,
+    pub height_tiles: usize,
+    pub scroll: String,
+    pub hud: Option<String>,
+    pub music: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RetroMenu {
+    pub name: String,
+    pub title: String,
+    pub targets: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RetroProject {
+    pub name: String,
+    pub supported: Vec<Chipset>,
+    pub region: VideoRegion,
+    pub mapper: String,
+    pub strictest_budget: HardwareBudget,
+    pub assets: RetroAssetSummary,
+    pub actors: BTreeMap<String, RetroActor>,
+    pub rooms: BTreeMap<String, RetroRoom>,
+    pub room_overrides: BTreeSet<(String, Chipset)>,
+    pub menus: BTreeMap<String, RetroMenu>,
+    pub huds: BTreeSet<String>,
+    pub hud_overrides: BTreeSet<(String, Chipset)>,
+    pub targets: BTreeMap<Chipset, ResolvedTargetConfig>,
+    pub sounds: BTreeSet<String>,
+    pub music: BTreeSet<String>,
+    pub rules_count: usize,
+    pub estimated_max_oam: usize,
+    pub estimated_ram_bytes: usize,
+}
+
+fn json_value(value: &Value) -> Json {
+    match value {
+        Value::String(s) => serde_json::from_str(s).unwrap_or_else(|_| json!(s)),
+        _ => value.to_json(),
+    }
+}
+
+fn parse_supported_chipsets(app: &Section) -> Result<Vec<Chipset>> {
+    let raw = app
+        .kv
+        .get("supported")
+        .context("@App type = retro requires supported = [nes, genesis, snes]")?;
+    let items: Vec<String> = match raw {
+        Value::List(list) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect(),
+        Value::String(s) => {
+            let trimmed = s.trim();
+            if trimmed.starts_with('[') && trimmed.ends_with(']') {
+                trimmed[1..trimmed.len() - 1]
+                    .split(',')
+                    .map(|part| part.trim().trim_matches('"').trim_matches('\'').to_string())
+                    .filter(|part| !part.is_empty())
+                    .collect()
+            } else {
+                vec![trimmed.to_string()]
+            }
+        }
+        _ => bail!("@App supported must be a list of chipsets, e.g. [nes, genesis]"),
+    };
+    ensure!(
+        !items.is_empty(),
+        "@App supported must include at least one chipset (nes, genesis, snes)"
+    );
+    let mut chipsets = Vec::new();
+    for item in items {
+        let c = Chipset::parse(&item)?;
+        if !chipsets.contains(&c) {
+            chipsets.push(c);
+        }
+    }
+    Ok(chipsets)
+}
+
+fn section_str<'a>(section: &'a Section, key: &str) -> Option<&'a str> {
+    section.kv.get(key).and_then(Value::as_str)
+}
+
+fn section_usize(section: &Section, key: &str, default: usize) -> Result<usize> {
+    let Some(val) = section.kv.get(key) else {
+        return Ok(default);
+    };
+    match val {
+        Value::Number(n) if *n >= 0.0 && n.fract() == 0.0 => Ok(*n as usize),
+        Value::String(s) => s
+            .trim()
+            .parse::<usize>()
+            .with_context(|| format!("Invalid integer for {key}: '{s}'")),
+        _ => bail!("Expected non-negative integer for {key}"),
+    }
+}
+
+/// Validate a parsed `RuneDocument` as a `@App type = retro` project.
+pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
+    let app = doc.get_section("App").context("Retro game requires @App")?;
+    let app_type = section_str(app, "type").context("@App requires type = retro")?;
+    ensure!(
+        app_type.eq_ignore_ascii_case("retro"),
+        "Expected @App type = retro, found '{app_type}'"
+    );
+
+    // Reject incompatible modern/web/3D sections early with clear guidance.
+    for section in &doc.sections {
+        if let Some(head) = section.path.first().map(String::as_str) {
+            if DISALLOWED_SECTIONS.contains(&head) {
+                bail!(
+                    "Section @{} is not supported in @App type = retro (classic console targets do not support web, GPU shader, or server runtime sections)",
+                    section.path.join("/")
+                );
+            }
+        }
+    }
+
+    let name = section_str(app, "name")
+        .unwrap_or("Untitled Retro Game")
+        .to_string();
+    let supported = parse_supported_chipsets(app)?;
+    let region = match section_str(app, "region") {
+        Some(r) => VideoRegion::parse(r)?,
+        None => VideoRegion::Ntsc,
+    };
+    let mapper = section_str(app, "mapper").unwrap_or("nrom").to_string();
+    let strictest_budget = Chipset::strictest_budget(&supported);
+
+    // Resolve `@Target/<chipset|8bit|16bit|handheld>` launch & hardware setups.
+    let targets = resolve_targets(doc, &supported)?;
+
+    // Compile & validate palettes, sprites, animations (via `pixel::assets`) + `@Tile`.
+    let assets = compile_and_validate_assets(doc, &strictest_budget)?;
+
+    // Collect `@Sound`, `@Music`, `@Hud` (and `@Hud/<name>/<chipset>` overrides).
+    let mut sounds = BTreeSet::new();
+    let mut music = BTreeSet::new();
+    let mut huds = BTreeSet::new();
+    let mut hud_overrides = BTreeSet::new();
+    for section in &doc.sections {
+        match section.path.first().map(String::as_str) {
+            Some("Sound") if section.path.len() >= 2 => {
+                sounds.insert(section.path[1..].join("/"));
+            }
+            Some("Music") if section.path.len() >= 2 => {
+                music.insert(section.path[1..].join("/"));
+            }
+            Some("Hud") if section.path.len() == 2 => {
+                huds.insert(section.path[1].clone());
+            }
+            Some("Hud") if section.path.len() == 3 => {
+                let target_chipset = Chipset::parse(&section.path[2]).with_context(|| {
+                    format!("@Hud/{}/{}: unknown chipset override", section.path[1], section.path[2])
+                })?;
+                hud_overrides.insert((section.path[1].clone(), target_chipset));
+            }
+            _ => {}
+        }
+    }
+    for (base_hud, target_chipset) in &hud_overrides {
+        ensure!(
+            huds.contains(base_hud),
+            "@Hud/{base_hud}/{} overrides unknown base @Hud/{base_hud}",
+            target_chipset.id()
+        );
+    }
+
+    // Parse & validate `@Actor/<name>`.
+    let mut actors = BTreeMap::new();
+    let mut estimated_max_oam = 0usize;
+    for section in &doc.sections {
+        if section.path.first().map(String::as_str) != Some("Actor") {
+            continue;
+        }
+        ensure!(section.path.len() == 2, "Expected @Actor/<name>");
+        let actor_name = section.path[1].clone();
+        let sprite = section_str(section, "sprite")
+            .with_context(|| format!("@Actor/{actor_name}: missing sprite"))?
+            .to_string();
+        let sprite_meta = assets.sprites.get(&sprite).with_context(|| {
+            format!("@Actor/{actor_name}: unknown sprite '{sprite}'")
+        })?;
+        let behavior = section_str(section, "behavior")
+            .unwrap_or("custom")
+            .to_string();
+        ensure!(
+            VALID_BEHAVIORS.contains(&behavior.as_str()),
+            "@Actor/{actor_name}: unknown behavior '{behavior}'. Valid behaviors: {}",
+            VALID_BEHAVIORS.join(", ")
+        );
+        let max_instances = section_usize(section, "max_instances", 1)?;
+        ensure!(
+            max_instances >= 1,
+            "@Actor/{actor_name}: max_instances must be at least 1"
+        );
+        estimated_max_oam += max_instances * sprite_meta.oam_tiles;
+        actors.insert(
+            actor_name.clone(),
+            RetroActor {
+                name: actor_name,
+                sprite,
+                behavior,
+                max_instances,
+            },
+        );
+    }
+
+    let effective_max_sprites = supported
+        .iter()
+        .map(|c| {
+            let base = c.budget().max_hardware_sprites;
+            let multiplex = targets
+                .get(c)
+                .and_then(|t| t.settings.get("sprite_multiplex"))
+                .map(|v| v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            if multiplex {
+                base.saturating_mul(4)
+            } else {
+                base
+            }
+        })
+        .min()
+        .unwrap_or(strictest_budget.max_hardware_sprites);
+
+    ensure!(
+        estimated_max_oam <= effective_max_sprites,
+        "Actors can allocate up to {estimated_max_oam} hardware sprites (OAM), exceeding the strictest supported chipset limit of {effective_max_sprites}. Lower max_instances, shrink sprite dimensions, or enable `sprite_multiplex = true` in @Target/<chipset>."
+    );
+
+    // Parse & validate `@Room/<name>` (and `@Room/<name>/<chipset>` overrides).
+    let mut rooms = BTreeMap::new();
+    let mut room_overrides = BTreeSet::new();
+    for section in &doc.sections {
+        let head = section.path.first().map(String::as_str);
+        if head != Some("Room") && head != Some("Map") {
+            continue;
+        }
+        ensure!(
+            section.path.len() == 2 || section.path.len() == 3,
+            "Expected @Room/<name> or @Room/<name>/<chipset>, got @{}",
+            section.path.join("/")
+        );
+        let room_name = section.path[1].clone();
+        let override_chipset = if section.path.len() == 3 {
+            Some(Chipset::parse(&section.path[2]).with_context(|| {
+                format!(
+                    "@Room/{room_name}/{}: unknown chipset override",
+                    section.path[2]
+                )
+            })?)
+        } else {
+            None
+        };
+        let room_label = match override_chipset {
+            Some(c) => format!("{room_name}/{}", c.id()),
+            None => room_name.clone(),
+        };
+        let scroll = section_str(section, "scroll").unwrap_or("none").to_string();
+        ensure!(
+            matches!(scroll.as_str(), "none" | "horizontal" | "vertical" | "free"),
+            "@Room/{room_label}: scroll must be none, horizontal, vertical, or free"
+        );
+        let hud = section_str(section, "hud").map(str::to_string);
+        if let Some(ref h) = hud {
+            ensure!(
+                huds.contains(h),
+                "@Room/{room_label}: unknown @Hud/{h}"
+            );
+        }
+        let room_music = section_str(section, "music").map(str::to_string);
+        if let Some(ref m) = room_music {
+            ensure!(
+                music.contains(m),
+                "@Room/{room_label}: unknown @Music/{m}"
+            );
+        }
+
+        let legend_obj = section
+            .kv
+            .get("legend")
+            .map(json_value)
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        for (sym, target) in &legend_obj {
+            ensure!(
+                sym.chars().count() == 1,
+                "@Room/{room_label}: legend symbol '{sym}' must be a single character"
+            );
+            if let Some(target_name) = target.as_str() {
+                ensure!(
+                    assets.tiles.contains_key(target_name) || actors.contains_key(target_name),
+                    "@Room/{room_label}: legend '{sym}' references unknown @Tile or @Actor '{target_name}'"
+                );
+            }
+        }
+
+        let grid = section
+            .series
+            .get("grid")
+            .with_context(|| format!("@Room/{room_label}: missing grid:"))?;
+        ensure!(!grid.is_empty(), "@Room/{room_label}: grid: cannot be empty");
+        let mut width_tiles = None;
+        for (r_idx, row_val) in grid.iter().enumerate() {
+            let row_json = json_value(row_val);
+            let row = row_json
+                .as_str()
+                .with_context(|| format!("@Room/{room_label}: grid row {} must be a string", r_idx + 1))?;
+            let w = *width_tiles.get_or_insert(row.chars().count());
+            ensure!(
+                row.chars().count() == w,
+                "@Room/{room_label}: grid row {} has length {}, expected {w}",
+                r_idx + 1,
+                row.chars().count()
+            );
+            for ch in row.chars() {
+                if ch == '.' || ch == ' ' {
+                    continue;
+                }
+                let key = ch.to_string();
+                ensure!(
+                    legend_obj.contains_key(&key),
+                    "@Room/{room_label}: grid row {} uses symbol '{ch}' which is missing from legend",
+                    r_idx + 1
+                );
+            }
+        }
+        let width_tiles = width_tiles.unwrap_or(0);
+        let height_tiles = grid.len();
+        let effective_budget = override_chipset
+            .map(Chipset::budget)
+            .unwrap_or(strictest_budget);
+        if scroll == "none" {
+            let max_cols = (effective_budget.screen_width / 8) as usize;
+            let max_rows = (effective_budget.screen_height / 8) as usize;
+            ensure!(
+                width_tiles <= max_cols && height_tiles <= max_rows,
+                "@Room/{room_label} has scroll = none with {width_tiles}x{height_tiles} tiles, exceeding viewport of {max_cols}x{max_rows} tiles ({}x{} px). Set scroll = horizontal|vertical|free or reduce the grid size.",
+                effective_budget.screen_width,
+                effective_budget.screen_height
+            );
+        }
+        if let Some(c) = override_chipset {
+            room_overrides.insert((room_name, c));
+        } else {
+            rooms.insert(
+                room_name.clone(),
+                RetroRoom {
+                    name: room_name,
+                    width_tiles,
+                    height_tiles,
+                    scroll,
+                    hud,
+                    music: room_music,
+                },
+            );
+        }
+    }
+    for (base_room, target_chipset) in &room_overrides {
+        ensure!(
+            rooms.contains_key(base_room),
+            "@Room/{base_room}/{} overrides unknown base @Room/{base_room}",
+            target_chipset.id()
+        );
+    }
+
+    // Parse `@Menu/<name>` and validate target rooms/menus.
+    let mut menus = BTreeMap::new();
+    for decl in &doc.declarations {
+        if decl.path.first().map(String::as_str) != Some("Menu") {
+            continue;
+        }
+        ensure!(decl.path.len() == 2, "Expected @Menu/<name>");
+        let menu_name = decl.path[1].clone();
+        let mut title = menu_name.clone();
+        let mut targets = Vec::new();
+        for stmt in &decl.statements {
+            match stmt {
+                SourceStatement::Assignment { name, value } if name == "title" => {
+                    title = value.trim().trim_matches('"').to_string();
+                }
+                SourceStatement::Block { name, body } if name == "items" => {
+                    for item in body {
+                        if let SourceStatement::Arrow { right, .. } = item {
+                            targets.push(right.trim().to_string());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        menus.insert(
+            menu_name.clone(),
+            RetroMenu {
+                name: menu_name,
+                title,
+                targets,
+            },
+        );
+    }
+
+    for menu in menus.values() {
+        for target in &menu.targets {
+            ensure!(
+                rooms.contains_key(target) || menus.contains_key(target),
+                "@Menu/{}: item target '{target}' is not a declared @Room or @Menu",
+                menu.name
+            );
+        }
+    }
+
+    // Count `@Rule/<name>` triggers (`when ...:` blocks).
+    let mut rules_count = 0usize;
+    for decl in &doc.declarations {
+        if decl.path.first().map(String::as_str) == Some("Rule") {
+            for stmt in &decl.statements {
+                match stmt {
+                    SourceStatement::Block { name, .. }
+                        if name.trim_start().starts_with("when ") =>
+                    {
+                        rules_count += 1;
+                    }
+                    SourceStatement::Text(line) if line.trim_start().starts_with("when ") => {
+                        rules_count += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    if rules_count == 0 {
+        for section in &doc.sections {
+            if section.path.first().map(String::as_str) == Some("Rule") {
+                rules_count += section
+                    .series
+                    .keys()
+                    .filter(|k| k.trim_start().starts_with("when "))
+                    .count();
+            }
+        }
+    }
+
+    // Validate `@Scene/<name>` start reference if declared.
+    for section in &doc.sections {
+        if section.path.first().map(String::as_str) == Some("Scene") {
+            if let Some(start) = section_str(section, "start") {
+                ensure!(
+                    rooms.contains_key(start) || menus.contains_key(start),
+                    "@Scene/{}: start = '{start}' is not a declared @Room or @Menu",
+                    section.path.get(1).map(String::as_str).unwrap_or("main")
+                );
+            }
+        }
+    }
+
+    ensure!(
+        !rooms.is_empty(),
+        "Retro game requires at least one @Room/<name> (or @Map/<name>)"
+    );
+
+    // Estimate Work RAM footprint:
+    // - 512 bytes base (256B OAM shadow + stack + HAL/input/audio state)
+    // - 16 bytes per live actor instance slot
+    // - 8 bytes per `@Logic` state variable (if any)
+    // - 64 bytes per room with mutable `breakable` tiles (bitfield for broken tiles)
+    let total_actor_instances: usize = actors.values().map(|a| a.max_instances).sum();
+    let mut logic_state_vars_decl = 0usize;
+    for decl in &doc.declarations {
+        if decl.path.first().map(String::as_str) == Some("Logic") {
+            for stmt in &decl.statements {
+                if let SourceStatement::Block { name, body } = stmt {
+                    if name == "state" {
+                        logic_state_vars_decl += body.len();
+                    }
+                }
+            }
+        }
+    }
+    let mut logic_state_vars_sec = 0usize;
+    for section in &doc.sections {
+        if section.path.first().map(String::as_str) == Some("Logic") {
+            if let Some(entries) = section.series.get("state") {
+                logic_state_vars_sec += entries.len();
+            }
+        }
+    }
+    let logic_state_vars = logic_state_vars_decl.max(logic_state_vars_sec);
+    let has_breakable_tiles = assets.tiles.values().any(|t| t.breakable);
+    let breakable_ram = if has_breakable_tiles { rooms.len() * 64 } else { 0 };
+    let estimated_ram_bytes =
+        512 + (total_actor_instances * 16) + (logic_state_vars * 8) + breakable_ram;
+    ensure!(
+        estimated_ram_bytes <= strictest_budget.work_ram_bytes,
+        "Estimated Work RAM ({estimated_ram_bytes} bytes) exceeds the strictest supported chipset limit of {} bytes. Reduce actor max_instances or @Logic state variables.",
+        strictest_budget.work_ram_bytes
+    );
+
+    Ok(RetroProject {
+        name,
+        supported,
+        region,
+        mapper,
+        strictest_budget,
+        assets,
+        actors,
+        rooms,
+        room_overrides,
+        menus,
+        huds,
+        hud_overrides,
+        targets,
+        sounds,
+        music,
+        rules_count,
+        estimated_max_oam,
+        estimated_ram_bytes,
+    })
+}

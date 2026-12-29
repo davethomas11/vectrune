@@ -1,0 +1,200 @@
+#!RUNE
+# Cavern Hop — 8-bit sound effects and 4 distinct per-screen soundtracks.
+
+@Sound/sfx_jump
+wave = square
+freq = 280 -> 560
+duration = 60ms
+volume = 0.10
+
+@Sound/sfx_coin
+wave = triangle
+sequence = G5:40ms, B5:40ms, D6:80ms
+volume = 0.12
+
+@Sound/sfx_gem
+wave = square
+sequence = E5:40ms, G#5:40ms, B5:40ms, E6:90ms
+volume = 0.13
+
+@Sound/sfx_heal
+wave = triangle
+sequence = C5:45ms, E5:45ms, G5:45ms, C6:100ms
+volume = 0.13
+
+@Sound/sfx_stomp
+wave = square
+freq = 180 -> 420
+duration = 70ms
+volume = 0.13
+
+@Sound/sfx_hurt
+wave = noise
+freq = 320 -> 90
+duration = 120ms
+volume = 0.14
+
+@Sound/sfx_win
+wave = square
+sequence = C5:60ms, E5:60ms, G5:60ms, C6:140ms
+volume = 0.14
+
+# --- Title Screen: Mysterious echoing cavern arpeggio ---
+@Music/title_theme
+type = 8bit
+tempo = 104
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.09
+lead:
+    E4:4 B4:4 G4:4 B4:4 |
+    C5:4 B4:4 A4:4 F#4:4 |
+    G4:4 B4:4 E5:4 D5:4 |
+    B4:2 -:2
+bass:
+    E2:2 B2:2 |
+    C2:2 A2:2 |
+    E2:2 G2:2 |
+    B1:2 E2:2
+
+# --- In-Game: Upbeat 8-bar cavern adventure theme ---
+@Music/cave_theme
+type = 8bit
+tempo = 144
+time_signature = 4/4
+bars = 8
+loop = true
+volume = 0.10
+lead:
+    E4:8 G4:8 B4:8 E5:8 D5:8 B4:8 G4:8 B4:8 |
+    C5:8 G4:8 E4:8 G4:8 A4:8 B4:8 G4:8 E4:8 |
+    E4:8 G4:8 B4:8 G5:8 F#5:8 D5:8 B4:8 F#4:8 |
+    G4:8 A4:8 B4:8 D5:8 E5:4 -:4 |
+    G5:8 F#5:8 E5:8 D5:8 C5:8 B4:8 A4:8 C5:8 |
+    B4:8 G4:8 E4:8 G4:8 F#4:8 A4:8 B4:8 D5:8 |
+    E5:8 G5:8 F#5:8 E5:8 D5:8 C5:8 B4:8 A4:8 |
+    G4:8 B4:8 D5:8 F#5:8 E5:4 -:4
+bass:
+    E2:8 E3:8 E2:8 E3:8 B1:8 B2:8 B1:8 B2:8 |
+    C2:8 C3:8 C2:8 C3:8 A1:8 A2:8 B1:8 B2:8 |
+    E2:8 E3:8 G2:8 G3:8 B1:8 B2:8 D2:8 D3:8 |
+    C2:8 B1:8 A1:8 B1:8 E2:4 -:4 |
+    C2:8 C3:8 G2:8 G3:8 A1:8 A2:8 C2:8 C3:8 |
+    E2:8 E3:8 G2:8 G3:8 D2:8 D3:8 B1:8 B2:8 |
+    C2:8 C3:8 D2:8 D3:8 E2:8 E3:8 A1:8 A2:8 |
+    B1:8 B2:8 D2:8 F#2:8 E2:4 -:4
+
+# --- Game Over: Descending minor jingle (plays once) ---
+@Music/gameover_theme
+type = 8bit
+tempo = 108
+time_signature = 4/4
+bars = 2
+loop = false
+volume = 0.11
+lead:
+    E4:4 D#4:4 D4:4 C#4:4 |
+    C4:4 B3:4 E3:2
+bass:
+    E2:2 B1:2 |
+    A1:2 E2:2
+
+# --- Victory Ending: Triumphant major fanfare (plays once) ---
+@Music/victory_theme
+type = 8bit
+tempo = 138
+time_signature = 4/4
+bars = 2
+loop = false
+volume = 0.12
+lead:
+    C5:8 E5:8 G5:8 C6:4 G5:8 A5:8 B5:8 |
+    C6:4 G5:8 C6:8 E6:2
+bass:
+    C2:4 G2:4 C3:4 G2:4 |
+    C2:4 G2:4 C3:2
+
+# --- 16-bit Enhanced Arrangements (Genesis YM2612 FM / SNES SPC700 Echo / GBA / SMS) ---
+@Music/cave_theme/16bit
+type = 16bit
+tempo = 144
+time_signature = 4/4
+bars = 8
+loop = true
+lead:
+    E4:8 G4:8 B4:8 E5:8 D5:8 B4:8 G4:8 B4:8 |
+    C5:8 G4:8 E4:8 G4:8 A4:8 B4:8 G4:8 E4:8 |
+    E4:8 G4:8 B4:8 G5:8 F#5:8 D5:8 B4:8 F#4:8 |
+    G4:8 A4:8 B4:8 D5:8 E5:4 -:4 |
+    G5:8 F#5:8 E5:8 D5:8 C5:8 B4:8 A4:8 C5:8 |
+    B4:8 G4:8 E4:8 G4:8 F#4:8 A4:8 B4:8 D5:8 |
+    E5:8 G5:8 F#5:8 E5:8 D5:8 C5:8 B4:8 A4:8 |
+    G4:8 B4:8 D5:8 F#5:8 E5:4 -:4
+harmony:
+    B3:4 E4:4 G4:4 F#4:4 |
+    G4:4 E4:4 C4:4 D4:4 |
+    B3:4 E4:4 D4:4 B3:4 |
+    E4:4 F#4:4 G4:4 -:4 |
+    E4:4 G4:4 E4:4 C4:4 |
+    G4:4 E4:4 D4:4 F#4:4 |
+    G4:4 A4:4 B4:4 E4:4 |
+    D4:4 F#4:4 G4:4 -:4
+bass:
+    E2:8 E3:8 E2:8 E3:8 B1:8 B2:8 B1:8 B2:8 |
+    C2:8 C3:8 C2:8 C3:8 A1:8 A2:8 B1:8 B2:8 |
+    E2:8 E3:8 G2:8 G3:8 B1:8 B2:8 D2:8 D3:8 |
+    C2:8 B1:8 A1:8 B1:8 E2:4 -:4 |
+    C2:8 C3:8 G2:8 G3:8 A1:8 A2:8 C2:8 C3:8 |
+    E2:8 E3:8 G2:8 G3:8 D2:8 D3:8 B1:8 B2:8 |
+    C2:8 C3:8 D2:8 D3:8 E2:8 E3:8 A1:8 A2:8 |
+    B1:8 B2:8 D2:8 F#2:8 E2:4 -:4
+drums:
+    K:8 H:8 S:8 H:8 K:8 K:8 S:8 H:8 |
+    K:8 H:8 S:8 H:8 K:8 H:8 S:8 H:8 |
+    K:8 H:8 S:8 H:8 K:8 K:8 S:8 H:8 |
+    K:8 H:8 S:8 H:8 K:4 S:4
+
+@Music/title_theme/16bit
+type = 16bit
+tempo = 104
+time_signature = 4/4
+bars = 4
+loop = true
+lead:
+    E4:4 B4:4 G4:4 B4:4 |
+    C5:4 B4:4 A4:4 F#4:4 |
+    G4:4 B4:4 E5:4 D5:4 |
+    B4:2 -:2
+harmony:
+    G3:2 B3:2 |
+    E4:2 D4:2 |
+    B3:2 G4:2 |
+    F#4:2 E4:2
+bass:
+    E2:2 B2:2 |
+    C2:2 A2:2 |
+    E2:2 G2:2 |
+    B1:2 E2:2
+drums:
+    K:4 H:4 S:4 H:4 |
+    K:4 H:4 S:4 H:4
+
+@Music/victory_theme/16bit
+type = 16bit
+tempo = 138
+time_signature = 4/4
+bars = 2
+loop = false
+lead:
+    C5:8 E5:8 G5:8 C6:4 G5:8 A5:8 B5:8 |
+    C6:4 G5:8 C6:8 E6:2
+harmony:
+    G4:8 C5:8 E5:8 G5:4 E5:8 F5:8 G5:8 |
+    G5:4 E5:8 G5:8 C6:2
+bass:
+    C2:4 G2:4 C3:4 G2:4 |
+    C2:4 G2:4 C3:2
+drums:
+    K:8 H:8 S:8 K:8 S:8 H:8 S:8 S:8 |
+    K:4 S:8 S:8 K:2

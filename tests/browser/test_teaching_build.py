@@ -331,14 +331,15 @@ class TeachingBuildTests(unittest.TestCase):
                 for engine, links in zip(groups[::2], groups[1::2], strict=True)
             ],
             [
+                ('Retro', ['cavern-hop']),
                 ('Guppie', ['guppie-pong', 'highland-hunt']),
                 ('Rune-Web', ['games', 'vectworms']),
                 ('Pixel 2D', ['monster-city', 'jetpack-post', 'tin-can-rodeo', 'tidepool-chef']),
+                ('Sprite 2D', ['star-viper', 'evergreen']),
                 ('Pixel 3D', [
                     'vect-breach', 'rune-crypt', 'skybound-2', 'starfall', 'marble-run',
                     'dog-walker', 'neon-circuit', 'glowtide-aquarium',
                 ]),
-                ('Sprite 2D', ['star-viper', 'evergreen']),
             ],
         )
 

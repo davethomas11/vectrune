@@ -70,8 +70,17 @@ action pose_rowan_arm(pose, body, near, side):
         "rot":upper*0.01745329252,"flip_x":face<0,"alpha":alpha})
     actors.push({"sprite":"rowan/arm/forearm","x":elbow_x,"y":elbow_y,"scale":scale,
         "rot":lower*0.01745329252,"flip_x":face<0,"alpha":alpha})
-    if near && pose.sword:
-        actors.push({"sprite":"rowan/blade","x":hand_x,"y":hand_y,"scale":scale,
+    if near && pose.sword && rowan_weapon_id != "":
+        let blade_spr = "rowan/blade"
+        if rowan_weapon_id == "riverbank_dirk":
+            blade_spr = "rowan/blade_dirk"
+        else if rowan_weapon_id == "amber_edged_blade":
+            blade_spr = "rowan/blade_amber"
+        else if rowan_weapon_id == "khazad_steel_blade":
+            blade_spr = "rowan/blade_khazad"
+        else if rowan_weapon_id == "runed_echo_saber":
+            blade_spr = "rowan/blade_echo"
+        actors.push({"sprite":blade_spr,"x":hand_x,"y":hand_y,"scale":scale,
             "rot":(lower+face*70)*0.01745329252,"flip_x":face<0})
 
 action pose_rowan_leg(pose, leg, face, side):

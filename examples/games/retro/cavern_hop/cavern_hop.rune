@@ -1,0 +1,112 @@
+#!RUNE
+# Cavern Hop — 3-level declarative multi-chipset retro platformer.
+# Licensed under examples/games/LICENSE.txt.
+
+import "art.rune"
+import "actors.rune"
+import "music.rune"
+import "rooms.rune"
+
+@App
+name = Cavern Hop
+type = retro
+supported = [atari2600, atari800, c64, zxspectrum, nes, amiga, sms, atari7800, pce, genesis, gb, gg, neogeo, snes, gbc, gba]
+region = ntsc
+mapper = nrom
+
+# --- Per-architecture launch setups ---
+@Target/nes
+mapper = nrom
+mirroring = vertical
+hud_mode = sprite0
+
+@Target/atari2600
+kernel = tia_2line
+audio = tia
+border = "#1e1208"
+sprite_multiplex = true
+
+@Target/atari800
+mode = antic_4
+audio = pokey
+border = "#302418"
+sprite_multiplex = true
+
+@Target/c64
+mode = multicolor
+audio = sid
+border = "#6c5eb5"
+sprite_multiplex = true
+
+@Target/zxspectrum
+mode = ula_48k
+audio = beeper
+border = "#000000"
+
+@Target/atari7800
+mode = 160a
+audio = pokey
+ram = 4k
+
+@Target/sms
+vdp = mode4
+audio = psg
+bpp = 4
+
+@Target/amiga
+chipset = ocs
+audio = paula
+bpp = 4
+parallax = true
+
+@Target/pce
+vdc = 16bit
+audio = huc6280
+bpp = 4
+
+@Target/gg
+vdp = mode4
+audio = psg
+bpp = 4
+camera = follow_player
+hud_mode = window
+
+@Target/neogeo
+audio = ym2610
+bpp = 4
+parallax = true
+
+@Target/handheld
+camera = follow_player
+hud_mode = window
+
+@Target/gb
+cartridge = mbc5
+shades = ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"]
+
+@Target/gbc
+cartridge = mbc5
+double_speed = true
+
+@Target/16bit
+parallax = true
+
+@Target/genesis
+resolution = 320x224
+audio = ym2612
+bpp = 4
+
+@Target/snes
+mode = 1
+audio = spc700
+bpp = 4
+
+@Target/gba
+mode = 0
+bpp = 4
+camera = follow_player
+
+@Scene/main
+start = title
+gameover = gameover
+victory = victory
