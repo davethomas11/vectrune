@@ -41,7 +41,11 @@ pub const BEHAV_BOUNCE: u8 = 5;
 #[derive(Debug, Clone)]
 pub struct NesActorDef {
     pub name: String,
+    pub sprite_name: String,
     pub sprite_tile: u8,
+    pub anim_tiles: [u8; 4],
+    pub anim_frame_names: Vec<String>,
+    pub anim_len: u8,
     pub palette_slot: u8,
     pub behavior: u8,
     pub hitbox_w: u8,
@@ -51,6 +55,8 @@ pub struct NesActorDef {
     pub gravity_interval: u8,
     pub max_fall: u8,
     pub jump: u8,
+    pub coyote_ticks: u8,
+    pub jump_buffer: u8,
     pub hp: u8,
     pub invuln_ticks: u8,
     pub jump_sfx: i8,
@@ -79,6 +85,7 @@ pub struct NesRoomData {
 pub enum NesRuleAction {
     AddScore(u16),
     DamagePlayer(u8),
+    HealPlayer(u8),
     PlaySfx(u8),
     DestroyOther,
     BouncePlayer,
@@ -90,8 +97,10 @@ pub enum NesRuleAction {
 #[derive(Debug, Clone)]
 pub struct NesRule {
     pub subject_actor: u8,
-    /// 0 = touches another actor (`target_id` is actor index), 1 = touches hazard tile
+    /// true = touches hazard tile; false = interacts with another actor (`target_id`)
     pub target_is_hazard: bool,
+    /// true = `when <actor> stomps <actor>:`; false = `touches`
+    pub is_stomp: bool,
     pub target_id: u8,
     pub actions: Vec<NesRuleAction>,
 }
@@ -139,6 +148,8 @@ pub struct NesMusicTrack {
     pub loop_track: bool,
     pub lead: Vec<NesMusicNote>,
     pub bass: Vec<NesMusicNote>,
+    pub harmony: Vec<NesMusicNote>,
+    pub drums: Vec<NesMusicNote>,
 }
 
 #[derive(Debug, Clone)]
@@ -154,6 +165,7 @@ pub struct NesCompiledGame {
     pub menus: Vec<NesMenu>,
     pub sounds: Vec<NesSound>,
     pub music: Vec<NesMusicTrack>,
+    pub music_overrides: std::collections::BTreeMap<String, NesMusicTrack>,
     pub start_is_menu: bool,
     pub start_index: u8,
     pub gameover_menu: Option<u8>,
@@ -296,6 +308,13 @@ pub fn note_name_to_freq_and_nes_timer(note: &str, is_triangle: bool) -> (u16, u
     (freq.round() as u16, timer)
 }
 
+fn snapped_whole_frames(tempo_bpm: f64) -> f64 {
+    // Snap bar length to an exact multiple of 8 frames so whole, half, quarter,
+    // and eighth notes divide cleanly with zero cumulative rounding drift.
+    let eighth = (14400.0 / tempo_bpm.clamp(60.0, 240.0) / 8.0).round().max(4.0);
+    eighth * 8.0
+}
+
 fn parse_music_channel(
     rows: Option<&Vec<Value>>,
     tempo_bpm: f64,
@@ -304,8 +323,7 @@ fn parse_music_channel(
     let Some(rows) = rows else {
         return Vec::new();
     };
-    // Frames per whole note at 60 FPS = (60 / bpm) * 4 * 60 = 14400 / bpm.
-    let whole_frames = 14400.0 / tempo_bpm.clamp(60.0, 240.0);
+    let whole_frames = snapped_whole_frames(tempo_bpm);
     let mut out = Vec::new();
     for val in rows {
         let line = val.as_str().unwrap_or("");
@@ -317,6 +335,40 @@ fn parse_music_channel(
             let denom: f64 = dur_part.parse::<f64>().unwrap_or(8.0).clamp(1.0, 32.0);
             let frames = (whole_frames / denom).round().clamp(4.0, 120.0) as u8;
             let (freq_hz, timer) = note_name_to_freq_and_nes_timer(note_part, is_triangle);
+            out.push(NesMusicNote {
+                timer,
+                freq_hz,
+                frames,
+            });
+            if out.len() >= 128 {
+                return out;
+            }
+        }
+    }
+    out
+}
+
+fn parse_drum_channel(rows: Option<&Vec<Value>>, tempo_bpm: f64) -> Vec<NesMusicNote> {
+    let Some(rows) = rows else {
+        return Vec::new();
+    };
+    let whole_frames = snapped_whole_frames(tempo_bpm);
+    let mut out = Vec::new();
+    for val in rows {
+        let line = val.as_str().unwrap_or("");
+        for token in line.split_whitespace() {
+            if token == "|" {
+                continue;
+            }
+            let (hit_part, dur_part) = token.split_once(':').unwrap_or((token, "8"));
+            let denom: f64 = dur_part.parse::<f64>().unwrap_or(8.0).clamp(1.0, 32.0);
+            let frames = (whole_frames / denom).round().clamp(4.0, 120.0) as u8;
+            let (freq_hz, timer) = match hit_part.trim().to_ascii_uppercase().as_str() {
+                "K" | "BD" | "KICK" => (90, 1),
+                "S" | "SD" | "SNARE" => (240, 2),
+                "H" | "HH" | "HAT" => (800, 3),
+                _ => (0, 0),
+            };
             out.push(NesMusicNote {
                 timer,
                 freq_hz,
@@ -452,7 +504,18 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
     let base_sections: Vec<_> = doc
         .sections
         .iter()
-        .filter(|s| !(s.path.first().map(String::as_str) == Some("Palette") && s.path.len() == 3))
+        .filter(|s| {
+            let is_pal_ov = s.path.first().map(String::as_str) == Some("Palette") && s.path.len() == 3;
+            let is_spr_ov = s.path.first().map(String::as_str) == Some("Sprite")
+                && s.path.len() >= 3
+                && s.path.last().is_some_and(|last| {
+                    last.eq_ignore_ascii_case("16bit")
+                        || last.eq_ignore_ascii_case("8bit")
+                        || last.eq_ignore_ascii_case("handheld")
+                        || crate::apps::retro::chipset::Chipset::parse(last).is_ok()
+                });
+            !is_pal_ov && !is_spr_ov
+        })
         .cloned()
         .collect();
     let base_doc = RuneDocument::new(base_sections);
@@ -512,9 +575,11 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         });
     }
 
-    // 3b. Compile `@Music/<name>` (`lead:` + `bass:` note streams for 2A03 Pulse 2 + Triangle).
+    // 3b. Compile `@Music/<name>` (and scoped `@Music/<name>/<chipset|16bit>` overrides).
     let mut music = Vec::new();
     let mut music_indices: HashMap<String, i8> = HashMap::new();
+    let mut music_overrides: std::collections::BTreeMap<String, NesMusicTrack> =
+        std::collections::BTreeMap::new();
     for section in &doc.sections {
         if section.path.first().map(String::as_str) != Some("Music") || section.path.len() < 2 {
             continue;
@@ -536,15 +601,24 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         };
         let lead = parse_music_channel(section.series.get("lead"), tempo, false);
         let bass = parse_music_channel(section.series.get("bass"), tempo, true);
-        if !lead.is_empty() || !bass.is_empty() {
-            let idx = music.len() as i8;
-            music_indices.insert(mname.clone(), idx);
-            music.push(NesMusicTrack {
-                name: mname,
+        let harmony = parse_music_channel(section.series.get("harmony"), tempo, false);
+        let drums = parse_drum_channel(section.series.get("drums"), tempo);
+        if !lead.is_empty() || !bass.is_empty() || !harmony.is_empty() || !drums.is_empty() {
+            let track = NesMusicTrack {
+                name: mname.clone(),
                 loop_track,
                 lead,
                 bass,
-            });
+                harmony,
+                drums,
+            };
+            if section.path.len() == 2 {
+                let idx = music.len() as i8;
+                music_indices.insert(mname, idx);
+                music.push(track);
+            } else {
+                music_overrides.insert(mname.to_ascii_lowercase(), track);
+            }
         }
     }
 
@@ -605,6 +679,21 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         let palette_slot = sprite_pal_slots.get(sprite).copied().unwrap_or(0);
         let behavior = behavior_to_id(section_str(section, "behavior").unwrap_or("custom"));
 
+        let mut anim_tiles = [sprite_tile; 4];
+        let mut anim_frame_names = vec![sprite.to_string()];
+        let mut anim_len = 1u8;
+        if let Some(anim_name) = section_str(section, "animation") {
+            if let Some(frames) = project.assets.animations.get(anim_name) {
+                if !frames.is_empty() {
+                    anim_frame_names = frames.clone();
+                    anim_len = frames.len().min(4) as u8;
+                    for (fi, fname) in frames.iter().take(4).enumerate() {
+                        anim_tiles[fi] = sprite_tile_ids.get(fname).copied().unwrap_or(sprite_tile);
+                    }
+                }
+            }
+        }
+
         let (hitbox_w, hitbox_h) = section
             .kv
             .get("hitbox")
@@ -628,7 +717,11 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         actor_indices.insert(aname.clone(), idx);
         actors.push(NesActorDef {
             name: aname,
+            sprite_name: sprite.to_string(),
             sprite_tile,
+            anim_tiles,
+            anim_frame_names,
+            anim_len,
             palette_slot,
             behavior,
             hitbox_w,
@@ -638,6 +731,8 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             gravity_interval: section_u8(section, "gravity_interval", 4).max(1),
             max_fall: section_u8(section, "max_fall", 4).max(1),
             jump: section_u8(section, "jump", 4),
+            coyote_ticks: section_u8(section, "coyote_ticks", 5),
+            jump_buffer: section_u8(section, "jump_buffer", 5),
             hp: section_u8(section, "hp", 3),
             invuln_ticks: section_u8(section, "invuln_ticks", 45),
             jump_sfx,
@@ -785,9 +880,10 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                 continue;
             }
             let parts: Vec<&str> = trimmed.split_whitespace().collect();
-            if parts.len() < 4 || parts[2] != "touches" {
+            if parts.len() < 4 || (parts[2] != "touches" && parts[2] != "stomps") {
                 continue;
             }
+            let is_stomp = parts[2] == "stomps";
             let Some(&subject_actor) = actor_indices.get(parts[1]) else {
                 continue;
             };
@@ -818,6 +914,11 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                             actions.push(NesRuleAction::DamagePlayer(n));
                         }
                     }
+                    ["heal", _, amount] => {
+                        if let Ok(n) = amount.parse::<u8>() {
+                            actions.push(NesRuleAction::HealPlayer(n));
+                        }
+                    }
                     ["play", sfx] => {
                         if let Some(&sid) = sound_indices.get(*sfx) {
                             actions.push(NesRuleAction::PlaySfx(sid));
@@ -838,6 +939,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             rules.push(NesRule {
                 subject_actor,
                 target_is_hazard,
+                is_stomp,
                 target_id,
                 actions,
             });
@@ -881,6 +983,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         menus,
         sounds,
         music,
+        music_overrides,
         start_is_menu,
         start_index,
         gameover_menu,

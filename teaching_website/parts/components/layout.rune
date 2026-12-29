@@ -21,6 +21,7 @@ view:
                     "home"            -> HomeContent
                     "learn"           -> LearnHomePage
                     "game-engines"    -> GameEnginesGuide
+                    "game-engines/retro" -> RetroGuide
                     "game-engines/guppie" -> GuppieGuide
                     "game-engines/rune-web/systems" -> WebSystems
                     "game-engines/rune-web/practice" -> WebPractice
@@ -86,6 +87,7 @@ view:
                     "rest"            -> RestOverviewPage
                     "static"          -> StaticOverviewPage
                     "games"           -> SpaceInvadersPage
+                    "cavern-hop"      -> CavernHopPage
                     "guppie-pong"     -> GuppiePongPage
                     "highland-hunt"   -> HighlandHuntPage
                     "vectraiders"     -> SpaceInvadersPage

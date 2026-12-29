@@ -1,0 +1,47 @@
+@Component/CavernHopPage
+view:
+    div .retro-showcase-page:
+        section .web-example .retro-showcase-shell data-key="/assets/games/cavern-hop/index.html" data-game=true data-tool=false data-active-tab=game data-load-state=loading:
+            div .retro-showcase-top:
+                div .retro-showcase-intro:
+                    div .retro-showcase-title-row:
+                        span .tag .tag-practical "Retro"
+                        h1 "%i18n.CavernHop.title%"
+                    p .retro-showcase-lead "%i18n.CavernHop.description%"
+                    div .retro-showcase-links:
+                        LearnLink route=game-engines/retro label="{i18n.CavernHop.retro_details}"
+                        a .content-link href="/assets/games/cavern-hop/index.html" target=_blank rel=noopener "%i18n.CavernHop.standalone%"
+                        a .content-link href="/assets/games/license.txt" "%i18n.CavernHop.license%"
+                div .example-tabs .retro-top-tabs role=tablist aria-label="{i18n.CavernHop.title}":
+                    button type=button role=tab data-example-tab=game aria-selected=true "%i18n.Examples.game_tab%"
+                    button type=button role=tab data-example-tab=source aria-selected=false tabindex=-1 "%i18n.Examples.source_tab%"
+            div .example-game-panel .retro-stage-panel aria-busy=true:
+                div .game-loader:
+                    div .game-loader-card:
+                        strong "%i18n.CavernHop.title%"
+                        p .game-load-status role=status aria-live=polite data-loading="%i18n.Examples.loading_game%" data-slow="%i18n.Examples.loading_slow%" data-failed="%i18n.Examples.loading_failed%" "%i18n.Examples.loading_game%"
+                        progress .game-load-progress aria-hidden=true
+                        button .game-load-retry type=button hidden=true "%i18n.Examples.retry_game%"
+                iframe .example-preview .retro-full-iframe inert=true aria-hidden=true tabindex=-1 src="/assets/games/cavern-hop/index.html" title="{i18n.CavernHop.title}" allow="fullscreen; autoplay" allowfullscreen=true sandbox="allow-scripts allow-same-origin allow-downloads allow-modals allow-pointer-lock allow-orientation-lock"
+            div .example-source-panel .retro-source-panel:
+                RetroSourceList files="{sources ../../../examples/games/retro/cavern_hop}"
+
+@Component/RetroSourceList
+props: [files]
+view:
+    div .retro-source-inner:
+        p:
+            a .content-link href=/assets/games/license.txt "%i18n.Examples.game_license%"
+        details .example-source open=true:
+            summary "%i18n.Examples.source_label%"
+            div .source-tools:
+                input .source-filter type=search aria-label="%i18n.Examples.filter_files%" placeholder="%i18n.Examples.filter_files%"
+                span .source-count role=status aria-live=polite
+            p .source-empty hidden=true "%i18n.Examples.no_files%"
+            for file in files:
+                details .source-file:
+                    summary "{file.path}"
+                    div .source-actions:
+                        button .source-copy type=button data-copied="%i18n.Examples.copied%" data-failed="%i18n.Examples.copy_failed%" "%i18n.Examples.copy_source%"
+                        button .source-download type=button "%i18n.Examples.download_source%"
+                    ExampleSource code="{file.code}"

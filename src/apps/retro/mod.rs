@@ -93,6 +93,7 @@ pub struct RetroProject {
     pub assets: RetroAssetSummary,
     pub actors: BTreeMap<String, RetroActor>,
     pub rooms: BTreeMap<String, RetroRoom>,
+    pub room_overrides: BTreeSet<(String, Chipset)>,
     pub menus: BTreeMap<String, RetroMenu>,
     pub huds: BTreeSet<String>,
     pub hud_overrides: BTreeSet<(String, Chipset)>,
@@ -279,38 +280,74 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         );
     }
 
+    let effective_max_sprites = supported
+        .iter()
+        .map(|c| {
+            let base = c.budget().max_hardware_sprites;
+            let multiplex = targets
+                .get(c)
+                .and_then(|t| t.settings.get("sprite_multiplex"))
+                .map(|v| v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            if multiplex {
+                base.saturating_mul(4)
+            } else {
+                base
+            }
+        })
+        .min()
+        .unwrap_or(strictest_budget.max_hardware_sprites);
+
     ensure!(
-        estimated_max_oam <= strictest_budget.max_hardware_sprites,
-        "Actors can allocate up to {estimated_max_oam} hardware sprites (OAM), exceeding the strictest supported chipset limit of {}. Lower max_instances or sprite dimensions.",
-        strictest_budget.max_hardware_sprites
+        estimated_max_oam <= effective_max_sprites,
+        "Actors can allocate up to {estimated_max_oam} hardware sprites (OAM), exceeding the strictest supported chipset limit of {effective_max_sprites}. Lower max_instances, shrink sprite dimensions, or enable `sprite_multiplex = true` in @Target/<chipset>."
     );
 
-    // Parse & validate `@Room/<name>` (and `@Map/<name>` alias).
+    // Parse & validate `@Room/<name>` (and `@Room/<name>/<chipset>` overrides).
     let mut rooms = BTreeMap::new();
+    let mut room_overrides = BTreeSet::new();
     for section in &doc.sections {
         let head = section.path.first().map(String::as_str);
         if head != Some("Room") && head != Some("Map") {
             continue;
         }
-        ensure!(section.path.len() == 2, "Expected @Room/<name>");
+        ensure!(
+            section.path.len() == 2 || section.path.len() == 3,
+            "Expected @Room/<name> or @Room/<name>/<chipset>, got @{}",
+            section.path.join("/")
+        );
         let room_name = section.path[1].clone();
+        let override_chipset = if section.path.len() == 3 {
+            Some(Chipset::parse(&section.path[2]).with_context(|| {
+                format!(
+                    "@Room/{room_name}/{}: unknown chipset override",
+                    section.path[2]
+                )
+            })?)
+        } else {
+            None
+        };
+        let room_label = match override_chipset {
+            Some(c) => format!("{room_name}/{}", c.id()),
+            None => room_name.clone(),
+        };
         let scroll = section_str(section, "scroll").unwrap_or("none").to_string();
         ensure!(
             matches!(scroll.as_str(), "none" | "horizontal" | "vertical" | "free"),
-            "@Room/{room_name}: scroll must be none, horizontal, vertical, or free"
+            "@Room/{room_label}: scroll must be none, horizontal, vertical, or free"
         );
         let hud = section_str(section, "hud").map(str::to_string);
         if let Some(ref h) = hud {
             ensure!(
                 huds.contains(h),
-                "@Room/{room_name}: unknown @Hud/{h}"
+                "@Room/{room_label}: unknown @Hud/{h}"
             );
         }
         let room_music = section_str(section, "music").map(str::to_string);
         if let Some(ref m) = room_music {
             ensure!(
                 music.contains(m),
-                "@Room/{room_name}: unknown @Music/{m}"
+                "@Room/{room_label}: unknown @Music/{m}"
             );
         }
 
@@ -323,12 +360,12 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         for (sym, target) in &legend_obj {
             ensure!(
                 sym.chars().count() == 1,
-                "@Room/{room_name}: legend symbol '{sym}' must be a single character"
+                "@Room/{room_label}: legend symbol '{sym}' must be a single character"
             );
             if let Some(target_name) = target.as_str() {
                 ensure!(
                     assets.tiles.contains_key(target_name) || actors.contains_key(target_name),
-                    "@Room/{room_name}: legend '{sym}' references unknown @Tile or @Actor '{target_name}'"
+                    "@Room/{room_label}: legend '{sym}' references unknown @Tile or @Actor '{target_name}'"
                 );
             }
         }
@@ -336,18 +373,18 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         let grid = section
             .series
             .get("grid")
-            .with_context(|| format!("@Room/{room_name}: missing grid:"))?;
-        ensure!(!grid.is_empty(), "@Room/{room_name}: grid: cannot be empty");
+            .with_context(|| format!("@Room/{room_label}: missing grid:"))?;
+        ensure!(!grid.is_empty(), "@Room/{room_label}: grid: cannot be empty");
         let mut width_tiles = None;
         for (r_idx, row_val) in grid.iter().enumerate() {
             let row_json = json_value(row_val);
             let row = row_json
                 .as_str()
-                .with_context(|| format!("@Room/{room_name}: grid row {} must be a string", r_idx + 1))?;
+                .with_context(|| format!("@Room/{room_label}: grid row {} must be a string", r_idx + 1))?;
             let w = *width_tiles.get_or_insert(row.chars().count());
             ensure!(
                 row.chars().count() == w,
-                "@Room/{room_name}: grid row {} has length {}, expected {w}",
+                "@Room/{room_label}: grid row {} has length {}, expected {w}",
                 r_idx + 1,
                 row.chars().count()
             );
@@ -358,33 +395,47 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
                 let key = ch.to_string();
                 ensure!(
                     legend_obj.contains_key(&key),
-                    "@Room/{room_name}: grid row {} uses symbol '{ch}' which is missing from legend",
+                    "@Room/{room_label}: grid row {} uses symbol '{ch}' which is missing from legend",
                     r_idx + 1
                 );
             }
         }
         let width_tiles = width_tiles.unwrap_or(0);
         let height_tiles = grid.len();
+        let effective_budget = override_chipset
+            .map(Chipset::budget)
+            .unwrap_or(strictest_budget);
         if scroll == "none" {
-            let max_cols = (strictest_budget.screen_width / 8) as usize;
-            let max_rows = (strictest_budget.screen_height / 8) as usize;
+            let max_cols = (effective_budget.screen_width / 8) as usize;
+            let max_rows = (effective_budget.screen_height / 8) as usize;
             ensure!(
                 width_tiles <= max_cols && height_tiles <= max_rows,
-                "@Room/{room_name} has scroll = none with {width_tiles}x{height_tiles} tiles, exceeding the strictest supported viewport of {max_cols}x{max_rows} tiles ({}x{} px). Set scroll = horizontal|vertical|free or reduce the grid size.",
-                strictest_budget.screen_width,
-                strictest_budget.screen_height
+                "@Room/{room_label} has scroll = none with {width_tiles}x{height_tiles} tiles, exceeding viewport of {max_cols}x{max_rows} tiles ({}x{} px). Set scroll = horizontal|vertical|free or reduce the grid size.",
+                effective_budget.screen_width,
+                effective_budget.screen_height
             );
         }
-        rooms.insert(
-            room_name.clone(),
-            RetroRoom {
-                name: room_name,
-                width_tiles,
-                height_tiles,
-                scroll,
-                hud,
-                music: room_music,
-            },
+        if let Some(c) = override_chipset {
+            room_overrides.insert((room_name, c));
+        } else {
+            rooms.insert(
+                room_name.clone(),
+                RetroRoom {
+                    name: room_name,
+                    width_tiles,
+                    height_tiles,
+                    scroll,
+                    hud,
+                    music: room_music,
+                },
+            );
+        }
+    }
+    for (base_room, target_chipset) in &room_overrides {
+        ensure!(
+            rooms.contains_key(base_room),
+            "@Room/{base_room}/{} overrides unknown base @Room/{base_room}",
+            target_chipset.id()
         );
     }
 
@@ -528,6 +579,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         assets,
         actors,
         rooms,
+        room_overrides,
         menus,
         huds,
         hud_overrides,

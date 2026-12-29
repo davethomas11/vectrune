@@ -52,6 +52,12 @@ fn rules_c_snippets(ir: &NesCompiledGame) -> (String, String) {
                         "                if (invuln == 0) {{ player_hp = (player_hp > {n}) ? (uint8_t)(player_hp - {n}) : 0; invuln = 45; }}"
                     );
                 }
+                NesRuleAction::HealPlayer(n) => {
+                    let _ = writeln!(
+                        body,
+                        "                if (player_hp < 9) {{ player_hp = (uint8_t)(player_hp + {n}); }}"
+                    );
+                }
                 NesRuleAction::DestroyOther => {
                     body.push_str("                entities[j].active = 0;\n");
                 }
@@ -188,6 +194,40 @@ static uint8_t target_read_input(void) {
 }
 static void target_plot_tile(uint8_t tx, uint8_t ty, uint8_t ch, uint8_t color) {
     (void)tx; (void)ty; (void)ch; (void)color;
+}"#,
+        Chipset::Atari2600 => r#"/* Atari 2600 / VCS TIA ($0000-$002C) & RIOT Joystick ($0280) */
+#define TIA_VSYNC (*(volatile uint8_t *)0x0000)
+#define TIA_WSYNC (*(volatile uint8_t *)0x0002)
+#define TIA_COLUBK (*(volatile uint8_t *)0x0009)
+#define SWCHA     (*(volatile uint8_t *)0x0280)
+#define INPT4     (*(volatile uint8_t *)0x000C)
+
+static void target_init(void) { TIA_COLUBK = 0x00; }
+static void target_wait_vblank(void) { TIA_WSYNC = 0; }
+static uint8_t target_read_input(void) {
+    uint8_t j = (uint8_t)(~SWCHA);
+    uint8_t pad = 0;
+    if (j & 0x10) pad |= 0x08;
+    if (j & 0x20) pad |= 0x04;
+    if (j & 0x40) pad |= 0x02;
+    if (j & 0x80) pad |= 0x01;
+    if ((INPT4 & 0x80) == 0) pad |= 0x80;
+    return pad;
+}
+static void target_plot_tile(uint8_t tx, uint8_t ty, uint8_t ch, uint8_t color) {
+    (void)tx; (void)ty; (void)ch; (void)color;
+}"#,
+        Chipset::ZxSpectrum => r#"/* ZX Spectrum Z80 ULA Bitmap ($4000) & 8x8 Attribute RAM ($5800) */
+#define ZX_ATTR_RAM ((volatile uint8_t *)0x5800)
+
+static void target_init(void) { ZX_ATTR_RAM[0] = 0x47; }
+static void target_wait_vblank(void) { /* HALT / IM1 50Hz frame sync */ }
+static uint8_t target_read_input(void) { return 0; }
+static void target_plot_tile(uint8_t tx, uint8_t ty, uint8_t ch, uint8_t color) {
+    (void)ch;
+    if (tx < 32 && ty < 24) {
+        ZX_ATTR_RAM[(uint16_t)ty * 32u + tx] = (uint8_t)(0x40u | (color & 0x07u));
+    }
 }"#,
         Chipset::Atari7800 => r#"/* Atari 7800 MARIA ($0020-$003F) & RIOT Joystick ($0280) */
 #define MARIA_MSTAT (*(volatile uint8_t *)0x0028)

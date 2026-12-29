@@ -1,8 +1,8 @@
 //! Phase 3: NES C code generator and `llvm-mos` ROM build driver.
 
 use crate::apps::retro::nes_assets::{
-    NesCompiledGame, NesRuleAction, BEHAV_COLLECTIBLE, BEHAV_PATROL, BEHAV_PLATFORMER_PLAYER,
-    BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
+    NesCompiledGame, NesRuleAction, BEHAV_BOUNCE, BEHAV_COLLECTIBLE, BEHAV_PATROL,
+    BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_ONE_WAY, COLL_SOLID,
 };
 use crate::apps::retro::toolchain::DetectedToolchain;
 use anyhow::{bail, ensure, Context, Result};
@@ -57,25 +57,31 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
     write_byte_array(&mut out, &game.spr_palettes);
     out.push_str("};\n\n");
 
-    // Actor definitions (all physics & SFX driven declaratively by @Actor)
+    // Actor definitions (all physics, animation & SFX driven declaratively by @Actor)
     out.push_str("typedef struct {\n");
-    out.push_str("    uint8_t sprite_tile;\n    uint8_t pal_slot;\n    uint8_t behavior;\n");
+    out.push_str("    uint8_t sprite_tile;\n    uint8_t anim_tiles[4];\n    uint8_t anim_len;\n    uint8_t pal_slot;\n    uint8_t behavior;\n");
     out.push_str("    uint8_t hitbox_w;\n    uint8_t hitbox_h;\n    uint8_t speed;\n");
     out.push_str("    uint8_t gravity;\n    uint8_t gravity_interval;\n    uint8_t max_fall;\n");
-    out.push_str("    uint8_t jump;\n    uint8_t hp;\n    uint8_t invuln_ticks;\n    int8_t  jump_sfx;\n");
+    out.push_str("    uint8_t jump;\n    uint8_t coyote_ticks;\n    uint8_t jump_buffer;\n");
+    out.push_str("    uint8_t hp;\n    uint8_t invuln_ticks;\n    int8_t  jump_sfx;\n");
     out.push_str("} RetroActorDef;\n\n");
 
     let actor_count = game.actors.len().max(1);
     let _ = writeln!(out, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     out.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
     if game.actors.is_empty() {
-        out.push_str("    { 1, 0, 0, 8, 8, 2, 1, 4, 4, 4, 3, 45, -1 },\n");
+        out.push_str("    { 1, {1,1,1,1}, 1, 0, 0, 8, 8, 2, 1, 4, 4, 4, 5, 5, 3, 45, -1 },\n");
     } else {
         for a in &game.actors {
             let _ = writeln!(
                 out,
-                "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+                "    {{ {}, {{{},{},{},{}}}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
                 a.sprite_tile,
+                a.anim_tiles[0],
+                a.anim_tiles[1],
+                a.anim_tiles[2],
+                a.anim_tiles[3],
+                a.anim_len,
                 a.palette_slot,
                 a.behavior,
                 a.hitbox_w,
@@ -85,6 +91,8 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
                 a.gravity_interval,
                 a.max_fall,
                 a.jump,
+                a.coyote_ticks,
+                a.jump_buffer,
                 a.hp,
                 a.invuln_ticks,
                 a.jump_sfx,
@@ -336,6 +344,7 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
 /// Generate `game_main.c` with the declarative NES game loop, physics, HUD,
 /// title screen, and compiled `@Rule` dispatch.
 pub fn generate_game_main_c(game: &NesCompiledGame) -> String {
+    let mut rules_stomp_c = String::new();
     let mut rules_actor_c = String::new();
     let mut rules_hazard_c = String::new();
 
@@ -352,6 +361,12 @@ pub fn generate_game_main_c(game: &NesCompiledGame) -> String {
                         "                if (invuln_timer == 0) {{ player_hp = (player_hp > {n}) ? (uint8_t)(player_hp - {n}) : 0; invuln_timer = def->invuln_ticks; hud_dirty = 1; }}"
                     );
                 }
+                NesRuleAction::HealPlayer(n) => {
+                    let _ = writeln!(
+                        body,
+                        "                if (player_hp < 9) {{ player_hp = (uint8_t)(player_hp + {n}); hud_dirty = 1; }}"
+                    );
+                }
                 NesRuleAction::PlaySfx(sid) => {
                     let _ = writeln!(
                         body,
@@ -362,7 +377,7 @@ pub fn generate_game_main_c(game: &NesCompiledGame) -> String {
                     body.push_str("                entities[j].active = 0;\n");
                 }
                 NesRuleAction::BouncePlayer => {
-                    body.push_str("                entities[i].vy = -5;\n");
+                    body.push_str("                entities[i].vy = -4; grav_tick = 0;\n");
                 }
                 NesRuleAction::Respawn => {
                     body.push_str("                entities[i].x = player_spawn_x; entities[i].y = player_spawn_y; entities[i].vy = 0;\n");
@@ -380,6 +395,12 @@ pub fn generate_game_main_c(game: &NesCompiledGame) -> String {
                 rules_hazard_c,
                 "            if (entities[i].def == {}) {{\n{}            }}",
                 rule.subject_actor, body
+            );
+        } else if rule.is_stomp {
+            let _ = writeln!(
+                rules_stomp_c,
+                "            if (entities[i].def == {} && entities[j].def == {}) {{\n{}                stomped = 1;\n            }}",
+                rule.subject_actor, rule.target_id, body
             );
         } else {
             let _ = writeln!(
@@ -399,17 +420,20 @@ pub fn generate_game_main_c(game: &NesCompiledGame) -> String {
 #define MAX_ENTITIES 24
 #define COLL_SOLID   0x{coll_solid:02X}
 #define COLL_HAZARD  0x{coll_hazard:02X}
+#define COLL_ONE_WAY 0x{coll_one_way:02X}
 
 #define BEHAV_PLATFORMER_PLAYER {behav_plat}
 #define BEHAV_TOPDOWN_PLAYER    {behav_top}
 #define BEHAV_COLLECTIBLE       {behav_col}
 #define BEHAV_PATROL            {behav_pat}
+#define BEHAV_BOUNCE            {behav_bounce}
 
 typedef struct {{
     uint8_t active;
     uint8_t def;
     uint8_t x;
     uint8_t y;
+    uint8_t base_y;
     int8_t  vx;
     int8_t  vy;
     uint8_t grounded;
@@ -420,13 +444,17 @@ static uint8_t entity_count = 0;
 static uint8_t current_room = 0;
 /* 0 = title menu, 1 = gameplay, 2 = game over, 3 = victory */
 static uint8_t screen_mode = RETRO_START_IS_MENU ? 0 : 1;
+static uint8_t paused = 0;
 static uint8_t player_hp = 3;
 static uint8_t player_spawn_x = 16;
 static uint8_t player_spawn_y = 160;
 static uint8_t invuln_timer = 0;
+static uint8_t coyote_timer = 0;
+static uint8_t jump_buf_timer = 0;
 static uint16_t score = 0;
 static uint8_t hud_dirty = 1;
 static char hud_hp_char = '3';
+static char hud_mid_buf[8] = "LVL:1/5";
 static char hud_score_buf[6] = "00000";
 static uint8_t prev_pad = 0;
 static uint8_t frame_count = 0;
@@ -512,6 +540,16 @@ static void format_score(char *buf, uint16_t v) {{
 static void prepare_hud_buffers(void) {{
     uint16_t v = score;
     hud_hp_char = (char)('0' + (player_hp % 10));
+    if (paused) {{
+        hud_mid_buf[0] = 'P'; hud_mid_buf[1] = 'A'; hud_mid_buf[2] = 'U';
+        hud_mid_buf[3] = 'S'; hud_mid_buf[4] = 'E'; hud_mid_buf[5] = 'D';
+        hud_mid_buf[6] = ' '; hud_mid_buf[7] = '\0';
+    }} else {{
+        hud_mid_buf[0] = 'L'; hud_mid_buf[1] = 'V'; hud_mid_buf[2] = 'L';
+        hud_mid_buf[3] = ':'; hud_mid_buf[4] = (char)('1' + current_room);
+        hud_mid_buf[5] = '/'; hud_mid_buf[6] = (char)('0' + RETRO_ROOM_COUNT);
+        hud_mid_buf[7] = '\0';
+    }}
     hud_score_buf[4] = (char)('0' + (v % 10)); v /= 10;
     hud_score_buf[3] = (char)('0' + (v % 10)); v /= 10;
     hud_score_buf[2] = (char)('0' + (v % 10)); v /= 10;
@@ -520,13 +558,23 @@ static void prepare_hud_buffers(void) {{
     hud_score_buf[5] = '\0';
 }}
 
-/* Fast VBlank-safe HUD patch: writes only the 6 pre-formatted digits (~90 cycles). */
+/* Fast VBlank-safe HUD patch: writes only the pre-formatted HP, mid status, and score (~160 cycles). */
 static void patch_hud_vblank(void) {{
     (void)PPUSTATUS;
     /* Row 1, Col 5 ($2025) = HP digit */
     PPUADDR = 0x20;
     PPUADDR = 0x25;
     PPUDATA = (uint8_t)hud_hp_char;
+    /* Row 1, Col 11 ($202B) = LVL:X/Y or PAUSED */
+    PPUADDR = 0x20;
+    PPUADDR = 0x2B;
+    PPUDATA = (uint8_t)hud_mid_buf[0];
+    PPUDATA = (uint8_t)hud_mid_buf[1];
+    PPUDATA = (uint8_t)hud_mid_buf[2];
+    PPUDATA = (uint8_t)hud_mid_buf[3];
+    PPUDATA = (uint8_t)hud_mid_buf[4];
+    PPUDATA = (uint8_t)hud_mid_buf[5];
+    PPUDATA = (uint8_t)hud_mid_buf[6];
     /* Row 1, Col 25 ($2039) = 5 score digits */
     PPUADDR = 0x20;
     PPUADDR = 0x39;
@@ -629,13 +677,17 @@ static void load_room(uint8_t room_id) {{
         entities[i].def = d;
         entities[i].x = spawns[i].x;
         entities[i].y = spawns[i].y;
-        entities[i].vx = (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PATROL) ? 1 : 0;
-        entities[i].vy = 0;
+        entities[i].base_y = spawns[i].y;
+        entities[i].vx = (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PATROL ||
+                          RETRO_ACTOR_DEFS[d].behavior == BEHAV_BOUNCE) ? 1 : 0;
+        entities[i].vy = (RETRO_ACTOR_DEFS[d].behavior == BEHAV_BOUNCE) ? 1 : 0;
         entities[i].grounded = 0;
         if (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PLATFORMER_PLAYER ||
             RETRO_ACTOR_DEFS[d].behavior == BEHAV_TOPDOWN_PLAYER) {{
             player_spawn_x = spawns[i].x;
             player_spawn_y = spawns[i].y;
+            coyote_timer = 0;
+            jump_buf_timer = 0;
             if (current_room == 0 && player_hp == 0) {{
                 player_hp = RETRO_ACTOR_DEFS[d].hp;
             }}
@@ -690,14 +742,31 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             }}
             entities[i].x = nx;
 
-            if ((pressed & RETRO_BTN_A) && entities[i].grounded) {{
+            if (pressed & RETRO_BTN_A) {{
+                jump_buf_timer = def->jump_buffer ? def->jump_buffer : 5;
+            }} else if (jump_buf_timer > 0) {{
+                --jump_buf_timer;
+            }}
+            if (entities[i].grounded) {{
+                coyote_timer = def->coyote_ticks ? def->coyote_ticks : 5;
+            }} else if (coyote_timer > 0) {{
+                --coyote_timer;
+            }}
+
+            if (jump_buf_timer > 0 && coyote_timer > 0) {{
                 entities[i].vy = (int8_t)(-(int8_t)(def->jump ? def->jump : 4));
                 entities[i].grounded = 0;
+                coyote_timer = 0;
+                jump_buf_timer = 0;
                 grav_tick = 0;
                 if (def->jump_sfx >= 0) {{
                     uint8_t sid = (uint8_t)def->jump_sfx;
                     retro_play_apu_sfx(RETRO_SOUNDS[sid].channel, RETRO_SOUNDS[sid].timer, RETRO_SOUNDS[sid].duration);
                 }}
+            }}
+            /* Variable jump height: releasing A early trims upward lift for crisp short hops. */
+            if (!(pad & RETRO_BTN_A) && entities[i].vy < -1) {{
+                entities[i].vy = -1;
             }}
             if (++grav_tick >= def->gravity_interval) {{
                 grav_tick = 0;
@@ -707,9 +776,14 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             }}
             ny = (uint8_t)((int16_t)entities[i].y + entities[i].vy);
             if (entities[i].vy >= 0) {{
-                if ((tile_flags_at(entities[i].x + 1, (uint8_t)(ny + def->hitbox_h)) & COLL_SOLID) ||
-                    (tile_flags_at((uint8_t)(entities[i].x + def->hitbox_w - 1), (uint8_t)(ny + def->hitbox_h)) & COLL_SOLID)) {{
-                    entities[i].y = (uint8_t)(((ny + def->hitbox_h) & 0xF8) - def->hitbox_h);
+                uint8_t old_bot = (uint8_t)(entities[i].y + def->hitbox_h);
+                uint8_t new_bot = (uint8_t)(ny + def->hitbox_h);
+                uint8_t f_left = tile_flags_at(entities[i].x + 1, new_bot);
+                uint8_t f_right = tile_flags_at((uint8_t)(entities[i].x + def->hitbox_w - 1), new_bot);
+                uint8_t hit_solid = (uint8_t)((f_left | f_right) & COLL_SOLID);
+                uint8_t hit_one_way = (uint8_t)(((f_left | f_right) & COLL_ONE_WAY) && (old_bot <= (new_bot & 0xF8)));
+                if (hit_solid || hit_one_way) {{
+                    entities[i].y = (uint8_t)((new_bot & 0xF8) - def->hitbox_h);
                     entities[i].vy = 0;
                     entities[i].grounded = 1;
                 }} else {{
@@ -735,11 +809,29 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
                 int16_t next_x = (int16_t)entities[i].x + entities[i].vx;
                 uint8_t probe_x = (entities[i].vx > 0) ? (uint8_t)(next_x + def->hitbox_w) : (uint8_t)next_x;
                 uint8_t wall = tile_flags_at(probe_x, (uint8_t)(entities[i].y + 4)) & (COLL_SOLID | COLL_HAZARD);
-                uint8_t floor_ahead = tile_flags_at(probe_x, (uint8_t)(entities[i].y + def->hitbox_h + 1)) & COLL_SOLID;
+                uint8_t floor_ahead = tile_flags_at(probe_x, (uint8_t)(entities[i].y + def->hitbox_h + 1)) & (COLL_SOLID | COLL_ONE_WAY);
                 if (next_x <= 8 || next_x >= 240 || wall || !floor_ahead) {{
                     entities[i].vx = (int8_t)(-entities[i].vx);
                 }} else {{
                     entities[i].x = (uint8_t)next_x;
+                }}
+            }}
+        }} else if (def->behavior == BEHAV_BOUNCE) {{
+            if ((frame_count & 1) == 0) {{
+                int16_t next_x = (int16_t)entities[i].x + entities[i].vx;
+                uint8_t probe_x = (entities[i].vx > 0) ? (uint8_t)(next_x + def->hitbox_w) : (uint8_t)next_x;
+                if (next_x <= 16 || next_x >= 232 || (tile_flags_at(probe_x, (uint8_t)(entities[i].y + 4)) & COLL_SOLID)) {{
+                    entities[i].vx = (int8_t)(-entities[i].vx);
+                }} else {{
+                    entities[i].x = (uint8_t)next_x;
+                }}
+            }}
+            if ((frame_count & 3) == 0) {{
+                int16_t next_y = (int16_t)entities[i].y + entities[i].vy;
+                if (next_y <= (int16_t)entities[i].base_y - 6 || next_y >= (int16_t)entities[i].base_y + 6) {{
+                    entities[i].vy = (int8_t)(-entities[i].vy);
+                }} else {{
+                    entities[i].y = (uint8_t)next_y;
                 }}
             }}
         }}
@@ -759,7 +851,12 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
                     (uint8_t)(entities[i].x + def->hitbox_w) > entities[j].x &&
                     entities[i].y < (uint8_t)(entities[j].y + odef->hitbox_h) &&
                     (uint8_t)(entities[i].y + def->hitbox_h) > entities[j].y) {{
-{rules_actor_c}                }}
+                    uint8_t stomped = 0;
+                    if (entities[i].vy > 0 && entities[i].y < entities[j].y) {{
+{rules_stomp_c}                    }}
+                    if (!stomped) {{
+{rules_actor_c}                    }}
+                }}
             }}
         }}
     }}
@@ -780,7 +877,14 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             continue;
         }}
         const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[i].def];
-        retro_oam_sprite(entities[i].x, entities[i].y, def->sprite_tile, def->pal_slot);
+        /* Blink player sprite during post-hit invulnerability frames. */
+        if (def->behavior == BEHAV_PLATFORMER_PLAYER && (invuln_timer & 4)) {{
+            continue;
+        }}
+        uint8_t tile = (def->anim_len > 1)
+            ? def->anim_tiles[(uint8_t)((frame_count >> 3) % def->anim_len)]
+            : def->sprite_tile;
+        retro_oam_sprite(entities[i].x, entities[i].y, tile, def->pal_slot);
     }}
     retro_oam_end();
 }}
@@ -801,12 +905,24 @@ int main(void) {{
 
         if (screen_mode != 1) {{
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
+                paused = 0;
                 score = 0;
                 player_hp = RETRO_ACTOR_DEFS[0].hp;
                 load_room(RETRO_MENU_TARGET_ROOM);
             }}
         }} else {{
-            step_gameplay(pad, pressed);
+            if (pressed & RETRO_BTN_SELECT) {{
+                paused = (uint8_t)(!paused);
+                hud_dirty = 1;
+                prepare_hud_buffers();
+                if (paused) {{
+                    retro_music_set_lead(0);
+                    retro_music_set_bass(0);
+                }}
+            }}
+            if (!paused) {{
+                step_gameplay(pad, pressed);
+            }}
         }}
 
         retro_wait_vblank();
@@ -820,18 +936,23 @@ int main(void) {{
             PPUSCROLL = 0x00;
             PPUCTRL = 0x08;
         }}
-        step_music();
+        if (!paused) {{
+            step_music();
+        }}
     }}
 }}
 "#,
         name = game.name,
         coll_solid = COLL_SOLID,
         coll_hazard = COLL_HAZARD,
+        coll_one_way = COLL_ONE_WAY,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
         behav_col = BEHAV_COLLECTIBLE,
         behav_pat = BEHAV_PATROL,
+        behav_bounce = BEHAV_BOUNCE,
         rules_hazard_c = rules_hazard_c,
+        rules_stomp_c = rules_stomp_c,
         rules_actor_c = rules_actor_c,
     )
 }

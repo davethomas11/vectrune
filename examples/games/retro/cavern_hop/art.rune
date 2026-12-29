@@ -17,6 +17,96 @@ colors = {
     "c": "#9bbc0f"
 }
 
+@Palette/cave/atari2600
+colors = {
+    ".": "transparent",
+    "k": "#140c04",
+    "b": "#885418",
+    "c": "#d8a838"
+}
+
+@Palette/cave/atari800
+colors = {
+    ".": "transparent",
+    "k": "#181410",
+    "b": "#9c5a20",
+    "c": "#e8b858"
+}
+
+@Palette/cave/c64
+colors = {
+    ".": "transparent",
+    "k": "#352879",
+    "b": "#6c5eb5",
+    "c": "#70a4b2"
+}
+
+@Palette/cave/zxspectrum
+colors = {
+    ".": "transparent",
+    "k": "#000000",
+    "b": "#0000d7",
+    "c": "#00d7d7"
+}
+
+@Palette/cave/atari7800
+colors = {
+    ".": "transparent",
+    "k": "#141038",
+    "b": "#3c54d4",
+    "c": "#98e8ff"
+}
+
+@Palette/cave/sms
+colors = {
+    ".": "transparent",
+    "k": "#000000",
+    "s": "#0000aa",
+    "b": "#0055ff",
+    "c": "#55ffff",
+    "h": "#ffffff"
+}
+
+@Palette/cave/amiga
+colors = {
+    ".": "transparent",
+    "k": "#111122",
+    "s": "#223377",
+    "b": "#4466bb",
+    "c": "#77ccee",
+    "h": "#eef8ff"
+}
+
+@Palette/cave/pce
+colors = {
+    ".": "transparent",
+    "k": "#0d1220",
+    "s": "#1b445e",
+    "b": "#247ba0",
+    "c": "#6fffe9",
+    "h": "#f0fffd"
+}
+
+@Palette/cave/gg
+colors = {
+    ".": "transparent",
+    "k": "#080c18",
+    "s": "#183888",
+    "b": "#2868e8",
+    "c": "#68e8ff",
+    "h": "#ffffff"
+}
+
+@Palette/cave/neogeo
+colors = {
+    ".": "transparent",
+    "k": "#100818",
+    "s": "#381c68",
+    "b": "#6834c8",
+    "c": "#a884ff",
+    "h": "#fff4ff"
+}
+
 @Palette/cave/genesis
 colors = {
     ".": "transparent",
@@ -27,12 +117,132 @@ colors = {
     "h": "#c8f8ff"
 }
 
+@Palette/cave/snes
+colors = {
+    ".": "transparent",
+    "k": "#101024",
+    "b": "#4a6ee0",
+    "c": "#8ef7ff",
+    "s": "#2c3f8c",
+    "h": "#e8fdff"
+}
+
+@Palette/cave/gba
+colors = {
+    ".": "transparent",
+    "k": "#16182c",
+    "b": "#587ef0",
+    "c": "#9cfaff",
+    "s": "#324a9e",
+    "h": "#ffffff"
+}
+
 @Palette/items
 colors = {
     ".": "transparent",
     "k": "#0f0f1b",
     "r": "#b13e53",
     "y": "#ffcd75"
+}
+
+@Palette/items/atari2600
+colors = {
+    ".": "transparent",
+    "k": "#140c04",
+    "r": "#c84428",
+    "y": "#ece454"
+}
+
+@Palette/items/atari800
+colors = {
+    ".": "transparent",
+    "k": "#181410",
+    "r": "#c44428",
+    "y": "#58d0c8"
+}
+
+@Palette/items/c64
+colors = {
+    ".": "transparent",
+    "k": "#352879",
+    "r": "#883932",
+    "y": "#bfce72"
+}
+
+@Palette/items/zxspectrum
+colors = {
+    ".": "transparent",
+    "k": "#000000",
+    "r": "#d700d7",
+    "y": "#d7d700"
+}
+
+@Palette/items/atari7800
+colors = {
+    ".": "transparent",
+    "k": "#141038",
+    "r": "#c84048",
+    "y": "#f0c448"
+}
+
+@Palette/items/sms
+colors = {
+    ".": "transparent",
+    "k": "#000000",
+    "r": "#ff0055",
+    "o": "#ffaa00",
+    "y": "#ffff55",
+    "w": "#ffffff"
+}
+
+@Palette/items/amiga
+colors = {
+    ".": "transparent",
+    "k": "#111122",
+    "r": "#cc3344",
+    "o": "#ee8833",
+    "y": "#ffdd66",
+    "w": "#ffffff"
+}
+
+@Palette/items/pce
+colors = {
+    ".": "transparent",
+    "k": "#0d1220",
+    "r": "#e83b58",
+    "o": "#ff8c42",
+    "y": "#ffe66d",
+    "w": "#ffffff"
+}
+
+@Palette/items/gg
+colors = {
+    ".": "transparent",
+    "k": "#080c18",
+    "r": "#f02858",
+    "o": "#f89828",
+    "y": "#f8f058",
+    "w": "#ffffff"
+}
+
+@Palette/items/neogeo
+colors = {
+    ".": "transparent",
+    "k": "#100818",
+    "r": "#ff2448",
+    "o": "#ff9418",
+    "y": "#ffe838",
+    "w": "#ffffff"
+}
+
+@Palette/items/genesis
+colors = {
+    ".": "transparent",
+    "k": "#0f0f1b",
+    "r": "#b13e53",
+    "o": "#e2883c",
+    "y": "#ffcd75",
+    "w": "#ffffff"
 }
 
 @Tile/brick
@@ -61,6 +271,19 @@ pixels:
     "kkkkkkkk"
     "kkkkkkkk"
 
+@Tile/bridge
+palette = items
+one_way = true
+pixels:
+    "yyyyyyyy"
+    "yryyryyr"
+    "rrrrrrrr"
+    "k..k..k."
+    "........"
+    "........"
+    "........"
+    "........"
+
 @Sprite/hero/idle
 palette = cave
 size = [8, 8]
@@ -74,6 +297,123 @@ pixels:
     "..b..b.."
     ".kk..kk."
 
+@Sprite/hero/walk2
+palette = cave
+size = [8, 8]
+pixels:
+    "........"
+    "..cccc.."
+    ".ckcckc."
+    ".cccccc."
+    ".bbbbbb."
+    ".bccccb."
+    ".b....b."
+    "kk....kk"
+
+@Sprite/hero/idle/16bit
+palette = cave
+size = [8, 8]
+pixels:
+    "..chhc.."
+    ".ckhckc."
+    ".cccccc."
+    "..cssc.."
+    ".sbbbbs."
+    ".sbccbs."
+    "..s..s.."
+    ".kk..kk."
+
+@Sprite/hero/walk2/16bit
+palette = cave
+size = [8, 8]
+pixels:
+    "........"
+    "..chhc.."
+    ".ckhckc."
+    ".cccccc."
+    ".sbbbbs."
+    ".sbccbs."
+    ".s....s."
+    "kk....kk"
+
+@Sprite/hero/idle/c64
+palette = cave
+size = [8, 8]
+pixels:
+    "..cccc.."
+    "..cbbc.."
+    "..cccc.."
+    ".bbbbbb."
+    "bbccccbb"
+    "..bbbb.."
+    "..b..b.."
+    "..c..c.."
+
+@Sprite/hero/walk2/c64
+palette = cave
+size = [8, 8]
+pixels:
+    "........"
+    "..cccc.."
+    "..cbbc.."
+    "..cccc.."
+    ".bbbbbb."
+    "bbccccbb"
+    ".b....b."
+    "cc....cc"
+
+@Sprite/hero/idle/atari2600
+palette = cave
+size = [8, 8]
+pixels:
+    "..cccc.."
+    "..cccc.."
+    "..bbbb.."
+    ".bbbbbb."
+    "..bbbb.."
+    "..cccc.."
+    "..cc...."
+    "....cc.."
+
+@Sprite/hero/walk2/atari2600
+palette = cave
+size = [8, 8]
+pixels:
+    "........"
+    "..cccc.."
+    "..cccc.."
+    ".bbbbbb."
+    "..bbbb.."
+    "..cccc.."
+    "cc....cc"
+    "........"
+
+@Sprite/hero/idle/atari800
+palette = cave
+size = [8, 8]
+pixels:
+    "..cccc.."
+    "..cccc.."
+    "...cc..."
+    ".bbbbbb."
+    "..bbbb.."
+    "..bbbb.."
+    "..c..c.."
+    ".cc..cc."
+
+@Sprite/hero/walk2/atari800
+palette = cave
+size = [8, 8]
+pixels:
+    "........"
+    "..cccc.."
+    "..cccc.."
+    "...cc..."
+    ".bbbbbb."
+    "..bbbb.."
+    ".c....c."
+    "cc....cc"
+
 @Sprite/coin
 palette = items
 size = [8, 8]
@@ -85,6 +425,45 @@ pixels:
     ".yyyyyy."
     ".yykkyy."
     "..yyyy.."
+    "........"
+
+@Sprite/coin/2
+palette = items
+size = [8, 8]
+pixels:
+    "...yy..."
+    "...yy..."
+    "..ykyy.."
+    "..yyyy.."
+    "..yyyy.."
+    "..yyky.."
+    "...yy..."
+    "........"
+
+@Sprite/coin/16bit
+palette = items
+size = [8, 8]
+pixels:
+    "..yyyy.."
+    ".ywwyoy."
+    ".ywyyoy."
+    ".yyyyoy."
+    ".yyyooy."
+    ".yooooy."
+    "..oooo.."
+    "........"
+
+@Sprite/coin/2/16bit
+palette = items
+size = [8, 8]
+pixels:
+    "...wy..."
+    "...wy..."
+    "..ywyo.."
+    "..yyyo.."
+    "..yyyo.."
+    "..yooo.."
+    "...oo..."
     "........"
 
 @Sprite/slime
@@ -100,6 +479,45 @@ pixels:
     "rryyyyrr"
     ".rr..rr."
 
+@Sprite/slime/2
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "........"
+    "..rrrr.."
+    ".rrrrrr."
+    "rrkyykrr"
+    "rrrrrrrr"
+    "rryyyyrr"
+    "rr....rr"
+
+@Sprite/slime/16bit
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "..rwwr.."
+    ".rwrrrr."
+    "rrkyykr."
+    "rrroorrr"
+    "rrooooor"
+    "rryyyyrr"
+    ".kk..kk."
+
+@Sprite/slime/2/16bit
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "........"
+    "..rwwr.."
+    ".rwrrrr."
+    "rrkyykrr"
+    "rrooooor"
+    "rryyyyrr"
+    "kk....kk"
+
 @Sprite/door
 palette = cave
 size = [8, 8]
@@ -113,6 +531,182 @@ pixels:
     "cbbbbbbc"
     "cccccccc"
 
+@Sprite/bat
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "r......r"
+    "rr.rr.rr"
+    "rryrryrr"
+    ".rrrrrr."
+    "..r..r.."
+    "........"
+    "........"
+
+@Sprite/bat/2
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "........"
+    "...rr..."
+    "..yrry.."
+    ".rrrrrr."
+    "rr.rr.rr"
+    "r......r"
+    "........"
+
+@Sprite/bat/16bit
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "o......o"
+    "or.rr.ro"
+    "rryrryrr"
+    ".rrwwrr."
+    "..k..k.."
+    "........"
+    "........"
+
+@Sprite/bat/2/16bit
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    "........"
+    "...rr..."
+    "..yrry.."
+    ".rrwwrr."
+    "or.rr.ro"
+    "o......o"
+    "........"
+
+@Sprite/gem
+palette = cave
+size = [8, 8]
+pixels:
+    "...cc..."
+    "..cbcc.."
+    ".cbbccc."
+    "cbbbcccc"
+    ".cbbccc."
+    "..cbcc.."
+    "...cc..."
+    "........"
+
+@Sprite/gem/2
+palette = cave
+size = [8, 8]
+pixels:
+    "...cc..."
+    "..cccc.."
+    ".ccbccc."
+    "ccbbbccc"
+    ".ccbccc."
+    "..cccc.."
+    "...cc..."
+    "........"
+
+@Sprite/gem/16bit
+palette = cave
+size = [8, 8]
+pixels:
+    "...hh..."
+    "..hchc.."
+    ".hcbccc."
+    "scbbcccs"
+    ".scbccs."
+    "..sccs.."
+    "...ss..."
+    "........"
+
+@Sprite/gem/2/16bit
+palette = cave
+size = [8, 8]
+pixels:
+    "...hh..."
+    "..chhc.."
+    ".cchhcc."
+    "scbbbccs"
+    ".scbbcs."
+    "..sbbs.."
+    "...ss..."
+    "........"
+
+@Animation/hero_walk
+frames = ["hero/idle", "hero/walk2"]
+fps = 8
+
 @Animation/coin_spin
-frames = ["coin"]
+frames = ["coin", "coin/2"]
 fps = 6
+
+@Animation/slime_hop
+frames = ["slime", "slime/2"]
+fps = 5
+
+@Animation/bat_flap
+frames = ["bat", "bat/2"]
+fps = 8
+
+@Animation/gem_shine
+frames = ["gem", "gem/2"]
+fps = 6
+
+@Sprite/heart
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    ".rr..rr."
+    "ryrrrrrr"
+    "rrrrrrrr"
+    ".rrrrrr."
+    "..rrrr.."
+    "...rr..."
+    "........"
+
+@Sprite/heart/2
+palette = items
+size = [8, 8]
+pixels:
+    ".rr..rr."
+    "ryyrrryr"
+    "rrrrrrrr"
+    "rrrrrrrr"
+    ".rrrrrr."
+    "..rrrr.."
+    "...rr..."
+    "........"
+
+@Sprite/heart/16bit
+palette = items
+size = [8, 8]
+pixels:
+    "........"
+    ".rr..rr."
+    "rwrrrrro"
+    "rwrrrroo"
+    ".rrrrro."
+    "..rroo.."
+    "...oo..."
+    "........"
+
+@Sprite/heart/2/16bit
+palette = items
+size = [8, 8]
+pixels:
+    ".rr..rr."
+    "rwwrrryr"
+    "rwrrrroo"
+    "rrrrrroo"
+    ".rrrrro."
+    "..rroo.."
+    "...oo..."
+    "........"
+
+@Animation/heart_pulse
+frames = ["heart", "heart/2"]
+fps = 5

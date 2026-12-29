@@ -39,6 +39,7 @@ pub struct RetroAssetSummary {
     pub palette_overrides: BTreeMap<(String, Chipset), usize>,
     pub tiles: BTreeMap<String, RetroTile>,
     pub sprites: BTreeMap<String, RetroSpriteMeta>,
+    pub sprite_overrides: BTreeMap<String, usize>,
     pub animations: BTreeMap<String, Vec<String>>,
     pub total_bg_8x8_tiles: usize,
     pub total_sprite_8x8_tiles: usize,
@@ -123,25 +124,79 @@ fn parse_palettes(
     Ok((palettes, overrides))
 }
 
+fn is_sprite_override(path: &[String]) -> Option<&str> {
+    if path.first().map(String::as_str) != Some("Sprite") || path.len() < 3 {
+        return None;
+    }
+    let last = path.last()?.as_str();
+    if last.eq_ignore_ascii_case("16bit")
+        || last.eq_ignore_ascii_case("8bit")
+        || last.eq_ignore_ascii_case("handheld")
+        || Chipset::parse(last).is_ok()
+    {
+        Some(last)
+    } else {
+        None
+    }
+}
+
 /// Compile and validate `@Palette`, `@Sprite`, `@Animation` (via `pixel::assets`)
 /// and `@Tile` against the strictest hardware budget (with per-chipset validation
-/// for `@Palette/<name>/<chipset>` overrides).
+/// for `@Palette/<name>/<chipset>` and `@Sprite/<name>/<chipset|16bit>` overrides).
 pub fn compile_and_validate_assets(
     doc: &RuneDocument,
     budget: &HardwareBudget,
 ) -> Result<RetroAssetSummary> {
     // 1. Reuse the Pixel engine's palette, sprite, and animation compiler directly
-    //    on base (non-chipset-suffixed) @Palette sections.
+    //    on base (non-chipset-suffixed) @Palette and @Sprite sections.
     let base_sections: Vec<_> = doc
         .sections
         .iter()
-        .filter(|s| !(s.path.first().map(String::as_str) == Some("Palette") && s.path.len() == 3))
+        .filter(|s| {
+            let is_pal_ov = s.path.first().map(String::as_str) == Some("Palette") && s.path.len() == 3;
+            let is_spr_ov = is_sprite_override(&s.path).is_some();
+            !is_pal_ov && !is_spr_ov
+        })
         .cloned()
         .collect();
     let base_doc = RuneDocument::new(base_sections);
     let pixel_assets = crate::apps::pixel::assets(&base_doc)?;
 
     let (raw_palettes, palette_overrides) = parse_palettes(doc)?;
+    let mut sprite_overrides = BTreeMap::new();
+    for section in &doc.sections {
+        if let Some(target_tag) = is_sprite_override(&section.path) {
+            let key = section.path[1..].join("/");
+            let max_colors = if target_tag.eq_ignore_ascii_case("16bit") {
+                15
+            } else if let Ok(c) = Chipset::parse(target_tag) {
+                c.budget().max_colors_per_palette
+            } else {
+                budget.max_colors_per_palette
+            };
+            let rows = section
+                .series
+                .get("pixels")
+                .with_context(|| format!("@Sprite/{key}: missing pixels:"))?;
+            ensure!(!rows.is_empty(), "@Sprite/{key}: pixels: cannot be empty");
+            let mut unique_syms = std::collections::BTreeSet::new();
+            for row_val in rows {
+                let row_json = json_value(row_val);
+                let row = row_json.as_str().unwrap_or("");
+                for b in row.bytes() {
+                    if b != b'.' {
+                        unique_syms.insert(b);
+                    }
+                }
+            }
+            ensure!(
+                unique_syms.len() <= max_colors,
+                "@Sprite/{key} uses {} non-transparent symbols, exceeding {target_tag} limit of {max_colors}",
+                unique_syms.len()
+            );
+            sprite_overrides.insert(key, unique_syms.len());
+        }
+    }
     let mut palettes = BTreeMap::new();
     for (name, entries) in &raw_palettes {
         let non_transparent = entries.values().filter(|v| v.is_some()).count();
@@ -316,6 +371,7 @@ pub fn compile_and_validate_assets(
         palette_overrides,
         tiles,
         sprites,
+        sprite_overrides,
         animations,
         total_bg_8x8_tiles,
         total_sprite_8x8_tiles,

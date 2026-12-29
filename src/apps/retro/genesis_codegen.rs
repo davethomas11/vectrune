@@ -215,6 +215,9 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
                 NesRuleAction::PlaySfx(_) => {
                     body.push_str("                retro_gen_play_sfx(0, 660); sfx_timer = 8;\n");
                 }
+                NesRuleAction::HealPlayer(n) => {
+                    let _ = writeln!(body, "                if (player_hp < 9) player_hp += {n};");
+                }
                 NesRuleAction::DestroyOther => {
                     body.push_str("                entities[j].active = 0;\n");
                 }

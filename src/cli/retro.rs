@@ -377,13 +377,23 @@ fn cmd_check(args: &ArgMatches) -> Result<()> {
             );
         }
     }
-    if !project.assets.palette_overrides.is_empty() || !project.hud_overrides.is_empty() {
+    if !project.assets.palette_overrides.is_empty()
+        || !project.assets.sprite_overrides.is_empty()
+        || !project.hud_overrides.is_empty()
+        || !project.room_overrides.is_empty()
+    {
         let mut overrides = Vec::new();
         for ((name, c), cols) in &project.assets.palette_overrides {
             overrides.push(format!("@Palette/{name}/{} ({cols} colors)", c.id()));
         }
+        for (name, cols) in &project.assets.sprite_overrides {
+            overrides.push(format!("@Sprite/{name} ({cols} colors)"));
+        }
         for (name, c) in &project.hud_overrides {
             overrides.push(format!("@Hud/{name}/{}", c.id()));
+        }
+        for (name, c) in &project.room_overrides {
+            overrides.push(format!("@Room/{name}/{}", c.id()));
         }
         println!("  Scoped overrides   : {}", overrides.join(", "));
     }
@@ -484,7 +494,12 @@ fn cmd_build(args: &ArgMatches) -> Result<()> {
             }
             Chipset::Genesis => genesis_codegen::build_genesis_rom(&doc, &detected, &tmp_rom, emit_c_dir)?,
             Chipset::Snes => snes_codegen::build_snes_rom(&doc, &detected, &tmp_rom, emit_c_dir)?,
-            Chipset::C64 | Chipset::Pce | Chipset::Atari7800 | Chipset::Atari800 => {
+            Chipset::Atari2600
+        | Chipset::C64
+        | Chipset::ZxSpectrum
+        | Chipset::Pce
+        | Chipset::Atari7800
+        | Chipset::Atari800 => {
                 tier1_codegen::build_tier1_rom(&doc, chipset, &detected, &tmp_rom, emit_c_dir)?;
             }
             Chipset::Gb | Chipset::Gbc | Chipset::Sms | Chipset::Gg => {
@@ -628,7 +643,12 @@ fn cmd_build(args: &ArgMatches) -> Result<()> {
             println!("Play it with:\n  vectrune retro run {}", output.display());
             Ok(())
         }
-        Chipset::C64 | Chipset::Pce | Chipset::Atari7800 | Chipset::Atari800 => {
+        Chipset::Atari2600
+        | Chipset::C64
+        | Chipset::ZxSpectrum
+        | Chipset::Pce
+        | Chipset::Atari7800
+        | Chipset::Atari800 => {
             if let Some(dir) = emit_c_dir {
                 progress.step(format!("Generating {} C project", chipset.display_name()));
                 let main_c = tier1_codegen::emit_tier1_c_project(&doc, chipset, dir)?;

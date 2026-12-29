@@ -3,6 +3,7 @@
 
 @Actor/player
 sprite = hero/idle
+animation = hero_walk
 behavior = platformer_player
 hitbox = [6, 8]
 speed = 2
@@ -10,6 +11,8 @@ gravity = 1
 gravity_interval = 4
 max_fall = 4
 jump = 4
+coyote_ticks = 5
+jump_buffer = 5
 jump_sfx = sfx_jump
 hp = 3
 invuln_ticks = 45
@@ -17,16 +20,40 @@ max_instances = 1
 
 @Actor/coin
 sprite = coin
+animation = coin_spin
 behavior = collectible
 hitbox = [8, 8]
 max_instances = 10
 
+@Actor/gem
+sprite = gem
+animation = gem_shine
+behavior = collectible
+hitbox = [8, 8]
+max_instances = 2
+
+@Actor/heart
+sprite = heart
+animation = heart_pulse
+behavior = collectible
+hitbox = [8, 8]
+max_instances = 1
+
 @Actor/slime
 sprite = slime
+animation = slime_hop
 behavior = patrol
 hitbox = [8, 8]
 speed = 1
 max_instances = 3
+
+@Actor/bat
+sprite = bat
+animation = bat_flap
+behavior = bounce
+hitbox = [8, 8]
+speed = 1
+max_instances = 2
 
 @Actor/door
 sprite = door
@@ -39,11 +66,34 @@ when player touches coin:
     add score 10
     play sfx_coin
     destroy other
+when player touches gem:
+    add score 50
+    play sfx_gem
+    destroy other
+when player touches heart:
+    heal player 1
+    add score 25
+    play sfx_heal
+    destroy other
 when player touches spike:
     damage player 1
     play sfx_hurt
     respawn
+when player stomps slime:
+    bounce player
+    add score 50
+    play sfx_stomp
+    destroy other
 when player touches slime:
+    damage player 1
+    play sfx_hurt
+    respawn
+when player stomps bat:
+    bounce player
+    add score 75
+    play sfx_stomp
+    destroy other
+when player touches bat:
     damage player 1
     play sfx_hurt
     respawn
@@ -61,6 +111,13 @@ slots:
     right = "SC:{score:05}"
 
 @Hud/status/gb
+position = top
+font = retro_8x8
+slots:
+    left = "HP:{player.hp}"
+    right = "SC:{score:04}"
+
+@Hud/status/gg
 position = top
 font = retro_8x8
 slots:

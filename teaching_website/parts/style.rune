@@ -519,16 +519,13 @@ rules:
         grid-template-columns = repeat(4, minmax(0, 1fr))
 
     .menu-panel-inner.menu-panel-games:
-        grid-template-columns = minmax(0, 2fr) minmax(240px, 1fr)
+        grid-template-columns = repeat(3, minmax(0, 1fr)) minmax(220px, 1.15fr)
 
     .menu-panel-games .nav-group:
         display = grid
-        grid-template-columns = repeat(2, minmax(0, 1fr))
-        align-items = start
-        column-gap = 0.7rem
-
-    .menu-panel-games h3:
-        grid-column = 1 / -1
+        grid-template-columns = minmax(0, 1fr)
+        align-content = start
+        gap = 0.15rem
 
     .menu-panel-games h3:not(:first-child):
         margin-top = 0.65rem
@@ -2579,6 +2576,157 @@ rules:
 
     .app-layout[data-route="home"] .content-area:
         padding = 0
+
+    .app-layout[data-route="cavern-hop"] .site-header:
+        padding = 0.3rem 1rem
+        min-height = 46px
+        background = rgba(10, 14, 24, 0.96)
+        border-bottom = 1px solid rgba(115, 239, 247, 0.16)
+        color = #edf2ff
+
+    .app-layout[data-route="cavern-hop"] .brand-logo:
+        width = 28px
+        height = 28px
+        filter = brightness(0) invert(1)
+
+    .app-layout[data-route="cavern-hop"] .brand-name:
+        font-size = 0.95rem
+        color = #edf2ff
+
+    .app-layout[data-route="cavern-hop"] .menu-category-label:
+        color = #dbe7ff
+        background = transparent
+
+    .app-layout[data-route="cavern-hop"] .menu-category[data-menu-category="games"] > .menu-category-label, .app-layout[data-route="cavern-hop"] .menu-category[open] > .menu-category-label:
+        color = #73eff7
+        background = rgba(115, 239, 247, 0.14)
+        border-color = rgba(115, 239, 247, 0.35)
+
+    .app-layout[data-route="cavern-hop"] .menu-category-label:hover:
+        color = #73eff7
+        background = rgba(115, 239, 247, 0.1)
+
+    .app-layout[data-route="cavern-hop"] .navigation-toggle:
+        color = #edf2ff
+        border-color = rgba(115, 239, 247, 0.3)
+
+    .app-layout[data-route="cavern-hop"] .header-version-pill:
+        font-size = 0.72rem
+        padding = 0.12rem 0.45rem
+        color = #73eff7
+        background = rgba(115, 239, 247, 0.12)
+        border-color = rgba(115, 239, 247, 0.3)
+
+    .app-layout[data-route="cavern-hop"] .language-selector, .app-layout[data-route="cavern-hop"] .language-select:
+        color = #dbe7ff
+
+    .app-layout[data-route="cavern-hop"] .app-body:
+        max-width = none
+
+    .app-layout[data-route="cavern-hop"] .content-area:
+        padding = 0
+
+    .retro-showcase-page:
+        width = 100%
+        min-height = calc(100vh - 48px)
+        background = #0b0e17
+
+    .retro-showcase-shell:
+        margin = 0
+        padding = 0
+        border = none
+        border-radius = 0
+        background = transparent
+        box-shadow = none
+
+    .retro-showcase-top:
+        max-width = 1280px
+        margin = 0 auto
+        padding = 0.9rem clamp(1rem, 3vw, 2rem) 0.75rem
+        display = flex
+        flex-wrap = wrap
+        align-items = flex-end
+        justify-content = space-between
+        gap = 0.85rem 1.5rem
+        border-bottom = 1px solid rgba(115, 239, 247, 0.14)
+
+    .retro-showcase-intro:
+        flex = 1 1 520px
+        display = flex
+        flex-direction = column
+        gap = 0.35rem
+
+    .retro-showcase-title-row:
+        display = flex
+        align-items = center
+        gap = 0.65rem
+
+    .retro-showcase-title-row h1:
+        margin = 0
+        font-size = clamp(1.25rem, 2.2vw, 1.65rem)
+        color = #edf2ff
+        line-height = 1.15
+
+    .retro-showcase-lead:
+        margin = 0
+        font-size = 0.92rem
+        line-height = 1.45
+        color = #b5c6e4
+        max-width = 74ch
+
+    .retro-showcase-links:
+        display = flex
+        flex-wrap = wrap
+        align-items = center
+        gap = 0.4rem 1.15rem
+        margin-top = 0.15rem
+        font-size = 0.86rem
+
+    .retro-showcase-links a:
+        color = #73eff7
+
+    .retro-top-tabs:
+        margin = 0
+        flex = 0 0 auto
+        align-self = flex-end
+
+    .retro-top-tabs button:
+        color = #c9daf6
+        background = #162036
+        border-color = #2d4066
+
+    .retro-top-tabs button[aria-selected="true"]:
+        color = #091220
+        background = #73eff7
+        border-color = #73eff7
+
+    .retro-stage-panel:
+        width = 100%
+        padding = 0
+        margin = 0
+        border = none
+        border-radius = 0
+        background = transparent
+        animation = retroSlideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1)
+
+    .retro-full-iframe:
+        display = block
+        width = 100%
+        height = clamp(820px, calc(100vh - 120px), 1180px)
+        border = none
+        border-radius = 0
+        box-shadow = none
+        background = #0b0e17
+
+    .retro-source-panel:
+        width = 100%
+        background = #f4f7f8
+        color = #162b30
+
+    .retro-source-inner:
+        max-width = 1120px
+        margin = 0 auto
+        padding = 1.25rem clamp(1rem, 3vw, 2rem) 2.5rem
 
     .home-veil-page:
         width = 100%

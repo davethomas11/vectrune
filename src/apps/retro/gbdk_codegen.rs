@@ -217,6 +217,12 @@ pub fn emit_gbdk_c_project(
                         "                if (invuln == 0) {{ player_hp = (player_hp > {n}) ? (uint8_t)(player_hp - {n}) : 0; invuln = 45; }}"
                     );
                 }
+                NesRuleAction::HealPlayer(n) => {
+                    let _ = writeln!(
+                        body,
+                        "                if (player_hp < 9) {{ player_hp = (uint8_t)(player_hp + {n}); }}"
+                    );
+                }
                 NesRuleAction::PlaySfx(_) => {
                     body.push_str("                retro_gb_beep();\n");
                 }

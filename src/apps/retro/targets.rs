@@ -29,7 +29,9 @@ impl TargetFamily {
             Self::Bit8 => matches!(
                 chipset,
                 Chipset::Nes
+                    | Chipset::Atari2600
                     | Chipset::C64
+                    | Chipset::ZxSpectrum
                     | Chipset::Pce
                     | Chipset::Atari7800
                     | Chipset::Atari800

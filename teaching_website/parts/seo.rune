@@ -23,6 +23,16 @@ title = %i18n.LearnPaths.engines_title% — Vectrune
 description = %i18n.LearnPaths.engines_intro%
 image = /assets/rune-logo.png
 
+@SEO/game-engines/retro
+title = Retro — Vectrune
+description = %i18n.RetroGuide.intro%
+image = /assets/rune-logo.png
+
+@SEO/cavern-hop
+title = %i18n.CavernHop.title% — Vectrune Retro
+description = %i18n.CavernHop.description%
+image = /assets/rune-logo.png
+
 @SEO/game-engines/guppie
 title = Guppie — Vectrune
 description = %i18n.GuppieGuide.intro%

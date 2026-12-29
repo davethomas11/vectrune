@@ -69,6 +69,7 @@ view:
                 a .secondary-cta href="#pixel-3d" "Pixel 3D"
                 a .secondary-cta href="#ascii-animator" "ASCII Animator"
                 a .secondary-cta href="#ascii3d" "Ascii3D"
+                a .secondary-cta href="#retro" "Retro"
         section #guppie .card .engine-lesson:
             h2 "Guppie"
             p "%i18n.GuppieGuide.intro%"
@@ -79,6 +80,13 @@ view:
         EngineLesson anchor=pixel-3d docs="docs/library/games/#map" title="Pixel 3D" intro="{i18n.EngineTutorials.three_overview}"
         EngineLesson anchor=ascii-animator docs="docs/ascii-animator/" title="ASCII Animator" intro="{i18n.EngineTutorials.ascii_overview}"
         EngineLesson anchor=ascii3d docs="docs/ascii-animator/#add-an-ascii3d-layer-to-the-canvas" title="Ascii3D" intro="{i18n.EngineTutorials.ray_overview}"
+        section #retro .card .engine-lesson:
+            h2 "Retro"
+            p "%i18n.RetroGuide.intro%"
+            div .learn-path-links:
+                LearnLink route=game-engines/retro label="{i18n.CavernHop.retro_details}"
+                LearnLink route=cavern-hop label="{i18n.RetroGuide.play_cavern_hop}"
+                a .content-link href="{i18n.Common.base_path}docs/retro/" "%i18n.RetroGuide.docs_link%"
         div .learn-path-links .learn-path-footer:
             a .content-link href="{i18n.Common.base_path}docs/library/games/" "%i18n.LearnPaths.engine_reference%"
             a .content-link href="{i18n.Common.base_path}docs/ascii-animator/" "%i18n.LearnPaths.ascii_link%"

@@ -215,6 +215,9 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
                 NesRuleAction::BouncePlayer => {
                     body.push_str("                entities[i].vy = -5;\n");
                 }
+                NesRuleAction::HealPlayer(n) => {
+                    let _ = writeln!(body, "                if (player_hp < 9) player_hp += {n};");
+                }
                 NesRuleAction::Respawn => {
                     body.push_str("                entities[i].x = spawn_x; entities[i].y = spawn_y; entities[i].vy = 0;\n");
                 }

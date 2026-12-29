@@ -300,7 +300,8 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
     studio = runpy.run_path(str(SITE.parent / "examples/rune-web/tools/sidemap_studio/build.py"))
     projects = studio["site_projects"](binary)
     project_exports = {}
-    game_entries = [("guppie-pong", "guppie/pong/pong.rune"),
+    game_entries = [("cavern-hop", "retro/cavern_hop/cavern_hop.rune"),
+                        ("guppie-pong", "guppie/pong/pong.rune"),
                         ("highland-hunt", "guppie/highland_hunt/highland_hunt.rune"),
                         ("vectraiders", "rune-web/space_invaders/space_invaders.rune"),
                         ("vectworms", "rune-web/vectworms/vectworms.rune"),
@@ -341,7 +342,7 @@ def build_site(destination, binary, base="/", selected_routes=None, site_url="ht
             raise RuntimeError(f"{binary} did not compile Highland Hunt's renderer switches.")
         if slug in projects:
             project_exports[slug] = (projects[slug][0], result.stdout)
-        elif slug not in {"guppie-pong", "highland-hunt", "vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
+        elif slug not in {"cavern-hop", "guppie-pong", "highland-hunt", "vectraiders", "vectworms", "tic-tac-toe"} and not re.search(r'"controls"\s*:\s*\{', result.stdout):
             raise RuntimeError(f"{binary} did not compile {slug}'s @Controls profile. "
                                "Build the compiler from this checkout (omit --binary).")
         html = starfall_web_app(result.stdout, game) if slug == 'starfall' else result.stdout

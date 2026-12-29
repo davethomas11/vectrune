@@ -89,10 +89,12 @@ fn find_in_dir(dir: &Path, binary: &str) -> Option<PathBuf> {
 pub fn detect(chipset: Chipset) -> Option<DetectedToolchain> {
     match chipset {
         Chipset::Nes => detect_llvm_mos(chipset, &["mos-nes-nrom-clang", "mos-nes-clang", "mos-nes-mmc1-clang"]),
+        Chipset::Atari2600 => detect_llvm_mos(chipset, &["mos-atari2600-3e-clang", "mos-atari2600-4k-clang"]),
         Chipset::C64 => detect_llvm_mos(chipset, &["mos-c64-clang"]),
         Chipset::Pce => detect_llvm_mos(chipset, &["mos-pce-clang"]),
         Chipset::Atari7800 => detect_llvm_mos(chipset, &["mos-atari7800-clang"]),
         Chipset::Atari800 => detect_llvm_mos(chipset, &["mos-atari8-dos-clang", "mos-atari8-stdcart-clang"]),
+        Chipset::ZxSpectrum => detect_z88dk(chipset),
         Chipset::Gb | Chipset::Gbc | Chipset::Sms | Chipset::Gg => detect_gbdk(chipset),
         Chipset::Genesis => detect_m68k(chipset, "GDK", "sgdk", "SGDK / m68k-elf-gcc"),
         Chipset::Neogeo => detect_m68k(chipset, "NEODEV", "neodev", "NGDevKit / m68k-elf-gcc"),
@@ -249,6 +251,17 @@ fn detect_snes() -> Option<DetectedToolchain> {
     })
 }
 
+fn detect_z88dk(chipset: Chipset) -> Option<DetectedToolchain> {
+    let managed = vectrune_toolchains_dir().join("z88dk");
+    let compiler = find_in_dir(&managed.join("bin"), "zcc").or_else(|| find_in_path("zcc"));
+    compiler.map(|compiler_path| DetectedToolchain {
+        chipset,
+        name: "z88dk (zcc)".to_string(),
+        compiler_path,
+        sdk_root: managed.is_dir().then_some(managed),
+    })
+}
+
 fn detect_gba() -> Option<DetectedToolchain> {
     let sdk_root = env::var("DEVKITARM")
         .ok()
@@ -275,7 +288,12 @@ fn detect_gba() -> Option<DetectedToolchain> {
 /// Clear, actionable instructions shown when a chipset toolchain is missing.
 pub fn missing_instructions(chipset: Chipset) -> String {
     match chipset {
-        Chipset::Nes | Chipset::C64 | Chipset::Pce | Chipset::Atari7800 | Chipset::Atari800 => {
+        Chipset::Nes
+        | Chipset::Atari2600
+        | Chipset::C64
+        | Chipset::Pce
+        | Chipset::Atari7800
+        | Chipset::Atari800 => {
             let target_label = if chipset == Chipset::Nes {
                 "NES".to_string()
             } else {
@@ -298,6 +316,12 @@ pub fn missing_instructions(chipset: Chipset) -> String {
                 llvm_mos_install_dir().display()
             )
         }
+        Chipset::ZxSpectrum => format!(
+            "Missing ZX Spectrum toolchain (z88dk).\n\n\
+             Install z88dk from https://github.com/z88dk/z88dk and ensure `zcc` is on PATH\n\
+             (or extract it to {}).",
+            vectrune_toolchains_dir().join("z88dk").display()
+        ),
         Chipset::Gb | Chipset::Gbc | Chipset::Sms | Chipset::Gg => format!(
             "Missing {} toolchain (GBDK-2020).\n\n\
              Quick install via Vectrune (with inspection & Yes/No confirmation):\n  \
@@ -489,7 +513,12 @@ pub fn validate_tar_entries(listing: &str) -> Result<()> {
 /// `GBDK-2020`; guided instructions for Genesis, SNES, GBA, Neo Geo, and Amiga).
 pub fn install(chipset: Chipset, opts: &InstallOptions) -> Result<()> {
     match chipset {
-        Chipset::Nes | Chipset::C64 | Chipset::Pce | Chipset::Atari7800 | Chipset::Atari800 => {
+        Chipset::Nes
+        | Chipset::Atari2600
+        | Chipset::C64
+        | Chipset::Pce
+        | Chipset::Atari7800
+        | Chipset::Atari800 => {
             install_archive_toolchain(
                 "6502 Family (llvm-mos: NES, C64, PCE, Atari)",
                 LLVM_MOS_REPO_URL,

@@ -974,6 +974,70 @@
           ]
         }
       ]
+    },
+    {
+      "route": "docs/retro",
+      "label": "Retro Consoles",
+      "title": "Build Classic Console ROMs with Vectrune Retro",
+      "description": "Author one declarative @App type = retro project in Rune, validate hardware budgets across 16 classic systems (1977–2001), compile real cartridge ROMs, and export instant web previews.",
+      "sections": [
+        {
+          "title": "Declare a multi-console game",
+          "paragraphs": [
+            "A Retro app uses @App type = retro and lists its target systems in supported. Vectrune checks palette color limits, OAM sprite counts, Work RAM, and viewport dimensions against the strictest supported system at compile time."
+          ],
+          "source": "examples/games/retro/cavern_hop/cavern_hop.rune",
+          "links": [
+            {
+              "route": "cavern-hop",
+              "label": "Play Cavern Hop across 16 eras"
+            },
+            {
+              "route": "game-engines/retro",
+              "label": "Explore the Retro architecture guide"
+            }
+          ]
+        },
+        {
+          "title": "Supported systems (1977–2001)",
+          "paragraphs": [
+            "Vectrune Retro spans 16 classic architectures organized across Core, Tier 1 (llvm-mos 6502), Tier 2 (GBDK-2020 / Z80), and Tier 3 (68000 / ARM):"
+          ],
+          "items": [
+            "Core: NES (nes), Sega Genesis / Mega Drive (genesis), Super Nintendo (snes).",
+            "Tier 1 (llvm-mos): Atari 2600 (atari2600), Atari 800/XL (atari800), Commodore 64 (c64), Atari 7800 (atari7800), PC Engine / TurboGrafx-16 (pce).",
+            "Tier 2 (GBDK-2020 / Z80): ZX Spectrum (zxspectrum), Sega Master System (sms), Game Boy (gb), Sega Game Gear (gg), Game Boy Color (gbc).",
+            "Tier 3 (68000 / ARM): Commodore Amiga (amiga), Neo Geo (neogeo), Game Boy Advance (gba)."
+          ]
+        },
+        {
+          "title": "Scoped per-era overrides",
+          "paragraphs": [
+            "Keep shared game rules, rooms, and sprites portable, then layer system-specific upgrades using path suffixes such as /gb, /c64, /genesis, /snes, or /16bit:"
+          ],
+          "items": [
+            "@Target/<chipset> configures mappers, CRT borders, parallax, or sprite_multiplex = true.",
+            "@Palette/<name>/<chipset> swaps hardware-authentic color palettes per console.",
+            "@Sprite/<name>/16bit or @Sprite/<name>/<chipset> provides 4bpp shaded sprites or era-specific silhouettes.",
+            "@Room/<name>/<chipset> unlocks wider 40-tile (320px) rooms on widescreen consoles like Genesis.",
+            "@Music/<name>/16bit adds harmony and drum channels (K, S, H) on 16-bit audio hardware."
+          ]
+        },
+        {
+          "title": "CLI build, toolchain, and emulator workflow",
+          "paragraphs": [
+            "Install console toolchains and emulators with transparent GitHub inspection links, SHA-256 verification, and Yes/No confirmation gates, then compile and boot real ROMs:"
+          ],
+          "command": "vectrune retro check examples/games/retro/cavern_hop/cavern_hop.rune\nvectrune retro toolchain install nes\nvectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset nes -o cavern_hop.nes\nvectrune retro emulators status\nvectrune retro run cavern_hop.nes"
+        },
+        {
+          "title": "Instant web previews (retro-web & retro-web-emu)",
+          "paragraphs": [
+            "Export a self-contained AOT HTML5 preview with live 16-system switching, CRT/4:3 toggles, and era-matched Web Audio synths (-o web), or bundle a compiled ROM into a WebAssembly libretro runner (-o web-emu):"
+          ],
+          "command": "vectrune examples/games/retro/cavern_hop/cavern_hop.rune -o web\nvectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset nes -o web-emu"
+        }
+      ]
     }
   ],
   "maintenance": {

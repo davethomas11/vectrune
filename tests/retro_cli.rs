@@ -25,17 +25,24 @@ fn retro_check_validates_cavern_hop_example() {
     );
     assert!(stdout.contains("Retro check OK: Cavern Hop"), "{stdout}");
     assert!(
-        stdout.contains("Supported chipsets : nes, gb, gbc, genesis"),
+        stdout.contains("Supported chipsets : atari2600, atari800, c64, zxspectrum, nes, amiga, sms, atari7800, pce, genesis, gb, gg, neogeo, snes, gbc, gba"),
         "{stdout}"
     );
     assert!(stdout.contains("<= 3 colors/palette"), "{stdout}");
-    assert!(stdout.contains("<= 40 OAM sprites"), "{stdout}");
-    assert!(stdout.contains("3 rooms"), "{stdout}");
-    assert!(stdout.contains("4 rules"), "{stdout}");
+    assert!(stdout.contains("<= 5 OAM sprites"), "{stdout}");
+    assert!(stdout.contains("7 rooms"), "{stdout}");
+    assert!(stdout.contains("9 rules"), "{stdout}");
     assert!(stdout.contains("Target setups"), "{stdout}");
     assert!(stdout.contains("@Palette/cave/gb (3 colors)"), "{stdout}");
+    assert!(stdout.contains("@Palette/cave/c64 (3 colors)"), "{stdout}");
+    assert!(stdout.contains("@Palette/cave/atari800 (3 colors)"), "{stdout}");
+    assert!(stdout.contains("@Palette/cave/sms (5 colors)"), "{stdout}");
     assert!(stdout.contains("@Palette/cave/genesis (5 colors)"), "{stdout}");
     assert!(stdout.contains("@Hud/status/gb"), "{stdout}");
+    assert!(stdout.contains("@Room/level_1/genesis"), "{stdout}");
+    assert!(stdout.contains("@Sprite/hero/idle/16bit"), "{stdout}");
+    assert!(stdout.contains("@Sprite/hero/idle/c64"), "{stdout}");
+    assert!(stdout.contains("@Sprite/hero/idle/atari800"), "{stdout}");
 }
 
 #[test]
@@ -126,20 +133,49 @@ code = "wgsl"
 
 #[test]
 fn retro_build_rejects_unsupported_chipset_for_game() {
+    let dir = tempdir().unwrap();
+    let file = dir.path().join("nes_only.rune");
+    fs::write(
+        &file,
+        r##"
+@App
+name = NES Only
+type = retro
+supported = [nes]
+
+@Palette/p
+colors = {".": "transparent", "a": "#ffffff"}
+
+@Sprite/s
+palette = p
+size = [8, 8]
+pixels:
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+
+@Room/r1
+legend = {}
+grid:
+    "........"
+"##,
+    )
+    .unwrap();
     let output = vectrune_cmd()
-        .args([
-            "retro",
-            "build",
-            "examples/games/retro/cavern_hop/cavern_hop.rune",
-            "--chipset",
-            "snes",
-        ])
+        .args(["retro", "build"])
+        .arg(&file)
+        .args(["--chipset", "amiga"])
         .output()
         .unwrap();
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("does not include 'snes'"),
+        stderr.contains("does not include 'amiga'"),
         "unexpected stderr:\n{stderr}"
     );
 }
@@ -258,9 +294,12 @@ fn retro_build_nes_emit_c_generates_complete_nes_project() {
     assert!(data.contains("__attribute__((used, retain, section(\".chr_rom\")))"));
     assert!(data.contains("RETRO_CHR_ROM[8192]"));
     assert!(data.contains("RETRO_MENU_TITLE \"CAVERN HOP\""));
-    assert!(data.contains("RETRO_ROOM_COUNT 3"));
+    assert!(data.contains("RETRO_ROOM_COUNT 7"));
     assert!(data.contains("RETRO_MUSIC_COUNT 4"));
+    assert!(data.contains("anim_tiles"));
     assert!(main.contains("score += 10;"));
+    assert!(main.contains("RETRO_BTN_SELECT"));
+    assert!(main.contains("stomped = 1;"));
     assert!(main.contains("advance_level();"));
     assert!(main.contains("select_music("));
     assert!(main.contains("step_music();"));
@@ -314,7 +353,7 @@ fn retro_build_genesis_and_snes_emit_c_generate_complete_projects() {
     fs::write(
         &snes_src,
         cavern.replace(
-            "supported = [nes, gb, gbc, genesis]",
+            "supported = [atari2600, atari800, c64, zxspectrum, nes, amiga, sms, atari7800, pce, genesis, gb, gg, neogeo, snes, gbc, gba]",
             "supported = [nes, genesis, snes]",
         ),
     )
@@ -371,20 +410,23 @@ fn retro_tiers_1_2_3_emit_c_and_gbdk_installer_gate() {
     fs::write(
         multi_proj.join("actors.rune"),
         actors_src
-            .replace("max_instances = 10", "max_instances = 3")
-            .replace("max_instances = 3", "max_instances = 1"),
+            .replace("max_instances = 10", "max_instances = 1")
+            .replace("max_instances = 3", "max_instances = 1")
+            .replace("max_instances = 2", "max_instances = 1"),
     )
     .unwrap();
     let cavern = fs::read_to_string("examples/games/retro/cavern_hop/cavern_hop.rune").unwrap();
     let multi = cavern.replace(
-        "supported = [nes, gb, gbc, genesis]",
-        "supported = [nes, c64, pce, atari7800, atari800, gb, gbc, sms, gg, gba, neogeo, amiga]",
+        "supported = [atari2600, atari800, c64, zxspectrum, nes, amiga, sms, atari7800, pce, genesis, gb, gg, neogeo, snes, gbc, gba]",
+        "supported = [nes, atari2600, c64, zxspectrum, pce, atari7800, atari800, gb, gbc, sms, gg, gba, neogeo, amiga]",
     );
     let multi_src = multi_proj.join("all_tiers.rune");
     fs::write(&multi_src, multi).unwrap();
 
     for (chipset, expected_marker) in [
+        ("atari2600", "TIA_WSYNC"),
         ("c64", "VIC_BORDER"),
+        ("zxspectrum", "ZX_ATTR_RAM"),
         ("pce", "PCE_VDC_STAT"),
         ("atari7800", "MARIA_MSTAT"),
         ("atari800", "ANTIC_VCOUNT"),
@@ -583,6 +625,21 @@ fn retro_web_aot_preview_works_via_dash_o_html_and_retro_web() {
     assert!(html.contains("state.score += 10;"), "missing AOT rule");
     assert!(html.contains("cave/gb"), "missing GB palette override");
     assert!(html.contains("cave/genesis"), "missing Genesis palette override");
+    assert!(html.contains("level_1/genesis"), "missing Genesis 40-tile room override");
+    assert!(html.contains("hero/idle/16bit"), "missing 16-bit sprite override");
+    assert!(html.contains("animFrames"), "missing sprite animation frames");
+    assert!(html.contains("ym2612"), "missing Genesis FM synth");
+    assert!(html.contains("spc700"), "missing SNES echo synth");
+    assert!(html.contains("chunkyPixels"), "missing C64/Atari 2:1 pixel mode");
+    assert!(html.contains("cave_theme/16bit"), "missing 16-bit music override");
+    assert!(html.contains("drawParallaxBackdrop"), "missing 16-bit parallax");
+    assert!(html.contains("data-btn=\"select\""), "missing select pause control");
+    assert!(html.contains("ERA_THEMES"), "missing per-console outer webpage themes");
+    assert!(html.contains("btn-crt"), "missing CRT filter toggle");
+    assert!(html.contains("btn-tv"), "missing 4:3 classic TV scale toggle");
+    assert!(html.contains("\"defaultChipset\":\"atari2600\""), "should start at earliest year (1977)");
+    assert!(html.contains("\"year\":1977"), "missing 1977 Atari 2600 timeline entry");
+    assert!(html.contains("\"id\":\"zxspectrum\""), "missing 1982 ZX Spectrum timeline entry");
 
     // 2. `vectrune retro build ... --chipset gb -o <file.html>`
     let gb_html = dir.path().join("cavern_gb.html");

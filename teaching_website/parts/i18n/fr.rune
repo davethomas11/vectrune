@@ -1527,3 +1527,42 @@ Artifacts {
     abi_rust_body = "Cargo compile ce crate en bibliothèque partagée. Buffer suit la disposition mémoire de C. create alloue une instance Echo, invoke lit une requête JSON empruntée, puis free et destroy libèrent la mémoire allouée par la bibliothèque."
     tag_release_title = "Étiqueter et installer une version"
 }
+
+RetroGuide {
+    intro = "Écrivez un seul jeu déclaratif @App type = retro en Rune et compilez-le pour 16 systèmes classiques (1977–2001) — d’Atari 2600, C64, ZX Spectrum et NES à Master System, Genesis, Game Boy, SNES, Neo Geo et GBA — avec contrôle des budgets matériels, vraies ROMs et aperçus web AOT instantanés."
+    showcase_title = "Jouer à Cavern Hop sur 16 générations"
+    showcase_desc = "Cavern Hop est un jeu de plateforme en 7 niveaux écrit en cinq fichiers Rune. Passez en direct d’un système à l’autre pour comparer palettes, pixels 2:1, parallaxe 16 bits et synthétiseurs d’époque."
+    play_cavern_hop = "Jouer à Cavern Hop"
+    docs_link = "Lire la documentation Retro (/docs/retro/) →"
+    arch_title = "Architecture de compilation et d’exécution Retro"
+    arch_desc = "Un projet .rune déclaratif passe par le compilateur Retro en Rust et le contrôle des budgets vers trois sorties : de vraies ROMs pour émulateurs natifs, des aperçus HTML5 AOT instantanés et des paquets WebAssembly."
+    diag_source_title = "Jeu déclaratif"
+    diag_compiler_title = "Budgets et IR"
+    diag_compiler_sub = "Palettes, OAM, RAM, CHR-ROM et surcharges par génération"
+    diag_rom_title = "Code C → SDK → ROM → Émulateur"
+    diag_rom_sub = "llvm-mos / GBDK-2020 / SGDK / PVSnesLib → .nes .gb .bin .sfc → Mesen / SameBoy / RetroArch"
+    diag_web_title = "retro-web (-o web)"
+    diag_web_sub = "HTML5 AOT sans SDK + Canvas + synthés 16 générations + filtres CRT et 4:3"
+    diag_wasm_title = "retro-web-emu (-o web-emu)"
+    diag_wasm_sub = "ROM compilée embarquée avec les cœurs libretro WebAssembly (EmulatorJS)"
+    how_title = "Architecture déclarative multi-consoles"
+    how_desc = "Gardez règles, salles, sprites et musiques dans des sections Rune portables, puis ajoutez des améliorations ciblées par console."
+    feat_supported = "Déclare les chipsets pris en charge et valide palettes, sprites OAM, RAM et fenêtres d’affichage."
+    feat_targets = "Configure les paramètres propres à chaque matériel : mappers, bordures CRT, parallaxe ou multiplexage de sprites."
+    feat_overrides = "Les surcharges @Palette/cave/gb, @Sprite/hero/idle/16bit, @Room/level_1/genesis et @Music/cave_theme/16bit exploitent chaque génération."
+    feat_budget_label = "Vraies ROMs et émulateurs"
+    feat_budget = "Installateurs guidés avec inspection GitHub, vérification SHA-256 et confirmation Oui/Non pour llvm-mos, GBDK-2020 et les émulateurs."
+    cli_title = "Vérifier, compiler et lancer des ROMs"
+    cli_desc = "Validez les budgets matériels, installez les chaînes de compilation et créez des cartouches exécutables :"
+    web_title = "Aperçus navigateur : retro-web et retro-web-emu"
+    web_desc = "Testez instantanément votre jeu en HTML5 (-o web) ou embarquez une ROM compilée dans un émulateur WebAssembly (-o web-emu) :"
+    reference = "Lire le guide complet Vectrune Retro sur GitHub"
+}
+
+CavernHop {
+    title = "Cavern Hop"
+    description = "Vectrune Retro compile un seul projet .rune déclaratif sur 16 systèmes classiques (1977–2001) — d’Atari 2600, C64 et NES à Genesis, Game Boy, SNES et GBA — avec vraies ROMs et aperçu navigateur instantané."
+    retro_details = "En savoir plus sur Vectrune Retro →"
+    standalone = "Ouvrir en plein écran ↗"
+    license = "Licence du jeu"
+}
