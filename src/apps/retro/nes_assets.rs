@@ -119,6 +119,9 @@ pub struct NesMenu {
     pub name: String,
     pub title: String,
     pub subtitle: String,
+    pub intro: String,
+    pub intro_voice: String,
+    pub items: Vec<(String, String)>,
     pub target_room: u8,
     pub music_index: i8,
 }
@@ -170,6 +173,7 @@ pub struct NesCompiledGame {
     pub start_index: u8,
     pub gameover_menu: Option<u8>,
     pub victory_menu: Option<u8>,
+    pub sprite_tile_map: std::collections::BTreeMap<String, (u8, u8)>,
 }
 
 /// Quantize a 24-bit `#RRGGBB` color to the nearest safe NTSC NES 2C02 palette byte.
@@ -828,7 +832,11 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         let mname = decl.path[1].clone();
         let mut title = mname.to_uppercase();
         let mut subtitle = "PRESS START".to_string();
+        let mut intro = String::new();
+        let mut intro_voice = String::new();
+        let mut items = Vec::new();
         let mut target_room = 0u8;
+        let mut found_target = false;
         let mut music_index = -1i8;
         for stmt in &decl.statements {
             match stmt {
@@ -838,6 +846,12 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                 SourceStatement::Assignment { name, value } if name == "subtitle" => {
                     subtitle = value.trim().trim_matches('"').to_string();
                 }
+                SourceStatement::Assignment { name, value } if name == "intro" => {
+                    intro = value.trim().trim_matches('"').to_ascii_lowercase();
+                }
+                SourceStatement::Assignment { name, value } if name == "intro_voice" => {
+                    intro_voice = value.trim().trim_matches('"').to_string();
+                }
                 SourceStatement::Assignment { name, value } if name == "music" => {
                     let m = value.trim().trim_matches('"');
                     if let Some(&mid) = music_indices.get(m) {
@@ -846,10 +860,60 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                 }
                 SourceStatement::Block { name, body } if name == "items" => {
                     for item in body {
-                        if let SourceStatement::Arrow { right, .. } = item {
-                            if let Some(&r_idx) = room_indices.get(right.trim()) {
-                                target_room = r_idx;
-                                break;
+                        let parsed = match item {
+                            SourceStatement::Arrow { left, right } => {
+                                let lbl = match left.as_ref() {
+                                    SourceStatement::Text(t) => t.trim().trim_matches('"').to_string(),
+                                    _ => right.trim().to_ascii_uppercase(),
+                                };
+                                Some((lbl, right.trim().to_string()))
+                            }
+                            SourceStatement::Text(line) => line.split_once("->").map(|(l, r)| {
+                                (
+                                    l.trim().trim_matches('"').to_string(),
+                                    r.trim().trim_matches('"').to_string(),
+                                )
+                            }),
+                            _ => None,
+                        };
+                        if let Some((label, tgt)) = parsed {
+                            if !found_target {
+                                if let Some(&r_idx) = room_indices.get(tgt.as_str()) {
+                                    target_room = r_idx;
+                                    found_target = true;
+                                }
+                            }
+                            items.push((label, tgt));
+                        }
+                    }
+                }
+                SourceStatement::Arrow { left, right } => {
+                    let label = match left.as_ref() {
+                        SourceStatement::Text(t) => t.trim().trim_matches('"').to_string(),
+                        _ => right.trim().to_ascii_uppercase(),
+                    };
+                    let tgt = right.trim().to_string();
+                    if !found_target {
+                        if let Some(&r_idx) = room_indices.get(tgt.as_str()) {
+                            target_room = r_idx;
+                            found_target = true;
+                        }
+                    }
+                    items.push((label, tgt));
+                }
+                SourceStatement::Text(raw) => {
+                    for line in raw.lines() {
+                        if let Some((l, r)) = line.split_once("->") {
+                            let label = l.trim().trim_matches('"').to_string();
+                            let tgt = r.trim().trim_matches('"').to_string();
+                            if !label.is_empty() && !tgt.is_empty() {
+                                if !found_target {
+                                    if let Some(&r_idx) = room_indices.get(tgt.as_str()) {
+                                        target_room = r_idx;
+                                        found_target = true;
+                                    }
+                                }
+                                items.push((label, tgt));
                             }
                         }
                     }
@@ -863,6 +927,9 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             name: mname,
             title,
             subtitle,
+            intro,
+            intro_voice,
+            items,
             target_room,
             music_index,
         });
@@ -971,6 +1038,14 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         }
     }
 
+    let sprite_tile_map = sprite_tile_ids
+        .iter()
+        .map(|(name, &tid)| {
+            let pal = sprite_pal_slots.get(name).copied().unwrap_or(0);
+            (name.clone(), (tid, pal))
+        })
+        .collect();
+
     Ok(NesCompiledGame {
         name: project.name,
         chr_rom,
@@ -988,6 +1063,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         start_index,
         gameover_menu,
         victory_menu,
+        sprite_tile_map,
     })
 }
 

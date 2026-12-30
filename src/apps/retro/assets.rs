@@ -19,6 +19,7 @@ pub struct RetroTile {
     pub ladder: bool,
     pub water: bool,
     pub breakable: bool,
+    pub encounter: bool,
     pub pixels: Vec<u8>,
 }
 
@@ -274,12 +275,23 @@ pub fn compile_and_validate_assets(
         }
     }
 
-    // 4. Parse retro-native `@Tile/<name>` sections.
+    // 4. Parse retro-native `@Tile/<name>` sections (scoped `@Tile/<name>/<16bit|chipset>`
+    // overrides are compiled directly by the web/16-bit renderers).
     let mut tiles = BTreeMap::new();
     let mut total_bg_8x8_tiles = 0usize;
     for section in &doc.sections {
         if section.path.first().map(String::as_str) != Some("Tile") {
             continue;
+        }
+        if section.path.len() == 3 {
+            let last = section.path[2].as_str();
+            let is_ov = last.eq_ignore_ascii_case("16bit")
+                || last.eq_ignore_ascii_case("8bit")
+                || last.eq_ignore_ascii_case("handheld")
+                || Chipset::parse(last).is_ok();
+            if is_ov {
+                continue;
+            }
         }
         ensure!(section.path.len() == 2, "Expected @Tile/<name>");
         let name = section.path[1].clone();
@@ -355,6 +367,7 @@ pub fn compile_and_validate_assets(
                 ladder: bool_flag(section, "ladder"),
                 water: bool_flag(section, "water"),
                 breakable: bool_flag(section, "breakable"),
+                encounter: bool_flag(section, "encounter"),
                 pixels,
             },
         );

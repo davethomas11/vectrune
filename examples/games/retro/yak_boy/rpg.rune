@@ -1,0 +1,1149 @@
+#!RUNE
+# Yak Boy: The Next Frontier — Declarative Skills, Mixtape Jobs, Party, Enemies, Dialogs & Actors.
+
+# --- Skills ---
+@Skill/whatever
+name = "WHATEVER"
+mp = 0
+power = 12
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/couch_nap
+name = "COUCH NAP"
+mp = 3
+power = 24
+kind = heal
+target = self
+jp_cost = 10
+sfx = sfx_heal
+
+@Skill/headbang
+name = "HEADBANG"
+mp = 2
+power = 22
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/power_chord
+name = "PWR CHORD"
+mp = 6
+power = 20
+kind = aoe_physical
+target = all_enemies
+jp_cost = 15
+sfx = sfx_riff
+
+@Skill/hot_slice
+name = "HOT SLICE"
+mp = 4
+power = 28
+kind = heal
+target = ally
+jp_cost = 0
+sfx = sfx_heal
+
+@Skill/fizz_surge
+name = "FIZZ SURGE"
+mp = 7
+power = 20
+kind = heal
+target = all_allies
+jp_cost = 12
+sfx = sfx_heal
+
+@Skill/extra_napkins
+name = "NAPKINS"
+mp = 8
+power = 25
+kind = revive
+target = ally
+jp_cost = 18
+sfx = sfx_heal
+
+@Skill/kickflip
+name = "KICKFLIP"
+mp = 2
+power = 18
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/swipe
+name = "SWIPE"
+mp = 0
+power = 10
+kind = steal
+target = enemy
+jp_cost = 8
+sfx = sfx_hit
+
+@Skill/static_zap
+name = "STATIC ZAP"
+mp = 5
+power = 24
+kind = magic
+target = enemy
+jp_cost = 0
+sfx = sfx_zap
+
+@Skill/burnout
+name = "BURNOUT"
+mp = 9
+power = 22
+kind = aoe_magic
+target = all_enemies
+jp_cost = 15
+sfx = sfx_zap
+
+@Skill/fast_riff
+name = "FAST RIFF"
+mp = 5
+power = 0
+kind = buff_haste
+target = all_allies
+jp_cost = 0
+sfx = sfx_riff
+
+@Skill/lag_56k
+name = "56K LAG"
+mp = 4
+power = 0
+kind = debuff_slow
+target = all_enemies
+jp_cost = 0
+sfx = sfx_zap
+
+@Skill/dust_cloud
+name = "DUST CLOUD"
+mp = 0
+power = 10
+kind = physical
+target = enemy
+
+@Skill/vacuum_suck
+name = "MEGA VAC"
+mp = 0
+power = 16
+kind = physical
+target = enemy
+
+@Skill/shoulder_check
+name = "SHLDR CHK"
+mp = 2
+power = 24
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/stampede
+name = "STAMPEDE"
+mp = 7
+power = 25
+kind = aoe_physical
+target = all_enemies
+jp_cost = 18
+sfx = sfx_hit
+
+@Skill/big_air
+name = "BIG AIR"
+mp = 4
+power = 30
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_riff
+
+@Skill/tailwhip
+name = "TAILWHIP"
+mp = 6
+power = 22
+kind = aoe_physical
+target = all_enemies
+jp_cost = 16
+sfx = sfx_hit
+
+@Skill/junk_toss
+name = "JUNK TOSS"
+mp = 3
+power = 20
+kind = magic
+target = enemy
+jp_cost = 0
+sfx = sfx_zap
+
+@Skill/copycat_moo
+name = "COPY MOO"
+mp = 5
+power = 24
+kind = drain
+target = enemy
+jp_cost = 14
+sfx = sfx_heal
+
+@Skill/late_fee_beam
+name = "LATE FEE"
+mp = 0
+power = 15
+kind = magic
+target = enemy
+
+@Skill/taser_baton
+name = "MALL ZAP"
+mp = 0
+power = 19
+kind = magic
+target = enemy
+
+@Skill/pave_slam
+name = "PAVE SLAM"
+mp = 0
+power = 22
+kind = physical
+target = enemy
+
+@Skill/corporate_memo
+name = "CLEAN MEMO"
+mp = 0
+power = 24
+kind = magic
+target = enemy
+
+@Skill/format_c_drive
+name = "FORMAT C:"
+mp = 0
+power = 28
+kind = magic
+target = enemy
+
+# --- Mixtape Jobs (FF5-style: Primary Job + Secondary Command) ---
+@Job/slacker
+name = "SLACKER"
+command = "CHILL"
+unlocked = true
+hp = 4
+mp = 2
+atk = 1
+def = 1
+spd = 1
+skills = [whatever, couch_nap]
+accent = "#73eff7"
+
+@Job/metalhead
+name = "METALHEAD"
+command = "MOSH"
+unlocked = false
+hp = 14
+mp = -2
+atk = 6
+def = 4
+spd = 0
+skills = [headbang, power_chord]
+accent = "#ff4d6d"
+
+@Job/snack_mancer
+name = "SNACKMANCR"
+command = "SNACK"
+unlocked = false
+hp = 2
+mp = 10
+atk = -1
+def = 2
+spd = 1
+skills = [hot_slice, fizz_surge, extra_napkins]
+accent = "#4ae396"
+
+@Job/skater
+name = "SKATER"
+command = "SKATE"
+unlocked = false
+hp = 0
+mp = 0
+atk = 3
+def = 0
+spd = 7
+skills = [kickflip, swipe]
+accent = "#ffcd75"
+
+@Job/mall_goth
+name = "MALL-GOTH"
+command = "ANGST"
+unlocked = false
+hp = -4
+mp = 14
+atk = 5
+def = 0
+spd = 2
+skills = [static_zap, burnout]
+accent = "#b8a8ff"
+
+@Job/garage_rocker
+name = "ROCKER"
+command = "RIFF"
+unlocked = false
+hp = 4
+mp = 6
+atk = 3
+def = 2
+spd = 4
+skills = [fast_riff, power_chord]
+accent = "#ff9248"
+
+@Job/dial_up_hacker
+name = "56K HACKER"
+command = "MODEM"
+unlocked = false
+hp = 0
+mp = 10
+atk = 2
+def = 1
+spd = 5
+skills = [lag_56k, static_zap]
+accent = "#38bdf8"
+
+@Job/varsity_ram
+name = "VARSITY"
+command = "RAM"
+unlocked = false
+hp = 16
+mp = -2
+atk = 8
+def = 3
+spd = 2
+skills = [shoulder_check, stampede]
+accent = "#f59e0b"
+
+@Job/bmx_rider
+name = "BMX RIDER"
+command = "BMX"
+unlocked = false
+hp = 6
+mp = 2
+atk = 6
+def = 1
+spd = 8
+skills = [big_air, tailwhip]
+accent = "#22d3ee"
+
+@Job/trash_diver
+name = "TRASH-DIVR"
+command = "TRASH"
+unlocked = false
+hp = 8
+mp = 8
+atk = 3
+def = 4
+spd = 3
+skills = [junk_toss, copycat_moo]
+accent = "#a3e635"
+
+# --- Party Members ---
+@Party/yak_boy
+name = "YAK BOY"
+sprite = yak/idle
+portrait = portrait/yak
+job = slacker
+recruited = true
+level = 1
+hp = 52
+mp = 14
+atk = 10
+def = 7
+spd = 7
+
+@Party/gordy
+name = "GORDY"
+sprite = gordy
+portrait = portrait/gordy
+job = slacker
+recruited = false
+level = 1
+hp = 44
+mp = 12
+atk = 9
+def = 5
+spd = 8
+
+@Party/mina
+name = "MINA"
+sprite = mina
+portrait = portrait/mina
+job = slacker
+recruited = false
+level = 1
+hp = 40
+mp = 20
+atk = 7
+def = 6
+spd = 9
+
+@Party/dex
+name = "DEX"
+sprite = dex
+portrait = portrait/dex
+job = slacker
+recruited = false
+level = 2
+hp = 42
+mp = 22
+atk = 8
+def = 6
+spd = 8
+
+# --- Items ---
+@Item/pizza_slice
+name = "PIZZA"
+kind = heal_hp
+power = 32
+qty = 3
+
+@Item/surge_soda
+name = "FIZZ SODA"
+kind = heal_mp
+power = 12
+qty = 2
+
+@Item/duct_tape
+name = "DUCT TAPE"
+kind = revive
+power = 30
+qty = 1
+
+@Item/floppy_1
+name = "YAKBOY 1"
+kind = key
+power = 0
+qty = 0
+
+@Item/floppy_2
+name = "YAKBOY 2"
+kind = key
+power = 0
+qty = 0
+
+@Item/floppy_3
+name = "YAKBOY 3"
+kind = key
+power = 0
+qty = 0
+
+@Item/floppy_4
+name = "YAKBOY 4"
+kind = key
+power = 0
+qty = 0
+
+# --- Enemies & Encounters ---
+@Enemy/dust_bunny
+name = "DUST BUNNY"
+sprite = dust_bunny
+hp = 26
+atk = 7
+def = 3
+spd = 6
+xp = 14
+jp = 8
+gold = 12
+skills = [dust_cloud]
+
+@Enemy/pop_mimic
+name = "SODA MIMIC"
+sprite = pop_mimic
+hp = 32
+atk = 9
+def = 4
+spd = 7
+xp = 18
+jp = 10
+gold = 16
+
+@Enemy/mall_drone
+name = "CLEAN DRONE"
+sprite = mall_drone
+hp = 42
+atk = 11
+def = 5
+spd = 8
+xp = 24
+jp = 12
+gold = 22
+
+@Enemy/roomba_boss
+name = "MEGA-ROOMBA"
+sprite = roomba_boss
+hp = 120
+atk = 13
+def = 6
+spd = 8
+xp = 75
+jp = 30
+gold = 80
+boss = true
+skills = [vacuum_suck, dust_cloud]
+
+@Encounter/hoofdale_wild
+enemies = [dust_bunny, pop_mimic]
+music = battle_theme
+can_flee = true
+
+@Encounter/drain_wild
+enemies = [pop_mimic, mall_drone]
+music = battle_theme
+can_flee = true
+
+@Encounter/roomba_boss_fight
+enemies = [roomba_boss]
+music = battle_theme
+can_flee = false
+victory_flag = floppy_1_found
+victory_item = floppy_1
+victory_job = garage_rocker
+victory_dialog = boss_aftermath
+
+@Enemy/late_fee_ghost
+name = "LATE FEE"
+sprite = late_fee_ghost
+hp = 54
+atk = 13
+def = 5
+spd = 9
+xp = 32
+jp = 15
+gold = 30
+skills = [late_fee_beam]
+
+@Enemy/mall_cop_boss
+name = "MALL MECH"
+sprite = mall_cop
+hp = 185
+atk = 16
+def = 8
+spd = 9
+xp = 115
+jp = 40
+gold = 120
+boss = true
+skills = [taser_baton, late_fee_beam]
+
+@Enemy/hoa_dozer_boss
+name = "HOA DOZER"
+sprite = hoa_dozer
+hp = 235
+atk = 19
+def = 10
+spd = 8
+xp = 160
+jp = 55
+gold = 180
+boss = true
+skills = [pave_slam, vacuum_suck]
+
+@Encounter/mall_wild
+enemies = [mall_drone, late_fee_ghost]
+music = battle_theme
+can_flee = true
+
+@Encounter/woods_wild
+enemies = [late_fee_ghost, pop_mimic]
+music = battle_theme
+can_flee = true
+
+@Encounter/mall_cop_fight
+enemies = [mall_cop_boss]
+music = battle_theme
+can_flee = false
+victory_flag = floppy_2_found
+victory_item = floppy_2
+victory_dialog = mall_cop_after
+
+@Encounter/hoa_dozer_fight
+enemies = [hoa_dozer_boss]
+music = battle_theme
+can_flee = false
+victory_flag = floppy_3_found
+victory_item = floppy_3
+victory_dialog = hoa_dozer_after
+
+@Enemy/static_wraith
+name = "CRT WRAITH"
+sprite = static_wraith
+hp = 72
+atk = 16
+def = 7
+spd = 10
+xp = 48
+jp = 22
+gold = 45
+skills = [late_fee_beam]
+
+@Enemy/director_vance
+name = "DIR. VANCE"
+sprite = director_vance
+hp = 240
+atk = 20
+def = 10
+spd = 10
+xp = 220
+jp = 75
+gold = 250
+boss = true
+skills = [corporate_memo, taser_baton]
+
+@Enemy/the_rebooter
+name = "REBOOTER"
+sprite = the_rebooter
+hp = 310
+atk = 22
+def = 12
+spd = 9
+xp = 300
+jp = 100
+gold = 400
+boss = true
+skills = [format_c_drive, vacuum_suck]
+
+@Encounter/frontier_wild
+enemies = [static_wraith, late_fee_ghost]
+music = battle_theme
+can_flee = true
+
+@Encounter/vance_final_fight
+enemies = [director_vance, the_rebooter]
+music = final_boss_theme
+can_flee = false
+victory_flag = frontier_saved
+victory_dialog = final_ending
+
+# --- Dialogs (Yak Boy speaks strictly in 90s teen moos!) ---
+@Dialog/tv_legends
+lines:
+    "CRT TV: STATIC... 4 LOST LEGENDS OF YAKBOY 1-4!"
+    "NEWS: MEGA-CLEAN CORP IS SANITIZING HOOFDALE!"
+    "YAK BOY: ...HEH. YAK."
+
+@Dialog/gordy_join
+lines:
+    "GORDY: WHOA DUDE! YOUR ROOM IS SPOTLESS! THAT'S MESSED UP!"
+    "GORDY: THEY VACUUMED YOUR BOOMBOX AND THE 4 YAKBOY FLOPPIES!"
+    "YAK BOY: MOO YAK YAK!"
+    "GORDY: YEAH! TOTAL CRIME SCENE! I'M COMING WITH YOU!"
+recruit = gordy
+set_flag = gordy_joined
+alt_dialog = gordy_joined_chat
+
+@Dialog/gordy_joined_chat
+lines:
+    "GORDY: HIT [M] TO SWAP MIXTAPE JOBS LIKE FF5!"
+    "YAK BOY: ...HEH. YAK."
+
+@Dialog/tape_metalhead
+lines:
+    "FOUND SHARPIE MIXTAPE: 'METALHEAD VOL. 1'!"
+    "YAK BOY: YAK YAK! \\m/"
+    "PRESS [M] OR SELECT TO EQUIP JOBS!"
+unlock_job = metalhead
+set_flag = got_metalhead
+
+@Dialog/tape_skater
+lines:
+    "FOUND SHARPIE MIXTAPE: 'SKATER PUNK 96'!"
+    "GORDY: SICK! FAST ATB AND SWIPE!"
+    "YAK BOY: ...MOO."
+unlock_job = skater
+set_flag = got_skater
+
+@Dialog/mina_join
+lines:
+    "MINA: WAIT—THE FOUR LOST YAKBOY FLOPPIES ARE REAL?!"
+    "MINA: HALF THE ARCADE THINKS YAKBOY 3 WAS ABOUT A GIANT TURNIP!"
+    "YAK BOY: ...MOOO?"
+    "MINA: MEGA-CLEAN TOOK THEM TO THE STORM DRAINS. I'M IN!"
+recruit = mina
+unlock_job = snack_mancer
+set_flag = mina_joined
+alt_dialog = mina_after
+
+@Dialog/mina_after
+lines:
+    "MINA: GRAB FREE PIZZA AT THE COUNTER TO HEAL UP!"
+    "YAK BOY: MOO."
+
+@Dialog/pizza_heal
+lines:
+    "WARM 90S ARCADE PIZZA! SMELLS LIKE VICTORY."
+    "YAK BOY: ...HEH. MOO!"
+heal_party = true
+
+@Dialog/dex_join
+lines:
+    "DEX: WHOA! YAK BOY! MY 486 DETECTED FLOPPY #1 DOWN IN THE DRAINS!"
+    "DEX: TAKE MY 56K MODEM MIXTAPE—LET'S GO!"
+    "YAK BOY: MOO!"
+recruit = dex
+unlock_job = dial_up_hacker
+set_flag = dex_joined
+alt_dialog = dex_after
+
+@Dialog/dex_after
+lines:
+    "DEX: WATCH OUT FOR MEGA-CLEAN DRONES IN THE SLIME!"
+    "YAK BOY: ...MOO."
+
+@Dialog/tape_mallgoth
+lines:
+    "FOUND SHARPIE MIXTAPE: 'MALL-GOTH MIX'!"
+    "MINA: OH YEAH. PURE ELEMENTAL ANGST."
+    "YAK BOY: ...MOO."
+unlock_job = mall_goth
+set_flag = got_mallgoth
+
+@Dialog/boss_intro
+lines:
+    "MEGA-ROOMBA: DETECTING MESSY TEENAGER. INITIATING SANITIZE."
+    "GORDY: HEY! GIVE BACK YAKBOY FLOPPY #1, YOU OVERGROWN VACUUM!"
+    "YAK BOY: MOO YAK YAK!!"
+start_battle = roomba_boss_fight
+
+@Dialog/boss_aftermath
+lines:
+    "GOT LOST FLOPPY #1 (YAKBOY 1) + GARAGE ROCKER MIXTAPE!"
+    "DEX: ONE LEGEND DOWN, THREE TO GO! THE EAST HIGHWAY TO THE DEAD MALL IS OPEN!"
+    "YAK BOY: ...HEH. YAK YAK. \\m/"
+
+@Dialog/tape_bmx
+lines:
+    "FOUND SHARPIE MIXTAPE: 'BMX PRO 96' AT THE SKATEPARK!"
+    "GORDY: SICK AIR! WE CAN LAUNCH RIGHT OVER MEGA-CLEAN!"
+    "YAK BOY: MOO!"
+unlock_job = bmx_rider
+set_flag = got_bmx
+
+@Dialog/tape_varsity
+lines:
+    "FOUND SHARPIE MIXTAPE: 'VARSITY RAM JAM'!"
+    "GORDY: PURE LETTERMAN JACKET STAMPEDE POWER!"
+    "YAK BOY: ...HEH. MOO."
+unlock_job = varsity_ram
+set_flag = got_varsity
+
+@Dialog/tape_trash
+lines:
+    "FOUND SHARPIE MIXTAPE: 'DUMPSTER BEATS'!"
+    "MINA: TRASH-DIVER JOB! COPYCAT MOO DRAINS ENEMY HP!"
+    "YAK BOY: ...MOOO!"
+unlock_job = trash_diver
+set_flag = got_trash
+
+@Dialog/pretzel_heal
+lines:
+    "MALL FOOD COURT PRETZELS & SLUSHIES! STILL WARM!"
+    "YAK BOY: ...MOO!"
+heal_party = true
+
+@Dialog/mall_arcade_kid
+lines:
+    "ARCADE KID: DUDE, MY COUSIN SWORE YAKBOY 2 WAS ABOUT AN ESCALATOR MUTINY!"
+    "MINA: CONSIDERING THERE'S A GIANT MALL COP MECH UPSTAIRS, HE WAS RIGHT."
+    "YAK BOY: ...HEH. MOO."
+
+@Dialog/wild_yak_elder
+lines:
+    "YAK ELDER: AH, YAK BOY! WE STILL ARGUE ABOUT YAKBOY 3 IN THESE WOODS."
+    "YAK ELDER: WAS IT A GIANT TURNIP OR A VOLCANO? EVEN I FORGOT!"
+    "YAK BOY: ...MOOO?"
+    "GORDY: HE SAYS IT WAS BOTH, PROBABLY."
+
+@Dialog/mall_cop_intro
+lines:
+    "MALL COP MECH: HALT, LOITERING TEENS! NO SKATEBOARDS, NO YAKS!"
+    "MINA: HAND OVER LOST FLOPPY #2, PAUL-BOT!"
+    "YAK BOY: MOOO! \\m/"
+start_battle = mall_cop_fight
+
+@Dialog/mall_cop_after
+lines:
+    "GOT LOST FLOPPY #2 (YAKBOY 2)!"
+    "GORDY: TWO LEGENDS RECOVERED! NEXT STOP: RADIO TOWER WOODS!"
+    "YAK BOY: ...HEH. MOO."
+
+@Dialog/hoa_dozer_intro
+lines:
+    "HOA BULLDOZER: NON-COMPLIANT WOODS DETECTED. PAVING FLOPPY #3!"
+    "DEX: THAT'S YAKBOY 3! DON'T LET IT TURN THE FOREST INTO A PARKING LOT!"
+    "YAK BOY: MOOOO!!"
+start_battle = hoa_dozer_fight
+
+@Dialog/hoa_dozer_after
+lines:
+    "GOT LOST FLOPPY #3 (YAKBOY 3)!"
+    "DEX: WE HAVE 3 OF THE 4 LOST LEGENDS! HEAD BACK TO GORDY'S MINIVAN!"
+    "YAK BOY: MOO! \\m/"
+
+@Dialog/minivan_act2
+lines:
+    "DEX: LEAF-BLOWERS BOLTED! SATELLITE DISH LOCKED ON FLOPPY #4!"
+    "GORDY: BUCKLE UP, SQUAD! THE 1988 ASTRO-YAK IS TAKING FLIGHT!"
+    "MINA: NEXT STOP: THE NEXT FRONTIER!"
+    "YAK BOY: ...HEH. MOO! \\m/"
+requires_flag = floppy_3_found
+alt_dialog = minivan_tease
+goto = next_frontier
+
+@Dialog/minivan_tease
+lines:
+    "GORDY'S 1988 MINIVAN. DEX SAYS IT CAN FLY ONCE WE GRAB FLOPPIES #2 AND #3!"
+    "CHECK MEGA-GRAZIA DEAD MALL (NORTH) AND RADIO TOWER WOODS (EAST)!"
+    "YAK BOY: ...MOO."
+
+@Dialog/beanbag_rest
+lines:
+    "IT'S YAK BOY'S STOLEN BEDROOM BEANBAG FLOATING IN CYBERSPACE!"
+    "GORDY: DUDE, IT'S STILL WARM. NAP TIME BEFORE THE FINAL BOSS!"
+    "YAK BOY: ...HEH. MOO."
+heal_party = true
+
+@Dialog/floppy_4_dialog
+lines:
+    "FOUND LOST FLOPPY #4: 'YAKBOY 4 — THE UNSAVED HORIZON'!"
+    "CRT PROMPT: 'PRESS ANY KEY TO CONTINUE...' ALL 4 LEGENDS ARE UNITED!"
+    "DEX: NOW WE CAN JAM THE REBOOTER INSIDE THE CLEAN TOWER!"
+    "YAK BOY: MOO! \\m/"
+give_item = floppy_4
+set_flag = floppy_4_found
+
+@Dialog/vance_intro
+lines:
+    "DIRECTOR VANCE: IMPOSSIBLE! A TEENAGE YAK IN MY STERILE CLEAN TOWER?!"
+    "DIRECTOR VANCE: INITIATING FORMAT C:! NO MESSY ROOMS! NO 90S! NO FRONTIER!"
+    "GORDY: TIME TO TRASH THIS PLACE, SQUAD!"
+    "YAK BOY: MOOOO!! \\m/"
+start_battle = vance_final_fight
+
+@Dialog/final_ending
+lines:
+    "YAK BOY SLAMS ALL 4 LOST FLOPPIES INTO THE BOOMBOX AND CRUSHES PLAY!"
+    "THE REBOOTER EXPLODES INTO NEON CONFETTI, PIZZA BOXES, AND 90S GUITAR RIFFS!"
+    "MINA: HOOFDALE IS SAVED—AND YAK BOY'S ROOM IS GLORIOUSLY MESSY AGAIN!"
+    "GORDY: WE JUST WROTE YAKBOY 5, DUDE. THE NEXT FRONTIER IS OURS!"
+    "YAK BOY: MOO YAK YAK!! \\m/"
+victory = true
+
+# --- Actors ---
+@Actor/player
+sprite = yak/idle
+animation = yak_walk
+behavior = topdown_player
+hitbox = [7, 7]
+speed = 2
+hp = 52
+max_instances = 1
+
+@Actor/npc_tv
+sprite = crt_tv
+behavior = npc
+hitbox = [8, 8]
+dialog = tv_legends
+max_instances = 1
+
+@Actor/npc_gordy
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = gordy_join
+hide_if_flag = gordy_joined
+max_instances = 1
+
+@Actor/npc_mina
+sprite = mina
+behavior = npc
+hitbox = [8, 8]
+dialog = mina_join
+hide_if_flag = mina_joined
+max_instances = 1
+
+@Actor/npc_dex
+sprite = dex
+behavior = npc
+hitbox = [8, 8]
+dialog = dex_join
+hide_if_flag = dex_joined
+max_instances = 1
+
+@Actor/pizza_station
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = pizza_heal
+max_instances = 1
+
+@Actor/tape_metal
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_metalhead
+hide_if_flag = got_metalhead
+max_instances = 1
+
+@Actor/tape_skate
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_skater
+hide_if_flag = got_skater
+max_instances = 1
+
+@Actor/tape_goth
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_mallgoth
+hide_if_flag = got_mallgoth
+max_instances = 1
+
+@Actor/boss_roomba
+sprite = roomba_boss
+behavior = npc
+hitbox = [8, 8]
+dialog = boss_intro
+hide_if_flag = floppy_1_found
+max_instances = 1
+
+@Actor/warp_to_overworld
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = hoofdale_overworld
+warp_x = 6
+warp_y = 6
+max_instances = 1
+
+@Actor/warp_to_room
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = yak_room
+warp_x = 9
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_to_alley
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = rewind_alley
+warp_x = 9
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_alley_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = hoofdale_overworld
+warp_x = 24
+warp_y = 7
+max_instances = 1
+
+@Actor/warp_to_drains
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = storm_drains
+warp_x = 3
+warp_y = 10
+max_instances = 1
+
+@Actor/warp_drains_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = hoofdale_overworld
+warp_x = 30
+warp_y = 16
+max_instances = 1
+
+@Actor/warp_to_outskirts
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = outskirts_overworld
+warp_x = 4
+warp_y = 8
+max_instances = 1
+
+@Actor/warp_to_hoofdale
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = hoofdale_overworld
+warp_x = 34
+warp_y = 8
+max_instances = 1
+
+@Actor/warp_to_mall
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = dead_mall
+warp_x = 11
+warp_y = 10
+max_instances = 1
+
+@Actor/warp_mall_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = outskirts_overworld
+warp_x = 16
+warp_y = 5
+max_instances = 1
+
+@Actor/warp_to_woods
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = radio_woods
+warp_x = 4
+warp_y = 6
+max_instances = 1
+
+@Actor/warp_woods_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = outskirts_overworld
+warp_x = 33
+warp_y = 10
+max_instances = 1
+
+@Actor/tape_bmx_pick
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_bmx
+hide_if_flag = got_bmx
+max_instances = 1
+
+@Actor/tape_varsity_pick
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_varsity
+hide_if_flag = got_varsity
+max_instances = 1
+
+@Actor/tape_trash_pick
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_trash
+hide_if_flag = got_trash
+max_instances = 1
+
+@Actor/pretzel_stand
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = pretzel_heal
+max_instances = 1
+
+@Actor/npc_arcade_kid
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = mall_arcade_kid
+max_instances = 1
+
+@Actor/npc_yak_elder
+sprite = yak/idle
+behavior = npc
+hitbox = [8, 8]
+dialog = wild_yak_elder
+max_instances = 1
+
+@Actor/boss_mall_cop
+sprite = mall_cop
+behavior = npc
+hitbox = [8, 8]
+dialog = mall_cop_intro
+hide_if_flag = floppy_2_found
+max_instances = 1
+
+@Actor/boss_hoa_dozer
+sprite = hoa_dozer
+behavior = npc
+hitbox = [8, 8]
+dialog = hoa_dozer_intro
+hide_if_flag = floppy_3_found
+max_instances = 1
+
+@Actor/npc_minivan
+sprite = minivan
+behavior = npc
+hitbox = [8, 8]
+dialog = minivan_act2
+max_instances = 1
+
+@Actor/warp_frontier_back
+sprite = minivan
+behavior = collectible
+hitbox = [8, 8]
+warp = outskirts_overworld
+warp_x = 20
+warp_y = 15
+max_instances = 1
+
+@Actor/warp_to_tower
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = clean_tower
+warp_x = 10
+warp_y = 9
+max_instances = 1
+
+@Actor/warp_tower_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = next_frontier
+warp_x = 24
+warp_y = 3
+max_instances = 1
+
+@Actor/beanbag_heal
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = beanbag_rest
+max_instances = 1
+
+@Actor/floppy_4_pick
+sprite = crt_tv
+behavior = collectible
+hitbox = [8, 8]
+dialog = floppy_4_dialog
+hide_if_flag = floppy_4_found
+max_instances = 1
+
+@Actor/boss_vance
+sprite = director_vance
+behavior = npc
+hitbox = [8, 8]
+dialog = vance_intro
+hide_if_flag = frontier_saved
+max_instances = 1
+
+@Hud/rpg_hud
+position = top
+font = retro_8x8
+slots:
+    left = "YAK BOY"
+    center = "HOOFDALE"
+    right = "M:JOBS"

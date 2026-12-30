@@ -1,0 +1,258 @@
+#!RUNE
+# Yak Boy: The Next Frontier — Act I World Maps (Bedroom, Open World, Rewind Alley, Storm Drains).
+
+# --- Room 1: Yak Boy's Messy Room (Home Hub) ---
+@Room/yak_room
+label = "YAK BOY'S MESSY ROOM (1996)"
+scroll = free
+hud = rpg_hud
+music = room_theme
+legend = {"#": "wall", "c": "carpet", "K": "counter", "P": "player", "T": "npc_tv", "G": "npc_gordy", "M": "tape_metal", "O": "warp_to_overworld"}
+grid:
+    "####################"
+    "#ccTcccccKKKccccccM#"
+    "#ccccccccccccccccKK#"
+    "#cccccccccccccccccc#"
+    "#cccKKccccccccccccc#"
+    "#ccccccccGccccccccc#"
+    "#cccccccccccccccccc#"
+    "#ccccccccPccccccccc#"
+    "#cccccccccccccccccc#"
+    "#ccccccccccccccKKcc#"
+    "#cccccccccccccccccc#"
+    "#ccccccccOccccccccc#"
+    "####################"
+
+# --- Room 2: Hoofdale Open World (FF-style Overworld!) ---
+@Room/hoofdale_overworld
+label = "HOOFDALE OVERWORLD"
+scroll = free
+hud = rpg_hud
+music = overworld_theme
+encounter = hoofdale_wild
+encounter_rate = 18
+legend = {"T": "tree", "~": "water", "g": "grass", "w": "tall_grass", "r": "road", "v": "road_v", "+": "road_x", "R": "roof", "P": "player", "H": "warp_to_room", "A": "warp_to_alley", "D": "warp_to_drains", "E": "warp_to_outskirts", "S": "tape_skate", "X": "npc_dex"}
+grid:
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+    "TgggggRRRRgggggggggggggRRRRRRggggggggT"
+    "TgggggRRRRgggggggggggggRRRRRRggggggggT"
+    "TgggggRHgg+rrrrrrrrrrrr+AgggggggwwwwgT"
+    "TgggggggggvggggggggggggvggggggggwwwwgT"
+    "TggwwwwgggvggggggggggggvggggggggwwwwgT"
+    "TggwwwwggPvggggwwwwggggvgggggggggggggT"
+    "Tggwwwwgggvggggwwwwggggvggg~~~~~~ggggT"
+    "Tggggggggg+rrrrrrrrrrrr+ggg~~~~~~+rrET"
+    "Tggggggggggggggggggggggvggg~~~~~~vgggT"
+    "Tggg~~~~gggggggggggggggvgggggggggvgggT"
+    "Tggg~~~~gggggwwwwggggggvgggggwwwwvgggT"
+    "Tggg~~~~gggggwwwwggggggvgggggwwwwvgggT"
+    "TggggggggggggwwwwggggggvgggggwwwwvgggT"
+    "TgggggSggggggggggggggggvgggggggggvgggT"
+    "Tgggggggggggggggggggggg+rrrrrrrrr+gggT"
+    "TggwwwwgggggggggggggggggggggggggvggggT"
+    "TggwwwwgggggggggggggggggggggXgggvggggT"
+    "TggwwwwgggggggggggggggggggggRRDRRggggT"
+    "TgggggggggggggggggggggggggggRRRRRggggT"
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+
+# --- Room 3: Rewind Alley (Video Store & Pizza Counter) ---
+@Room/rewind_alley
+label = "REWIND ALLEY VIDEO & PIZZA"
+scroll = free
+hud = rpg_hud
+music = room_theme
+legend = {"#": "wall", "c": "carpet", "K": "counter", "P": "player", "N": "npc_mina", "Z": "pizza_station", "O": "warp_alley_out"}
+grid:
+    "####################"
+    "#cccccccccccccccccc#"
+    "#ccKKKKKccccKKKKKcc#"
+    "#ccKccNccccccZccKcc#"
+    "#ccKccKccccccKccKcc#"
+    "#cccccccccccccccccc#"
+    "#cccccccccccccccccc#"
+    "#cccKKccccccccKKccc#"
+    "#cccccccccccccccccc#"
+    "#ccccccccPccccccccc#"
+    "#cccccccccccccccccc#"
+    "#ccccccccOccccccccc#"
+    "####################"
+
+# --- Room 4: Storm Drain Caverns (Lost Floppy #1 Dungeon!) ---
+@Room/storm_drains
+label = "STORM DRAIN CAVERNS"
+scroll = free
+hud = rpg_hud
+music = overworld_theme
+encounter = drain_wild
+encounter_rate = 22
+legend = {"#": "wall", "d": "drain_floor", "s": "drain_slime", "~": "water", "P": "player", "G": "tape_goth", "B": "boss_roomba", "O": "warp_drains_out"}
+grid:
+    "########################"
+    "#dddddddd~~~~~~dddddddG#"
+    "#ddssssdd~~~~~~ddssssdd#"
+    "#ddssssddddddddddssssdd#"
+    "#dddddddddddddddddddddd#"
+    "#dddddd##########dddddd#"
+    "#ddssdd#dddddddd#ddssdd#"
+    "#ddssdd#dddBdddd#ddssdd#"
+    "#dddddd#dddddddd#dddddd#"
+    "#ddPdddddddssdddddddddd#"
+    "#ddOdddddddssdddddddddd#"
+    "########################"
+
+# --- Room 5: Frontier Outskirts Overworld (Act II Hub & Concrete Skatepark!) ---
+@Room/outskirts_overworld
+label = "FRONTIER OUTSKIRTS (ACT II)"
+scroll = free
+hud = rpg_hud
+music = overworld_theme
+encounter = mall_wild
+encounter_rate = 16
+legend = {"T": "tree", "~": "water", "g": "grass", "w": "tall_grass", "r": "road", "v": "road_v", "+": "road_x", "R": "roof", "c": "mall_tile", "P": "player", "W": "warp_to_hoofdale", "M": "warp_to_mall", "F": "warp_to_woods", "B": "tape_bmx_pick", "V": "npc_minivan"}
+grid:
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+    "TgggggggggggRRRRRRRRRRgggggggggggggggT"
+    "TgggggggggggRRRRRRRRRRgggggggggwwwwggT"
+    "TgggggggggggRRRRMRRRRRgggggggggwwwwggT"
+    "TggwwwwgggggggggvggggggggggggggwwwwggT"
+    "TggwwwwgggggggggvggggggggggggggggggggT"
+    "Tgggggggggggggggvggggg~~~~~~gggggggggT"
+    "Tgggggggggggggggvggggg~~~~~~gggggggggT"
+    "TWrrrrPrrrrrrrrr+ggggg~~~~~~gggggggggT"
+    "TgggggggggggggggvggggggggggggggggggggT"
+    "Tggggggccccccggg+rrrrrrrrrrrrrrrrrrrFT"
+    "TggggggccccccgggvggggggggggggggggggggT"
+    "TggggggccBcccgggvgggwwwwggggggwwwwgggT"
+    "TggggggccccccgggvgggwwwwggggggwwwwgggT"
+    "TgggggggggggggggvggggggggggggggggggggT"
+    "Tggg~~~~gggggggg+rrrrrVggggggggggggggT"
+    "Tggg~~~~gggggggggggggggggggggwwwwggggT"
+    "TggggggggggggggggggggggggggggwwwwggggT"
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+
+# --- Room 6: Mega-Grazia Dead Mall (Lost Floppy #2 Dungeon!) ---
+@Room/dead_mall
+label = "MEGA-GRAZIA DEAD MALL"
+scroll = free
+hud = rpg_hud
+music = mall_theme
+encounter = mall_wild
+encounter_rate = 20
+legend = {"#": "wall", "m": "mall_tile", "s": "mall_static", "K": "counter", "P": "player", "Z": "pretzel_stand", "A": "npc_arcade_kid", "V": "tape_varsity_pick", "B": "boss_mall_cop", "O": "warp_mall_out"}
+grid:
+    "########################"
+    "#mmmmmm#mmmmmmmm#mmmmmV#"
+    "#mmssmm#mmmBmmmm#mmssmm#"
+    "#mmssmm#mmmmmmmm#mmssmm#"
+    "#mmmmmmmmmmmmmmmmmmmmmm#"
+    "#mmKKKKmmmmmmmmmmKKKKmm#"
+    "#mmKmmZmmmmmmmmmmAmmKmm#"
+    "#mmmmmmmmmmssmmmmmmmmmm#"
+    "#mmssmmmmmmssmmmmmmssmm#"
+    "#mmmmmmmmmmmmmmmmmmmmmm#"
+    "#mmmmmmmmmmPmmmmmmmmmmm#"
+    "#mmmmmmmmmmmmmmmmmmmmmm#"
+    "#mmmmmmmmmmOmmmmmmmmmmm#"
+    "########################"
+
+# --- Room 7: Radio Tower Woods (Lost Floppy #3 Dungeon!) ---
+@Room/radio_woods
+label = "RADIO TOWER WOODS"
+scroll = free
+hud = rpg_hud
+music = overworld_theme
+encounter = woods_wild
+encounter_rate = 22
+legend = {"T": "tree", "g": "grass", "w": "tall_grass", "~": "water", "r": "road", "P": "player", "E": "npc_yak_elder", "D": "tape_trash_pick", "B": "boss_hoa_dozer", "O": "warp_woods_out"}
+grid:
+    "TTTTTTTTTTTTTTTTTTTTTTTTTT"
+    "Tggggwwggggg~~~~ggggggggDT"
+    "Tggggwwggggg~~~~gggwwwwggT"
+    "TggggggggggggggggggwwwwggT"
+    "TggEggggTTTTTTgggggggggggT"
+    "TgggggggTgggggggggggwwgggT"
+    "TOrrrPrrTgggggggggggwwgggT"
+    "TgggggggTggwwwwggggggggggT"
+    "TggwwgggTggwwwwgggggBggggT"
+    "TggwwggggggggggggggggggggT"
+    "Tggggggggg~~~~gggggggggggT"
+    "TTTTTTTTTTTTTTTTTTTTTTTTTT"
+
+# --- Room 8: The Next Frontier (Act III CRT Sky-World!) ---
+@Room/next_frontier
+label = "THE NEXT FRONTIER (SKY-WORLD)"
+scroll = free
+hud = rpg_hud
+music = frontier_theme
+encounter = frontier_wild
+encounter_rate = 18
+legend = {"x": "crt_void", "g": "crt_grid", "s": "crt_static", "r": "road", "P": "player", "V": "warp_frontier_back", "B": "beanbag_heal", "F": "floppy_4_pick", "T": "warp_to_tower"}
+grid:
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    "xggggggxxxxxxxxxxxxxxggggggx"
+    "xgFggsgxxxxxxxxxxxxxxgsgTggx"
+    "xggggsgxxxxxxxxxxxxxxgsggggx"
+    "xggggggrrrrrgggggrrrrrgggggx"
+    "xxxxxxxgggggsssssgggggxxxxxx"
+    "xxxxxxxgggggsssssgggggxxxxxx"
+    "xxxxxxxgggggggggggggggxxxxxx"
+    "xxxxxxxgggggBggPggggggxxxxxx"
+    "xxxxxxxgggggggggggggggxxxxxx"
+    "xxxxxxxxxxxxgVgggxxxxxxxxxxx"
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+# --- Room 9: The Clean Tower (Final Boss Dungeon!) ---
+@Room/clean_tower
+label = "THE CLEAN TOWER (FINALE)"
+scroll = free
+hud = rpg_hud
+music = frontier_theme
+encounter = frontier_wild
+encounter_rate = 20
+legend = {"#": "wall", "m": "mall_tile", "s": "crt_static", "P": "player", "V": "boss_vance", "O": "warp_tower_out"}
+grid:
+    "#####################"
+    "#mmmmmmm#mmm#mmmmmmm#"
+    "#mmmmm#mmVmm#mmmmmmm#"
+    "#mmmmm#mmmmm#mmmmmmm#"
+    "#mmmmm###m###mmmmmmm#"
+    "#mmssmmmmmmmmmmmssmm#"
+    "#mmssmmmmmmmmmmmssmm#"
+    "#mmmmmmmmmmmmmmmmmmm#"
+    "#mmssmmmmmmmmmmmssmm#"
+    "#mmmmmmmmmmmmmmmmmmm#"
+    "#mmmmmmmmmPmmmmmmmmm#"
+    "#mmmmmmmmmOmmmmmmmmm#"
+    "#####################"
+
+@Cutscene/opening
+music = title_theme
+next = yak_room
+scenes:
+    "messy_room | HOOFDALE, 1996. ROCKER YAK CHILLS IN HIS GLORIOUSLY MESSY ROOM... | BOOMBOX CRANKED. PIZZA STACKED. THE 4 LOST YAKBOY FLOPPIES SAFE."
+    "trouble_descends | SUDDENLY, DARK CLOUDS ROLL IN! MEGA-CLEAN CORP DESCENDS FROM ABOVE! | THE REBOOTER BEAM VACUUMS HIS BOOMBOX AND ALL 4 LOST FLOPPIES!"
+    "yak_closeup | YAK BOY STARES AT HIS SUDDENLY SPOTLESS FLOOR... | '...HEH. MOO. YAK YAK!!'"
+
+@Menu/title
+title = "YAK BOY"
+subtitle = "THE NEXT FRONTIER"
+intro = crt_slam
+intro_voice = "YAK BOY!"
+music = title_theme
+items:
+    "START" -> opening
+    "LOAD" -> load
+
+@Menu/gameover
+title = "GAME OVER"
+subtitle = "HOOFDALE WAS SANITIZED"
+music = gameover_theme
+items:
+    "TRY AGAIN" -> yak_room
+
+@Menu/victory
+title = "THE NEXT FRONTIER SAVED!"
+subtitle = "ALL 4 LEGENDS RESTORED! ...HEH. MOO!"
+music = victory_theme
+items:
+    "PLAY AGAIN" -> yak_room

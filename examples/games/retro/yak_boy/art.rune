@@ -1,0 +1,1501 @@
+#!RUNE
+# Yak Boy: The Next Frontier — 4-Palette NES + 16-bit Shaded SNES/Genesis Art.
+
+# --- 4 Classic Palettes (NES 3-color base + rich 16-bit SNES/Genesis + GB shades) ---
+@Palette/nature
+colors = {
+    ".": "transparent",
+    "k": "#13291f",
+    "g": "#2f8f4e",
+    "l": "#8be06c"
+}
+
+@Palette/nature/gb
+colors = {
+    ".": "transparent",
+    "k": "#0f380f",
+    "g": "#306230",
+    "l": "#9bbc0f"
+}
+
+@Palette/nature/snes
+colors = {
+    ".": "transparent",
+    "k": "#10241c",
+    "d": "#1f5c3a",
+    "g": "#349c54",
+    "l": "#86e86b",
+    "b": "#8a502c",
+    "t": "#c9854c",
+    "y": "#ffe46b"
+}
+
+@Palette/nature/genesis
+colors = {
+    ".": "transparent",
+    "k": "#102018",
+    "d": "#1c5434",
+    "g": "#30904c",
+    "l": "#7ce064",
+    "b": "#844828",
+    "t": "#c07c44",
+    "y": "#ffd858"
+}
+
+@Palette/water_sky
+colors = {
+    ".": "transparent",
+    "k": "#141d38",
+    "b": "#2f6fd6",
+    "c": "#8ef7ff"
+}
+
+@Palette/water_sky/gb
+colors = {
+    ".": "transparent",
+    "k": "#0f380f",
+    "b": "#306230",
+    "c": "#8bac0f"
+}
+
+@Palette/water_sky/snes
+colors = {
+    ".": "transparent",
+    "k": "#101830",
+    "d": "#1f428a",
+    "b": "#387ce8",
+    "c": "#7deeff",
+    "w": "#f0fbff",
+    "s": "#5b6b88",
+    "a": "#94a6c4",
+    "y": "#ffe066"
+}
+
+@Palette/water_sky/genesis
+colors = {
+    ".": "transparent",
+    "k": "#10162c",
+    "d": "#1c3c80",
+    "b": "#3474dc",
+    "c": "#74e4f8",
+    "w": "#e8f8ff",
+    "s": "#546480",
+    "a": "#8c9eb8",
+    "y": "#ffd858"
+}
+
+@Palette/town_90s
+colors = {
+    ".": "transparent",
+    "k": "#1a1124",
+    "r": "#d93b54",
+    "y": "#ffd166"
+}
+
+@Palette/town_90s/gb
+colors = {
+    ".": "transparent",
+    "k": "#0f380f",
+    "r": "#306230",
+    "y": "#9bbc0f"
+}
+
+@Palette/town_90s/snes
+colors = {
+    ".": "transparent",
+    "k": "#1a1024",
+    "d": "#782438",
+    "r": "#e3425c",
+    "o": "#f28c38",
+    "y": "#ffd86b",
+    "b": "#6e422c",
+    "t": "#c48454",
+    "w": "#fff7e6",
+    "c": "#38a8c4"
+}
+
+@Palette/town_90s/genesis
+colors = {
+    ".": "transparent",
+    "k": "#181020",
+    "d": "#702034",
+    "r": "#dc3c54",
+    "o": "#e88434",
+    "y": "#ffd060",
+    "b": "#683c28",
+    "t": "#bc7c4c",
+    "w": "#f8f0dc",
+    "c": "#349cb8"
+}
+
+@Palette/neon_crt
+colors = {
+    ".": "transparent",
+    "k": "#100c24",
+    "m": "#e84393",
+    "c": "#4ef2ff"
+}
+
+@Palette/neon_crt/gb
+colors = {
+    ".": "transparent",
+    "k": "#0f380f",
+    "m": "#306230",
+    "c": "#9bbc0f"
+}
+
+@Palette/neon_crt/snes
+colors = {
+    ".": "transparent",
+    "k": "#0e0a22",
+    "p": "#382468",
+    "m": "#f048a0",
+    "c": "#54f4ff",
+    "g": "#58e878",
+    "y": "#ffe46b",
+    "w": "#ffffff"
+}
+
+@Palette/neon_crt/genesis
+colors = {
+    ".": "transparent",
+    "k": "#0c081e",
+    "p": "#322060",
+    "m": "#e84098",
+    "c": "#4ce8f4",
+    "g": "#50dc70",
+    "y": "#ffd860",
+    "w": "#ffffff"
+}
+
+# ==============================================================================
+# BACKGROUND TILES (NES Base + Shaded 16-bit SNES/Genesis Overrides)
+# ==============================================================================
+
+@Tile/grass
+palette = nature
+pixels:
+    "gggggggg"
+    "glgggggg"
+    "gggggggg"
+    "ggggglgg"
+    "gggggggg"
+    "ggkggggg"
+    "gggggggg"
+    "gggggglg"
+
+@Tile/grass/16bit
+palette = nature
+pixels:
+    "gggggggg"
+    "glggdggg"
+    "gggggggg"
+    "gggygglg"
+    "gggggggg"
+    "gdgggggg"
+    "ggggglgg"
+    "ggggggdg"
+
+@Tile/tall_grass
+palette = nature
+encounter = true
+pixels:
+    "kgkggkgk"
+    "lgkglgkl"
+    "gggggggg"
+    "gkggkgkg"
+    "glgklgkl"
+    "gggggggg"
+    "kgkggkgk"
+    "gggggggg"
+
+@Tile/tall_grass/16bit
+palette = nature
+encounter = true
+pixels:
+    "dldggdld"
+    "lgdglgdl"
+    "ggdggggd"
+    "dggdldgd"
+    "gldglgdl"
+    "dggggdgg"
+    "gdldggdl"
+    "ddggddgg"
+
+@Tile/tree
+palette = nature
+solid = true
+pixels:
+    "..llll.."
+    ".llggll."
+    "llggggll"
+    "gggggggg"
+    ".ggkkgg."
+    "..kggk.."
+    "..kggk.."
+    ".kkkkkk."
+
+@Tile/tree/16bit
+palette = nature
+solid = true
+pixels:
+    "..llll.."
+    ".llgggl."
+    "llgggggd"
+    "ggggggdd"
+    ".dggggd."
+    "..kbtk.."
+    "..kbtk.."
+    ".kkbbkk."
+
+@Tile/water
+palette = water_sky
+solid = true
+water = true
+pixels:
+    "bbbbbbbb"
+    "bccbbbcb"
+    "bbbbbbbb"
+    "bbbccbbb"
+    "bbbbbbbb"
+    "bcbbbccb"
+    "bbbbbbbb"
+    "bbbbccbb"
+
+@Tile/water/16bit
+palette = water_sky
+solid = true
+water = true
+pixels:
+    "dbbbbbbd"
+    "bcwcbbcb"
+    "bbdbbbdb"
+    "bbbcwcbb"
+    "dbbbbbbd"
+    "bcbbbcwb"
+    "bbdbbbdb"
+    "dbbbccbd"
+
+@Tile/road
+palette = water_sky
+pixels:
+    "kkkkkkkk"
+    "bbbbbbbb"
+    "kkkkkkkk"
+    "kcckkcck"
+    "kkkkkkkk"
+    "kkkkkkkk"
+    "bbbbbbbb"
+    "kkkkkkkk"
+
+@Tile/road/16bit
+palette = water_sky
+pixels:
+    "ssssssss"
+    "kkkkkkkk"
+    "kkkkkkkk"
+    "kyykkyyk"
+    "kkkkkkkk"
+    "kkkkkkkk"
+    "kkkkkkkk"
+    "ssssssss"
+
+@Tile/road_v
+palette = water_sky
+pixels:
+    "kbkkckbk"
+    "kbkkckbk"
+    "kbkkkkbk"
+    "kbkkkkbk"
+    "kbkkckbk"
+    "kbkkckbk"
+    "kbkkkkbk"
+    "kbkkkkbk"
+
+@Tile/road_v/16bit
+palette = water_sky
+pixels:
+    "skkkykks"
+    "skkkykks"
+    "skkkkkks"
+    "skkkkkks"
+    "skkkykks"
+    "skkkykks"
+    "skkkkkks"
+    "skkkkkks"
+
+@Tile/road_x
+palette = water_sky
+pixels:
+    "kbkkkkbk"
+    "bbbbbbbb"
+    "kkkkkkkk"
+    "kkckkckk"
+    "kkkkkkkk"
+    "kkkkkkkk"
+    "bbbbbbbb"
+    "kbkkkkbk"
+
+@Tile/road_x/16bit
+palette = water_sky
+pixels:
+    "skkkkkks"
+    "kkkkkkkk"
+    "kkkkkkkk"
+    "kkkyykkk"
+    "kkkyykkk"
+    "kkkkkkkk"
+    "kkkkkkkk"
+    "skkkkkks"
+
+@Tile/roof
+palette = town_90s
+solid = true
+pixels:
+    "yyyyyyyy"
+    "rrrrrrrr"
+    "rkrkrkrk"
+    "rrrrrrrr"
+    "krkrkrkr"
+    "rrrrrrrr"
+    "rkrkrkrk"
+    "kkkkkkkk"
+
+@Tile/roof/16bit
+palette = town_90s
+solid = true
+pixels:
+    "yyooooyy"
+    "rrrrrrrr"
+    "drdrdrdr"
+    "rrroorrr"
+    "rdrdrdrd"
+    "rrrrrrrr"
+    "dddddddd"
+    "kkkkkkkk"
+
+@Tile/wall
+palette = water_sky
+solid = true
+pixels:
+    "cccccccc"
+    "cbbccbbc"
+    "cccccccc"
+    "bccbbccb"
+    "cccccccc"
+    "cbbccbbc"
+    "cccccccc"
+    "kkkkkkkk"
+
+@Tile/wall/16bit
+palette = water_sky
+solid = true
+pixels:
+    "aaaaaaaa"
+    "assssssa"
+    "assssssa"
+    "dddddddd"
+    "aaaassss"
+    "sssaasss"
+    "ssssssss"
+    "kkkkkkkk"
+
+@Tile/carpet
+palette = neon_crt
+pixels:
+    "kkkkkkkk"
+    "kmkkkkck"
+    "kkkkkkkk"
+    "kkkckkmk"
+    "kkkkkkkk"
+    "kmkkkkck"
+    "kkkkkkkk"
+    "kkkkkkkk"
+
+@Tile/carpet/16bit
+palette = neon_crt
+pixels:
+    "pppppppp"
+    "pmppppcp"
+    "pppppppp"
+    "pppyppmp"
+    "pppppppp"
+    "pcppppyp"
+    "pppppppp"
+    "pkppppkp"
+
+@Tile/counter
+palette = town_90s
+solid = true
+pixels:
+    "yyyyyyyy"
+    "yryyyryy"
+    "rrrrrrrr"
+    "rkkrrkkr"
+    "rrrrrrrr"
+    "rrrrrrrr"
+    "kkkkkkkk"
+    "kkkkkkkk"
+
+@Tile/counter/16bit
+palette = town_90s
+solid = true
+pixels:
+    "yyyyyyyy"
+    "otttttto"
+    "bbbbbbbb"
+    "bttbbttb"
+    "bbbbbbbb"
+    "bkkbbkkb"
+    "kkkkkkkk"
+    "kkkkkkkk"
+
+@Tile/drain_floor
+palette = water_sky
+pixels:
+    "kkkkkkkk"
+    "kbbbbbbk"
+    "kbkkkkbk"
+    "kbkkkkbk"
+    "kbkkkkbk"
+    "kbkkkkbk"
+    "kbbbbbbk"
+    "kkkkkkkk"
+
+@Tile/drain_floor/16bit
+palette = water_sky
+pixels:
+    "kkkkkkkk"
+    "kssssssk"
+    "ksddddsk"
+    "ksddddsk"
+    "ksddddsk"
+    "ksddddsk"
+    "kssssssk"
+    "kkkkkkkk"
+
+@Tile/drain_slime
+palette = neon_crt
+encounter = true
+pixels:
+    "kkkkkkkk"
+    "kmmkkmkk"
+    "kmcmmcmk"
+    "kkmmmmkk"
+    "kkkkkkkk"
+    "kkmkkmkk"
+    "kkcmmckk"
+    "kkkkkkkk"
+
+@Tile/drain_slime/16bit
+palette = neon_crt
+encounter = true
+pixels:
+    "kkkkkkkk"
+    "kggkkggk"
+    "kgcggcgk"
+    "kkggggkk"
+    "kkkkkkkk"
+    "kkggkggk"
+    "kkyggygk"
+    "kkkkkkkk"
+
+@Tile/mall_tile
+palette = water_sky
+pixels:
+    "ccccbbbb"
+    "ccccbbbb"
+    "ccccbbbb"
+    "ccccbbbb"
+    "bbbbcccc"
+    "bbbbcccc"
+    "bbbbcccc"
+    "bbbbcccc"
+
+@Tile/mall_tile/16bit
+palette = water_sky
+pixels:
+    "wwwwaaaa"
+    "wccwaasa"
+    "wccwaasa"
+    "wwwwaaaa"
+    "aaaawwww"
+    "aasawccw"
+    "aasawccw"
+    "aaaawwww"
+
+@Tile/mall_static
+palette = neon_crt
+encounter = true
+pixels:
+    "kmkkckkk"
+    "kkkkkkkk"
+    "kckkmkkk"
+    "kkkkkkkk"
+    "kkkckkmk"
+    "kkkkkkkk"
+    "kmkkckkk"
+    "kkkkkkkk"
+
+@Tile/mall_static/16bit
+palette = neon_crt
+encounter = true
+pixels:
+    "pmppcppp"
+    "pppppppp"
+    "pyppmppp"
+    "pppppppp"
+    "pppcpypp"
+    "pppppppp"
+    "pmppcppp"
+    "pppppppp"
+
+@Tile/crt_void
+palette = neon_crt
+solid = true
+pixels:
+    "kkkkkkkk"
+    "kckkkkkk"
+    "kkkkkkkk"
+    "kkkkkmkk"
+    "kkkkkkkk"
+    "kkckkkkk"
+    "kkkkkkkk"
+    "kkkkkkkk"
+
+@Tile/crt_void/16bit
+palette = neon_crt
+solid = true
+pixels:
+    "kkkkkkkk"
+    "kcwkkkkk"
+    "kkkkkkkk"
+    "kkkkkmpk"
+    "kkkkkkkk"
+    "kkpkkkkk"
+    "kkkkkykk"
+    "kkkkkkkk"
+
+@Tile/crt_grid
+palette = neon_crt
+pixels:
+    "cccccccc"
+    "ckkkkkkk"
+    "ckkkkkkk"
+    "ckkkkkkk"
+    "ckkkkkkk"
+    "ckkkkkkk"
+    "ckkkkkkk"
+    "ckkkkkkk"
+
+@Tile/crt_grid/16bit
+palette = neon_crt
+pixels:
+    "cccccccc"
+    "cppppppp"
+    "cpkkkkkp"
+    "cpkkkkkp"
+    "cpkkkkkp"
+    "cpkkkkkp"
+    "cpkkkkkp"
+    "cppppppp"
+
+@Tile/crt_static
+palette = neon_crt
+encounter = true
+pixels:
+    "mkmkckmk"
+    "ckmkmkmc"
+    "kkkkkkkk"
+    "mkckmkmk"
+    "ckmkmkmc"
+    "kkkkkkkk"
+    "mkmkckmk"
+    "kkkkkkkk"
+
+@Tile/crt_static/16bit
+palette = neon_crt
+encounter = true
+pixels:
+    "mpmpypmp"
+    "cpwpmpmc"
+    "pppppppp"
+    "mpypmpmp"
+    "cpmpwpmc"
+    "pppppppp"
+    "mpmpypmp"
+    "pppppppp"
+
+# ==============================================================================
+# SPRITES (Crisp NES 8x8 + Shaded 16-bit SNES/Genesis Art)
+# ==============================================================================
+
+# --- 16x16 Hero Sprites (Chunky 8-bit NES Yak Boy + Lush 16-bit SNES Yak Boy!) ---
+@Sprite/yak/idle
+palette = town_90s
+size = [16, 16]
+pixels:
+    "..yy........yy.."
+    ".yyyy......yyyy."
+    ".yykrrrrrrrrkyy."
+    "..krrrrrrrrrrk.."
+    "..krryrrrryrrk.."
+    "..krrkrrrrkrrk.."
+    "..krrrrrrrrrrk.."
+    "...kkyyyyyykk..."
+    "...kyykkyykyk..."
+    "..krrrrrrrrrrk.."
+    ".krryrrrrrryrrk."
+    ".krryyrrrryyrrk."
+    "..krrrrrrrrrrk.."
+    "...krrk..krrk..."
+    "...krrk..krrk..."
+    "..kkkk....kkkk.."
+
+@Sprite/yak/walk2
+palette = town_90s
+size = [16, 16]
+pixels:
+    "................"
+    "..yy........yy.."
+    ".yyyy......yyyy."
+    ".yykrrrrrrrrkyy."
+    "..krrrrrrrrrrk.."
+    "..krryrrrryrrk.."
+    "..krrkrrrrkrrk.."
+    "..krrrrrrrrrrk.."
+    "...kkyyyyyykk..."
+    "..krrrrrrrrrrk.."
+    ".krryrrrrrryrrk."
+    ".krryyrrrryyrrk."
+    "..krrrrrrrrrrk.."
+    "..krrk....krrk.."
+    ".kkkk......kkkk."
+    "................"
+
+@Sprite/yak/idle/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    "..ww........ww.."
+    ".wyyy......yyyw."
+    ".wykbbbbbbbbkyw."
+    "..kbbttbbttbbk.."
+    "..kbbwbbbbwbbk.."
+    "..kbbkbbbbkbbk.."
+    "..kbbbbttbbbbk.."
+    "...kkttttttkk..."
+    "...kttkttktkk..."
+    "..krrryyyyrrrk.."
+    ".krrdrryyrrdrk.."
+    ".krrryyddyyrrk.."
+    "..kddccccccddk.."
+    "...kcck..kcck..."
+    "...kbbk..kbbk..."
+    "..kkkk....kkkk.."
+
+@Sprite/yak/walk2/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    "................"
+    "..ww........ww.."
+    ".wyyy......yyyw."
+    ".wykbbbbbbbbkyw."
+    "..kbbttbbttbbk.."
+    "..kbbwbbbbwbbk.."
+    "..kbbkbbbbkbbk.."
+    "..kbbbbttbbbbk.."
+    "...kkttttttkk..."
+    "..krrryyyyrrrk.."
+    ".krrdrryyrrdrk.."
+    ".krrryyddyyrrk.."
+    "..kddccccccddk.."
+    "..kcck....kcck.."
+    ".kkkk......kkkk."
+    "................"
+
+# --- 16x16 Party Pause Menu Portraits (NES + Shaded 16-bit SNES!) ---
+@Sprite/portrait/yak
+palette = town_90s
+size = [16, 16]
+pixels:
+    ".yy..........yy."
+    "yyyy........yyyy"
+    "yyykrrrrrrrrkyyy"
+    ".yykrrrrrrrrkyy."
+    "..krrrrrrrrrrk.."
+    "..krrkrrrrkrrk.."
+    "..krryrrrryrrk.."
+    "..krrrrrrrrrrk.."
+    "..kkyyyyyyyykk.."
+    "..kyyykkyyykyk.."
+    "..kyyyyyyyyyyk.."
+    "...kkyyyyyykk..."
+    "..krrrrrrrrrrk.."
+    ".krryyrrrryyrrk."
+    ".krrrrrrrrrrrrk."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/portrait/yak/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    ".ww..........ww."
+    "wyyy........yyyw"
+    "wyykbbbbbbbbkyyw"
+    ".wykbbttttbbkyw."
+    "..kbbbbbbbbbbk.."
+    "..kbbkbbbbkbbk.."
+    "..kbbwbbbbwbbk.."
+    "..kbbbbbbbbbbk.."
+    "..kkttttttttkk.."
+    "..ktttkktttkkk.."
+    "..ktttoooootkk.."
+    "...kkttttttkk..."
+    "..krrryyyyrrrk.."
+    ".krrdrryyrrdrrk."
+    ".krrrddrrddrrrk."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/portrait/gordy
+palette = water_sky
+size = [16, 16]
+pixels:
+    "....cccccccc...."
+    "..cccccccccccc.."
+    ".cccccccccccccc."
+    ".cccckcccckcccc."
+    "..kcccccccccck.."
+    "..kcckcccckcck.."
+    "..kcccccccccck.."
+    "..kcckcccckcck.."
+    "...kcckkkkcck..."
+    "....kcccccck...."
+    "...kbbbbbbbbk..."
+    "..kbbccccccbbk.."
+    ".kbbbccccccbbbk."
+    ".kbbbbbbbbbbbbk."
+    ".kbbbbbbbbbbbbk."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/portrait/gordy/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    "....cccccccc...."
+    "..cccccccccccc.."
+    ".ccccccwwwwcccc."
+    ".yyyyyyyyyyyyyc."
+    "..kttttttttttk.."
+    "..kttkttttkttk.."
+    "..kttwttttwttk.."
+    "..kttttttttttk.."
+    "...kttwwwwttk..."
+    "....kttttttk...."
+    "...kcccccccck..."
+    "..kccwwwwwwcck.."
+    ".kcccwwwwwwccck."
+    ".kcccccccccccck."
+    ".kccbbbbbbbbcck."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/portrait/mina
+palette = neon_crt
+size = [16, 16]
+pixels:
+    "..mm..mmmm..mm.."
+    ".mmmmmmmmmmmmmm."
+    "mmmmmmmmmmmmmmmm"
+    "mmmkcccccccckmmm"
+    "mmkcccccccccckmm"
+    "mmkcckcccckcckmm"
+    "mmkcccccccccckmm"
+    ".mmkcccccccckmm."
+    ".mmkcckkkkcckmm."
+    "..mmkcccccckmm.."
+    "...kmmmmmmmmk..."
+    "..kmmccccccmmk.."
+    ".kmmmccccccmmmk."
+    ".kmmmmmmmmmmmmk."
+    ".kmmmmmmmmmmmmk."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/portrait/mina/16bit
+palette = neon_crt
+size = [16, 16]
+pixels:
+    "..mm..mmmm..mm.."
+    ".mmmmmmmmmmmmmm."
+    "mmppmmmmmmmmppmm"
+    "mmmkwwwwwwwwkmmm"
+    "mmkwwwwwwwwwwkmm"
+    "mmkwwkwwwwkwwkmm"
+    "mmkwwcwwwwcwwkmm"
+    ".mmkwwwwwwwwkmm."
+    ".mmkwwmmmmwwkmm."
+    "..mmkwwwwwwkmm.."
+    "...kppppppppk..."
+    "..kppccccccppk.."
+    ".kpppcmmmmcpppk."
+    ".kppppppppppppk."
+    ".kppmmmmmmmmppk."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/portrait/dex
+palette = nature
+size = [16, 16]
+pixels:
+    "...gg.gggg.gg..."
+    "..gggggggggggg.."
+    ".gggggggggggggg."
+    ".ggkllllllllkgg."
+    "..kllllllllllk.."
+    "..kllkkkkkkllk.."
+    "..kllkllllkllk.."
+    "..kllllllllllk.."
+    "...kllkkkkllk..."
+    "....kllllllk...."
+    "...kggggggggk..."
+    "..kggllllllggk.."
+    ".kgggllllllgggk."
+    ".kggggggggggggk."
+    ".kggggggggggggk."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/portrait/dex/16bit
+palette = water_sky
+size = [16, 16]
+pixels:
+    "...yy.yyyy.yy..."
+    "..yyyyyyyyyyyy.."
+    ".yyyyyyyyyyyyyy."
+    ".yykaaaaaaaakyy."
+    "..kaaaaaaaaaak.."
+    "..kcccccccccck.."
+    "..kccwwccwwcck.."
+    "..kaaaaaaaaaak.."
+    "...kaakkkkaak..."
+    "....kaaaaaak...."
+    "...kssssssssk..."
+    "..kssbbbbbbssk.."
+    ".ksssbbyybbsssk."
+    ".kssssssssssssk."
+    ".kssddddddddssk."
+    "kkkkkkkkkkkkkkkk"
+
+@Sprite/gordy
+palette = water_sky
+size = [16, 16]
+pixels:
+    "....cccccccc...."
+    "...cccccccccc..."
+    "..cccccccccccc.."
+    "..cccckcckcccc.."
+    "...kcccccccck..."
+    "...kckcccckck..."
+    "...kcccccccck..."
+    "....kcckkcck...."
+    "...kbbbbbbbbk..."
+    "..kbbccccccbbk.."
+    "..kbbccccccbbk.."
+    "..kbbbbbbbbbbk.."
+    "...kbbk..kbbk..."
+    "...kbbk..kbbk..."
+    "...kcck..kcck..."
+    "..kkkk....kkkk.."
+
+@Sprite/gordy/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    "...cccccccc....."
+    "..ccccccccccc..."
+    "..cccccwwwwcc..."
+    "..yyyyyyyyyyc..."
+    "...kttttttttk..."
+    "...ktkttttktk..."
+    "...ktwttttwtk..."
+    "....kttwwttk...."
+    "...kcccccccck..."
+    "..kccwwwwwwcck.."
+    "..kccwrrrrwcck.."
+    "..kcccccccccck.."
+    "...kbbk..kbbk..."
+    "...kbbk..kbbk..."
+    "...kwwk..kwwk..."
+    "..kkkk....kkkk.."
+
+@Sprite/mina
+palette = neon_crt
+size = [16, 16]
+pixels:
+    "..mm..mmmm..mm.."
+    ".mmmmmmmmmmmmmm."
+    ".mmmmmmmmmmmmmm."
+    ".mmkcccccccckmm."
+    ".mmkckcccckckmm."
+    ".mmkcccccccckmm."
+    "..mmkcckkcckmm.."
+    "...kmmmmmmmmk..."
+    "..kmmccccccmmk.."
+    "..kmmccccccmmk.."
+    "..kmmmmmmmmmmk.."
+    "...kmmccccmmk..."
+    "...kmmk..kmmk..."
+    "...kmmk..kmmk..."
+    "...kcck..kcck..."
+    "..kkkk....kkkk.."
+
+@Sprite/mina/16bit
+palette = neon_crt
+size = [16, 16]
+pixels:
+    "..mm..mmmm..mm.."
+    ".mmmmmmmmmmmmmm."
+    ".mpmmmmmmmmmpmm."
+    ".mmkwwwwwwwwkmm."
+    ".mmkwkwwwwkwkmm."
+    ".mmkwcwwwwcwkmm."
+    "..mmkwwmmwwkmm.."
+    "...kppppppppk..."
+    "..kppccccccppk.."
+    "..kppcmwwmcppk.."
+    "..kppppppppppk.."
+    "...kppmmmmppk..."
+    "...kppk..kppk..."
+    "...kppk..kppk..."
+    "...kmmk..kmmk..."
+    "..kkkk....kkkk.."
+
+@Sprite/dex
+palette = nature
+size = [16, 16]
+pixels:
+    "...gg.gggg.gg..."
+    "..gggggggggggg.."
+    "..ggkllllllkgg.."
+    "...kllllllllk..."
+    "...klkkkkkklk..."
+    "...klkllllklk..."
+    "...kllllllllk..."
+    "....kllkkllk...."
+    "..kkggggggggkk.."
+    ".kllggggggggllk."
+    ".kllggllllggllk."
+    "..kkggggggggkk.."
+    "...kggk..kggk..."
+    "...kggk..kggk..."
+    "...kllk..kllk..."
+    "..kkkk....kkkk.."
+
+@Sprite/dex/16bit
+palette = water_sky
+size = [16, 16]
+pixels:
+    "...yy.yyyy.yy..."
+    "..yyyyyyyyyyyy.."
+    "..yykaaaaaakyy.."
+    "...kaaaaaaaak..."
+    "...kcccccccck..."
+    "...kcwwccwwck..."
+    "...kaaaaaaaak..."
+    "....kaakkaak...."
+    "..kksssssssskk.."
+    ".kyyssbbbbssyyk."
+    ".kyyssbyybssyyk."
+    "..kksssssssskk.."
+    "...kddk..kddk..."
+    "...kddk..kddk..."
+    "...kaak..kaak..."
+    "..kkkk....kkkk.."
+
+@Sprite/mixtape
+palette = town_90s
+size = [8, 8]
+pixels:
+    "........"
+    "yyyyyyyy"
+    "yrrrrrry"
+    "yrkyykyr"
+    "yrrrrrry"
+    "yyyyyyyy"
+    "........"
+    "........"
+
+@Sprite/mixtape/16bit
+palette = neon_crt
+size = [8, 8]
+pixels:
+    "........"
+    "wwwwwwww"
+    "wmmwwmmw"
+    "wmkcckmw"
+    "wmmmmmmw"
+    "pppppppp"
+    "........"
+    "........"
+
+@Sprite/crt_tv
+palette = water_sky
+size = [8, 8]
+pixels:
+    ".c....c."
+    "bbbbbbbb"
+    "bccccccb"
+    "bckcckcb"
+    "bccccccb"
+    "bbbbbbbb"
+    ".b....b."
+    "........"
+
+@Sprite/crt_tv/16bit
+palette = water_sky
+size = [8, 8]
+pixels:
+    ".a....a."
+    "ssssssss"
+    "sccccccs"
+    "scwccwcs"
+    "sccccccs"
+    "sssssyys"
+    ".k....k."
+    "........"
+
+@Sprite/warp_pad
+palette = neon_crt
+size = [8, 8]
+pixels:
+    "..cccc.."
+    ".c....c."
+    "c..cc..c"
+    "c.cmmc.c"
+    "c.cmmc.c"
+    "c..cc..c"
+    ".c....c."
+    "..cccc.."
+
+@Sprite/warp_pad/16bit
+palette = neon_crt
+size = [8, 8]
+pixels:
+    "..cccc.."
+    ".cwwwwc."
+    "cwmmmmwc"
+    "cwmccmwc"
+    "cwmccmwc"
+    "cwmmmmwc"
+    ".cwwwwc."
+    "..cccc.."
+
+@Sprite/pizza_box
+palette = town_90s
+size = [8, 8]
+pixels:
+    "........"
+    ".yyyyyy."
+    "yyrrrryy"
+    "yryyyryy"
+    "yyrrrryy"
+    ".yyyyyy."
+    "........"
+    "........"
+
+@Sprite/pizza_box/16bit
+palette = town_90s
+size = [8, 8]
+pixels:
+    "........"
+    ".wwwwww."
+    "woyyyyow"
+    "wyryyryw"
+    "woyyryow"
+    ".wwwwww."
+    "........"
+    "........"
+
+@Sprite/dust_bunny
+palette = water_sky
+size = [8, 8]
+pixels:
+    ".c....c."
+    ".cc..cc."
+    "cccccccc"
+    "cckcckcc"
+    "cccccccc"
+    ".cbccbc."
+    ".c....c."
+    "........"
+
+@Sprite/dust_bunny/16bit
+palette = water_sky
+size = [8, 8]
+pixels:
+    ".a....a."
+    ".aw..wa."
+    "aawwwwaa"
+    "awkwwkwa"
+    "aaaaaaaa"
+    ".asccsa."
+    ".s....s."
+    "........"
+
+@Sprite/pop_mimic
+palette = town_90s
+size = [8, 8]
+pixels:
+    "..yyyy.."
+    ".rrrrrr."
+    ".rkyykr."
+    ".rrrrrr."
+    ".yyyyyy."
+    ".rrrrrr."
+    ".r....r."
+    "........"
+
+@Sprite/pop_mimic/16bit
+palette = town_90s
+size = [8, 8]
+pixels:
+    "..wwww.."
+    ".rroorr."
+    ".rkwwkr."
+    ".rrrrrr."
+    ".yyyyyy."
+    ".drrrrd."
+    ".d....d."
+    "........"
+
+@Sprite/mall_drone
+palette = water_sky
+size = [8, 8]
+pixels:
+    "...cc..."
+    ".bbbbbb."
+    "bbkcckbb"
+    "bbbbbbbb"
+    ".b.bb.b."
+    "c..bb..c"
+    "...cc..."
+    "........"
+
+@Sprite/mall_drone/16bit
+palette = water_sky
+size = [8, 8]
+pixels:
+    "...ww..."
+    ".ssssss."
+    "sskcckss"
+    "sbbwwbbs"
+    ".s.ss.s."
+    "c..dd..c"
+    "...cc..."
+    "........"
+
+@Sprite/roomba_boss
+palette = town_90s
+size = [16, 16]
+pixels:
+    "....rrrrrrrr...."
+    "..rrryyyyyyrrr.."
+    ".rrryyyyyyyyrrr."
+    ".rrkkyyyyyykkrr."
+    "rrrkyyrrrrkyyrrr"
+    "rrrrrrrrrrrrrrrr"
+    "rryyyyyyyyyyyyrr"
+    "rrrrrrrrrrrrrrrr"
+    "rrkkrrrrrrrrkkrr"
+    "rrkkyyyyyyyykkrr"
+    "rrrrrrrrrrrrrrrr"
+    ".rrrrrrrrrrrrrr."
+    "..rrkrrrrrrkrr.."
+    "..kkk......kkk.."
+    ".kkkk......kkkk."
+    "................"
+
+@Sprite/roomba_boss/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    "....wwrrrrww...."
+    "..wrrooooooorw.."
+    ".wrrrooooooorrw."
+    ".rrkkwwwwwwkkrr."
+    "drrkwwrrrrkwwrrd"
+    "drrrrrrrrrrrrrrd"
+    "ddyyyyyyyyyyyydd"
+    "drrrrrrrrrrrrrrd"
+    "ddkkooooooookkdd"
+    "ddkkrrrrrrrrkkdd"
+    "dddddddddddddddd"
+    ".dddddddddddddd."
+    "..ddkddddddkdd.."
+    "..kkk......kkk.."
+    ".kkkk......kkkk."
+    "................"
+
+@Sprite/late_fee_ghost
+palette = neon_crt
+size = [8, 8]
+pixels:
+    "..cccc.."
+    ".cccccc."
+    "cckcckcc"
+    "cccccccc"
+    "ccmkkmmc"
+    "cccccccc"
+    "c.cc.c.c"
+    "........"
+
+@Sprite/late_fee_ghost/16bit
+palette = neon_crt
+size = [8, 8]
+pixels:
+    "..wwww.."
+    ".wccccw."
+    "cckmmkcc"
+    "cccccccc"
+    "ccwkkwcc"
+    "pccccccp"
+    "p.cc.c.p"
+    "........"
+
+@Sprite/mall_cop
+palette = water_sky
+size = [16, 16]
+pixels:
+    "......cccc......"
+    "....bbbbbbbb...."
+    "...bccccccccb..."
+    "..bcbbkcckbbcb.."
+    "..bccccccccccb.."
+    "...kbbbbbbbbk..."
+    "..kbbccccccbbk.."
+    ".kbbbccccccbbbk."
+    ".kbbkbbbbbbkbbk."
+    ".kcckbbbbbbkcck."
+    "..kk.kbbbbk.kk.."
+    ".....kbbbbk....."
+    "....kbb..bbk...."
+    "....kbb..bbk...."
+    "...kcck..kcck..."
+    "..kkkk....kkkk.."
+
+@Sprite/mall_cop/16bit
+palette = water_sky
+size = [16, 16]
+pixels:
+    "......yyyy......"
+    "....dddddddd...."
+    "...daaawwaaad..."
+    "..daddkyykddad.."
+    "..daaaaaaaaaad.."
+    "...kddddddddk..."
+    "..kddbbwwbbddk.."
+    ".kdddbbyybbdddk."
+    ".kddksssssskddk."
+    ".kccksssssskcck."
+    "..kk.kddddk.kk.."
+    ".....kddddk....."
+    "....kdd..ddk...."
+    "....kss..ssk...."
+    "...kaak..kaak..."
+    "..kkkk....kkkk.."
+
+@Sprite/hoa_dozer
+palette = town_90s
+size = [16, 16]
+pixels:
+    "......kkkk......"
+    "...yyyyyyyyyy..."
+    "..yykrrrrrrkyy.."
+    "..yyyyyyyyyyyy.."
+    ".yyyyyyyyyyyyyy."
+    ".rrrrrrrrrrrrrr."
+    "yyrryyyyyyyyrrry"
+    "yyrrrrrrrrrrrrry"
+    "yyrrrrrrrrrrrrry"
+    "yyrryyyyyyyyrrry"
+    "yyrrrrrrrrrrrrry"
+    ".krrrrrrrrrrrrk."
+    ".kk.kk.kk.kk.kk."
+    ".kkkkkkkkkkkkkk."
+    "..kk..kkkk..kk.."
+    "................"
+
+@Sprite/hoa_dozer/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    "......kkkk......"
+    "...yyyyyyyyyy..."
+    "..yykwwwwwwkyy.."
+    "..yooyyyyyyooy.."
+    ".yyyyyyyyyyyyyy."
+    ".rrrrrrrrrrrrrr."
+    "yyrroooooooorrry"
+    "yyrrrrrrrrrrrrry"
+    "ddrrrrrrrrrrrrdd"
+    "ddrryyyyyyyyrrdd"
+    "dddddddddddddddd"
+    ".kddddddddddddk."
+    ".kk.kk.kk.kk.kk."
+    ".kkkkkkkkkkkkkk."
+    "..kk..kkkk..kk.."
+    "................"
+
+@Sprite/minivan
+palette = water_sky
+size = [16, 16]
+pixels:
+    ".......cc......."
+    "......cccc......"
+    "....cccccccc...."
+    "..cccccccccccc.."
+    ".cckkcccccckkcc."
+    ".cbbbbbbbbbbbbc."
+    "bbbbbbbbbbbbbbbb"
+    "bbccccccccccccbb"
+    "bbbbbbbbbbbbbbbb"
+    "bbbbbbbbbbbbbbbb"
+    "bkkbbbbbbbbbbkkb"
+    ".kk.kkkkkkkk.kk."
+    ".kk..........kk."
+    "..k..........k.."
+    "................"
+    "................"
+
+@Sprite/minivan/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    ".......ww......."
+    "......cccc......"
+    "....cccccccc...."
+    "..cccccccccccc.."
+    ".cwwccccccccwwc."
+    ".cccccccccccccc."
+    "ccbbbbbbbbbbbbcc"
+    "cyttttttttttttyc"
+    "ccbbbbbbbbbbbbcc"
+    "cccccccccccccccc"
+    "ckkcccccccccckkc"
+    ".kk.kkkkkkkk.kk."
+    ".kk..........kk."
+    "..k..........k.."
+    "................"
+    "................"
+
+@Sprite/static_wraith
+palette = neon_crt
+size = [8, 8]
+pixels:
+    ".c.mm.c."
+    "cmmmmmmc"
+    "mmkcckmm"
+    "cmmmmmmc"
+    ".mmmmmm."
+    ".m.cc.m."
+    "m..mm..m"
+    "........"
+
+@Sprite/static_wraith/16bit
+palette = neon_crt
+size = [8, 8]
+pixels:
+    ".y.mm.y."
+    "cmwmmwmc"
+    "mmkcckmm"
+    "pmmmmmmp"
+    ".pmmmmp."
+    ".p.yy.p."
+    "p..pp..p"
+    "........"
+
+@Sprite/director_vance
+palette = water_sky
+size = [16, 16]
+pixels:
+    "....cccccccc...."
+    "...cccccccccc..."
+    "...ckcccccckc..."
+    "...cccccccccc..."
+    "....kcckkcck...."
+    "...kbbbbbbbbk..."
+    "..kbbccccccbbk.."
+    ".kbbbccbbccbbbk."
+    ".kbbkccbbcckbbk."
+    ".kbbkbbbbbbkbbk."
+    "..kk.kbbbbk.kk.."
+    ".....kbbbbk....."
+    "....kbb..bbk...."
+    "....kbb..bbk...."
+    "....kcc..cck...."
+    "...kkk....kkk..."
+
+@Sprite/director_vance/16bit
+palette = town_90s
+size = [16, 16]
+pixels:
+    "....wwwwwwww...."
+    "...wttttttttw..."
+    "...tkttttttkt..."
+    "...tttttttttt..."
+    "....kttttttk...."
+    "...kcccccccck..."
+    "..kccwwrrwwcck.."
+    ".kcccwwrrwwccck."
+    ".kcckwwrrwwkcck."
+    ".kcckcccccckcck."
+    "..kk.kcccck.kk.."
+    ".....kcccck....."
+    "....kcc..cck...."
+    "....kcc..cck...."
+    "....kbb..bbk...."
+    "...kkk....kkk..."
+
+@Sprite/the_rebooter
+palette = neon_crt
+size = [16, 16]
+pixels:
+    "cc....cccc....cc"
+    ".cc..mmmmmm..cc."
+    "..cmmmmmmmmmmc.."
+    "..mmckcccckcmm.."
+    ".mmmccccccccmmm."
+    ".mmmmmmmmmmmmmm."
+    "cmmmccccccccmmmc"
+    "cmmmccccccccmmmc"
+    ".mmmmmmmmmmmmmm."
+    ".mmmkkmmmmkkmmm."
+    "..mmmmmmmmmmmm.."
+    "...mmmmmmmmmm..."
+    "..cc..mmmm..cc.."
+    ".cc...mmmm...cc."
+    "cc....kkkk....cc"
+    "................"
+
+@Sprite/the_rebooter/16bit
+palette = neon_crt
+size = [16, 16]
+pixels:
+    "yy....cccc....yy"
+    ".cc..pmmmmp..cc."
+    "..cpmmmmmmmmpc.."
+    "..mwckwwwwkcwm.."
+    ".pmmccccccccmmp."
+    ".pmmmmmmmmmmmmp."
+    "cpmmcyyyyyycmmpc"
+    "cpmmcyyyyyycmmpc"
+    ".pmmmmmmmmmmmmp."
+    ".pppkkmmmmkkppp."
+    "..pppppppppppp.."
+    "...pppppppppp..."
+    "..yy..pppp..yy.."
+    ".cc...pppp...cc."
+    "yy....kkkk....yy"
+    "................"
+
+@Animation/yak_walk
+frames = ["yak/idle", "yak/walk2"]
+fps = 7

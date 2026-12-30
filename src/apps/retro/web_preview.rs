@@ -301,15 +301,26 @@ fn collect_web_sprite_overrides(doc: &RuneDocument) -> Json {
 
     let mut overrides = Map::new();
     for section in &doc.sections {
-        if section.path.first().map(String::as_str) != Some("Sprite") || section.path.len() < 3 {
+        if section.path.first().map(String::as_str) != Some("Sprite") || section.path.len() < 2 {
             continue;
         }
         let last = section.path.last().map(String::as_str).unwrap_or("");
-        let is_ov = last.eq_ignore_ascii_case("16bit")
-            || last.eq_ignore_ascii_case("8bit")
-            || last.eq_ignore_ascii_case("handheld")
-            || Chipset::parse(last).is_ok();
-        if !is_ov {
+        let is_ov = section.path.len() >= 3
+            && (last.eq_ignore_ascii_case("16bit")
+                || last.eq_ignore_ascii_case("8bit")
+                || last.eq_ignore_ascii_case("handheld")
+                || Chipset::parse(last).is_ok());
+        let Some(rows) = section.series.get("pixels") else {
+            continue;
+        };
+        let h = rows.len();
+        let w = rows
+            .first()
+            .and_then(|r| json_value(r).as_str().map(|s| s.len()))
+            .unwrap_or(8)
+            .max(1);
+        // Include all scoped overrides AND any base sprites larger than 8x8 (e.g. 16x16 characters & portraits)
+        if !is_ov && w <= 8 && h <= 8 {
             continue;
         }
         let key = section.path[1..].join("/");
@@ -319,8 +330,82 @@ fn collect_web_sprite_overrides(doc: &RuneDocument) -> Json {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_ascii_lowercase();
+        let sym_map = if is_ov {
+            raw_pals
+                .get(&format!("{pal_name}/{}", last.to_ascii_lowercase()))
+                .or_else(|| raw_pals.get(&format!("{pal_name}/snes")))
+                .or_else(|| raw_pals.get(&format!("{pal_name}/genesis")))
+                .or_else(|| raw_pals.get(&pal_name))
+        } else {
+            raw_pals.get(&pal_name)
+        };
+        let Some(sym_map) = sym_map else {
+            continue;
+        };
+        let mut px: Vec<Option<String>> = Vec::new();
+        for row_val in rows {
+            let rj = json_value(row_val);
+            let row = rj.as_str().unwrap_or("");
+            for b in row.bytes() {
+                px.push(sym_map.get(&b).cloned());
+            }
+        }
+        overrides.insert(key, json!({ "w": w, "h": h, "px": px }));
+    }
+    Json::Object(overrides)
+}
+
+/// Compile rich 4bpp `@Tile/<name>/<chipset|16bit>` overrides directly into RGB pixel grids
+/// so 16-bit consoles (SNES, Genesis, GBA, SMS, PCE) display multi-color shaded background tiles.
+fn collect_web_tile_overrides(doc: &RuneDocument) -> Json {
+    let mut raw_pals: BTreeMap<String, BTreeMap<u8, String>> = BTreeMap::new();
+    for section in &doc.sections {
+        if section.path.first().map(String::as_str) != Some("Palette") {
+            continue;
+        }
+        let key = section.path[1..].join("/").to_ascii_lowercase();
+        let Some(colors_obj) = section
+            .kv
+            .get("colors")
+            .map(json_value)
+            .and_then(|v| v.as_object().cloned())
+        else {
+            continue;
+        };
+        let mut sym_map = BTreeMap::new();
+        for (sym, val) in colors_obj {
+            if let (Some(b), Some(hex)) = (sym.bytes().next(), val.as_str()) {
+                if hex != "transparent" {
+                    sym_map.insert(b, hex.to_string());
+                }
+            }
+        }
+        raw_pals.insert(key, sym_map);
+    }
+
+    let mut overrides = Map::new();
+    for section in &doc.sections {
+        if section.path.first().map(String::as_str) != Some("Tile") || section.path.len() != 3 {
+            continue;
+        }
+        let last = section.path[2].as_str();
+        let is_ov = last.eq_ignore_ascii_case("16bit")
+            || last.eq_ignore_ascii_case("8bit")
+            || last.eq_ignore_ascii_case("handheld")
+            || Chipset::parse(last).is_ok();
+        if !is_ov {
+            continue;
+        }
+        let key = format!("{}/{}", section.path[1], last.to_ascii_lowercase());
+        let pal_name = section
+            .kv
+            .get("palette")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
         let sym_map = raw_pals
             .get(&format!("{pal_name}/{}", last.to_ascii_lowercase()))
+            .or_else(|| raw_pals.get(&format!("{pal_name}/snes")))
             .or_else(|| raw_pals.get(&format!("{pal_name}/genesis")))
             .or_else(|| raw_pals.get(&pal_name));
         let Some(sym_map) = sym_map else {
@@ -355,6 +440,7 @@ pub fn compile_retro_web_html(
     let ir = compile_nes_game(doc)?;
     let room_overrides_json = collect_web_room_overrides(doc, &project, &ir);
     let sprite_overrides_json = collect_web_sprite_overrides(doc);
+    let tile_overrides_json = collect_web_tile_overrides(doc);
 
     let mut sorted_supported = project.supported.clone();
     sorted_supported.sort_by_key(|c| (c.release_year(), c.id()));
@@ -475,26 +561,171 @@ pub fn compile_retro_web_html(
         })
         .collect();
 
-    let rooms_json: Vec<Json> = ir
-        .rooms
-        .iter()
-        .map(|r| {
-            let spawns: Vec<Json> = r
-                .spawns
+    let rooms_json: Vec<Json> = if project.rpg.is_some() {
+        // For RPG projects, preserve full 2D room dimensions (up to 64x64), top-aligned,
+        // plus per-tile palette slot and encounter flag (0x10).
+        let mut tile_ids = BTreeMap::new();
+        let mut tile_flags = BTreeMap::new();
+        let mut tile_pals = BTreeMap::new();
+        let pal_order: Vec<String> = project.assets.palettes.keys().cloned().collect();
+        let mut next_tid: u8 = 1;
+        for (tname, tile) in &project.assets.tiles {
+            if next_tid == 0x20 {
+                next_tid = 0x60;
+            }
+            tile_ids.insert(tname.clone(), next_tid);
+            let mut f = 0u8;
+            if tile.solid {
+                f |= COLL_SOLID;
+            }
+            if tile.hazard {
+                f |= COLL_HAZARD;
+            }
+            if tile.one_way {
+                f |= COLL_ONE_WAY;
+            }
+            if tile.encounter {
+                f |= 0x10;
+            }
+            if tile.water {
+                f |= 0x20;
+            }
+            tile_flags.insert(tname.clone(), f);
+            let pslot = pal_order
                 .iter()
-                .map(|s| json!({ "def": s.actor_index, "x": s.x, "y": s.y }))
-                .collect();
-            json!({
-                "name": r.name,
-                "w": 32,
-                "h": 30,
-                "nt": r.nametable.to_vec(),
-                "coll": r.collision.to_vec(),
+                .position(|p| p == &tile.palette)
+                .map(|i| (i & 3) as u8)
+                .unwrap_or(0);
+            tile_pals.insert(tname.clone(), pslot);
+            next_tid = next_tid.saturating_add(1);
+        }
+        let actor_indices: BTreeMap<String, usize> = ir
+            .actors
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (a.name.clone(), i))
+            .collect();
+        let music_indices: BTreeMap<String, i8> = ir
+            .music
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (m.name.clone(), i as i8))
+            .collect();
+        let mut out = Vec::new();
+        for section in &doc.sections {
+            let head = section.path.first().map(String::as_str);
+            if (head != Some("Room") && head != Some("Map")) || section.path.len() != 2 {
+                continue;
+            }
+            let rname = section.path[1].clone();
+            let Some(grid) = section.series.get("grid") else {
+                continue;
+            };
+            let legend = section
+                .kv
+                .get("legend")
+                .map(json_value)
+                .and_then(|v| v.as_object().cloned())
+                .unwrap_or_default();
+            let w = grid
+                .first()
+                .and_then(|r| json_value(r).as_str().map(|s| s.chars().count()))
+                .unwrap_or(32)
+                .clamp(8, 64);
+            let h = grid.len().clamp(8, 64);
+            let mut nt = vec![0u8; w * h];
+            let mut coll = vec![0u8; w * h];
+            let mut tpal = vec![0u8; w * h];
+            let mut spawns = Vec::new();
+            for (ty, row_val) in grid.iter().take(h).enumerate() {
+                let row_json = json_value(row_val);
+                let row = row_json.as_str().unwrap_or("");
+                for (tx, ch) in row.chars().take(w).enumerate() {
+                    if ch == '.' || ch == ' ' {
+                        continue;
+                    }
+                    let sym = ch.to_string();
+                    let Some(target) = legend.get(&sym).and_then(Json::as_str) else {
+                        continue;
+                    };
+                    if let Some(&tid) = tile_ids.get(target) {
+                        let cell = ty * w + tx;
+                        nt[cell] = tid;
+                        coll[cell] = tile_flags.get(target).copied().unwrap_or(0);
+                        tpal[cell] = tile_pals.get(target).copied().unwrap_or(0);
+                    } else if let Some(&aid) = actor_indices.get(target) {
+                        spawns.push(json!({ "def": aid, "x": tx * 8, "y": ty * 8 }));
+                    }
+                }
+            }
+            let music = section
+                .kv
+                .get("music")
+                .and_then(Value::as_str)
+                .and_then(|m| music_indices.get(m).copied())
+                .unwrap_or(-1);
+            out.push(json!({
+                "name": rname,
+                "w": w,
+                "h": h,
+                "nt": nt,
+                "coll": coll,
+                "tilePal": tpal,
                 "spawns": spawns,
-                "music": r.music_index,
+                "music": music,
+            }));
+        }
+        out
+    } else {
+        ir.rooms
+            .iter()
+            .map(|r| {
+                let spawns: Vec<Json> = r
+                    .spawns
+                    .iter()
+                    .map(|s| json!({ "def": s.actor_index, "x": s.x, "y": s.y }))
+                    .collect();
+                json!({
+                    "name": r.name,
+                    "w": 32,
+                    "h": 30,
+                    "nt": r.nametable.to_vec(),
+                    "coll": r.collision.to_vec(),
+                    "spawns": spawns,
+                    "music": r.music_index,
+                })
             })
-        })
-        .collect();
+            .collect()
+    };
+
+    let rpg_json: Json = if let Some(ref rpg_data) = project.rpg {
+        let music_indices: BTreeMap<String, i8> = ir
+            .music
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (m.name.clone(), i as i8))
+            .collect();
+        let sound_indices: BTreeMap<String, u8> = ir
+            .sounds
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.name.clone(), i as u8))
+            .collect();
+        let room_indices: BTreeMap<String, usize> = rooms_json
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| r.get("name").and_then(Json::as_str).map(|n| (n.to_string(), i)))
+            .collect();
+        crate::apps::retro::rpg::rpg_to_json(
+            rpg_data,
+            &ir.sprite_tile_map,
+            &music_indices,
+            &sound_indices,
+            &room_indices,
+        )
+    } else {
+        Json::Null
+    };
 
     let sounds_json: Vec<Json> = ir
         .sounds
@@ -516,6 +747,16 @@ pub fn compile_retro_web_html(
     let subtitle_text = menu
         .map(|m| m.subtitle.clone())
         .unwrap_or_else(|| "PRESS START".to_string());
+    let title_intro = menu.map(|m| m.intro.clone()).unwrap_or_default();
+    let title_intro_voice = menu.map(|m| m.intro_voice.clone()).unwrap_or_default();
+    let title_items: Vec<Json> = menu
+        .map(|m| {
+            m.items
+                .iter()
+                .map(|(label, target)| json!({ "label": label, "target": target }))
+                .collect()
+        })
+        .unwrap_or_default();
     let title_music = menu.map(|m| m.music_index).unwrap_or(-1);
     let (go_title, go_sub, go_music) = ir
         .gameover_menu
@@ -542,6 +783,19 @@ pub fn compile_retro_web_html(
         .map(|(k, v)| (k.clone(), encode_track(v)))
         .collect();
 
+    let tile_names_json: Map<String, Json> = {
+        let mut m = Map::new();
+        let mut next_tid: u8 = 1;
+        for tname in project.assets.tiles.keys() {
+            if next_tid == 0x20 {
+                next_tid = 0x60;
+            }
+            m.insert(next_tid.to_string(), json!(tname));
+            next_tid = next_tid.saturating_add(1);
+        }
+        m
+    };
+
     let game_json = serde_json::to_string(&json!({
         "name": project.name,
         "tickRate": project.tick_rate,
@@ -550,6 +804,8 @@ pub fn compile_retro_web_html(
         "chipsets": chipsets_meta,
         "palettes": palettes_json,
         "bgTiles": bg_tiles,
+        "tileNames": tile_names_json,
+        "tileOverrides": tile_overrides_json,
         "sprTiles": spr_tiles,
         "spriteOverrides": sprite_overrides_json,
         "actors": actors_json,
@@ -559,11 +815,12 @@ pub fn compile_retro_web_html(
         "musicTracks": tracks_json,
         "musicOverrides": music_overrides_json,
         "startIsMenu": ir.start_is_menu,
-        "menu": { "title": title_text, "subtitle": subtitle_text, "music": title_music },
+        "menu": { "title": title_text, "subtitle": subtitle_text, "intro": title_intro, "introVoice": title_intro_voice, "items": title_items, "music": title_music },
         "gameover": { "title": go_title, "subtitle": go_sub, "music": go_music },
         "victory": { "title": vic_title, "subtitle": vic_sub, "music": vic_music },
         "ramEstimate": project.estimated_ram_bytes,
         "oamEstimate": project.estimated_max_oam,
+        "rpg": rpg_json,
     }))?;
 
     let (aot_stomp_rules, aot_actor_rules, aot_hazard_rules) = generate_aot_rules_js(&ir.rules);
@@ -572,6 +829,51 @@ pub fn compile_retro_web_html(
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;");
+
+    let escape_html = |s: &str| {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
+    let web_cab = doc.get_section("WebCabinet");
+    let cab_str = |key: &str| -> Option<String> {
+        web_cab
+            .and_then(|s| s.kv.get(key))
+            .and_then(Value::as_str)
+            .map(|v| v.trim().trim_matches('"').to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let cab_a = cab_str("a").unwrap_or_else(|| "JUMP".to_string());
+    let cab_b = cab_str("b").or_else(|| project.rpg.as_ref().map(|_| "BACK".to_string()));
+    let cab_select = cab_str("select").unwrap_or_else(|| "SELECT".to_string());
+    let cab_start = cab_str("start").unwrap_or_else(|| "START".to_string());
+    let is_4way = cab_str("dpad")
+        .map(|d| d.eq_ignore_ascii_case("4way"))
+        .unwrap_or_else(|| {
+            project
+                .actors
+                .values()
+                .any(|a| a.behavior == "topdown_player")
+        });
+    let dpad_html = if is_4way {
+        r#"<button class="pad-btn" data-btn="left">◀</button>
+        <button class="pad-btn" data-btn="up">▲</button>
+        <button class="pad-btn" data-btn="down">▼</button>
+        <button class="pad-btn" data-btn="right">▶</button>"#
+    } else {
+        r#"<button class="pad-btn" data-btn="left">◀</button>
+        <button class="pad-btn" data-btn="right">▶</button>"#
+    };
+    let b_btn_html = match cab_b {
+        Some(lbl) => format!(
+            r#"<button class="pad-btn" data-btn="b">B • {}</button>"#,
+            escape_html(&lbl.to_ascii_uppercase())
+        ),
+        None => String::new(),
+    };
+    let a_btn_label = format!("A • {}", escape_html(&cab_a.to_ascii_uppercase()));
+    let select_btn_label = escape_html(&cab_select.to_ascii_uppercase());
+    let start_btn_label = escape_html(&cab_start.to_ascii_uppercase());
 
     Ok(format!(
         r##"<!DOCTYPE html>
@@ -636,6 +938,11 @@ pub fn compile_retro_web_html(
   .screen-bezel.switching::before {{ content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; background: linear-gradient(180deg, transparent 42%, rgba(255,255,255,0.35) 50%, transparent 58%); animation: chSwitch 0.18s ease-out forwards; }}
   @keyframes chSwitch {{ 0% {{ opacity: 0.9; transform: scaleY(0.15); }} 60% {{ opacity: 0.45; transform: scaleY(1.1); }} 100% {{ opacity: 0; transform: scaleY(1); }} }}
   canvas {{ image-rendering: pixelated; image-rendering: crisp-edges; background: #000; border: 1px solid #26314c; border-radius: 3px; width: 100%; max-width: 640px; height: auto; aspect-ratio: 4 / 3; transition: border-radius 0.2s ease, filter 0.2s ease; }}
+  .stage:fullscreen, .stage:-webkit-full-screen {{ width: 100vw; height: 100vh; max-width: none; border-radius: 0; border-width: 0; padding: 16px 24px 18px; justify-content: center; gap: 12px; }}
+  .stage:fullscreen .shell-bar, .stage:-webkit-full-screen .shell-bar,
+  .stage:fullscreen .controls, .stage:-webkit-full-screen .controls {{ max-width: min(1040px, calc(100vw - 48px)); }}
+  .stage:fullscreen .screen-bezel, .stage:-webkit-full-screen .screen-bezel {{ width: auto; height: min(calc(100vh - 134px), calc((100vw - 64px) * 3 / 4)); max-width: calc(100vw - 48px); aspect-ratio: 4 / 3; padding: 12px; border-width: 6px; border-radius: 18px; align-items: center; }}
+  .stage:fullscreen canvas, .stage:-webkit-full-screen canvas {{ width: 100%; height: 100%; max-width: none; object-fit: contain; }}
   .side-tabs {{ width: 162px; flex: 0 0 162px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 560px; overflow-y: auto; }}
   .side-tabs-title {{ font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #7e92ba; padding: 2px 4px 4px; border-bottom: 1px solid #263455; text-transform: uppercase; }}
   .sys-tab {{ width: 100%; background: #182238; color: #9ab0d8; border: 1px solid #263455; border-left-width: 3px; border-radius: 7px; padding: 6px 8px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.1s ease; }}
@@ -710,7 +1017,7 @@ pub fn compile_retro_web_html(
   </div>
 </header>
 <div class="workspace">
-  <div class="stage">
+  <div class="stage" id="cabinet-stage">
     <div class="shell-bar">
       <span class="shell-left"><i class="power-led"></i><span id="shell-label">POWER</span></span>
       <span class="shell-vents" aria-hidden="true"></span>
@@ -720,15 +1027,15 @@ pub fn compile_retro_web_html(
     </div>
     <div class="controls">
       <div class="ctrl-group">
-        <button class="pad-btn" data-btn="left">◀</button>
-        <button class="pad-btn" data-btn="right">▶</button>
+        {dpad_html}
       </div>
       <div class="ctrl-group">
-        <button class="pad-btn pill-mid" data-btn="select">SELECT</button>
-        <button class="pad-btn pill-mid" data-btn="start">START</button>
+        <button class="pad-btn pill-mid" data-btn="select">{select_btn_label}</button>
+        <button class="pad-btn pill-mid" data-btn="start">{start_btn_label}</button>
       </div>
       <div class="ctrl-group">
-        <button class="pad-btn" data-btn="a">A • JUMP</button>
+        {b_btn_html}
+        <button class="pad-btn" data-btn="a">{a_btn_label}</button>
       </div>
       <div class="ctrl-group">
         <div class="speed-dial-wrap" title="Adjust game speed (click SPEED to reset)">
@@ -740,6 +1047,7 @@ pub fn compile_retro_web_html(
         <button class="pad-btn util-btn" id="btn-mute">SFX: ON</button>
         <button class="pad-btn util-btn" id="btn-crt" title="Toggle CRT scanlines, phosphor grille & glass vignette">CRT: ON</button>
         <button class="pad-btn util-btn" id="btn-tv" title="Toggle classic 4:3 CRT TV aspect ratio vs raw 1:1 pixels">TV 4:3: ON</button>
+        <button class="pad-btn util-btn" id="btn-full" title="Toggle 4:3 TV cabinet fullscreen">FULLSCREEN</button>
       </div>
     </div>
   </div>
@@ -849,6 +1157,105 @@ function playPauseChime(isPausing) {{
   }} catch (_) {{}}
 }}
 
+// Procedural era-accurate crunchy retro digitized voice shout (NES DPCM / Genesis DAC / SNES BRR / GB 4-bit)
+let pendingVoiceText = null;
+function playRetroVoice(text) {{
+  if (muted || !text) return;
+  try {{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") {{
+      pendingVoiceText = text;
+      audioCtx.resume().then(() => {{
+        if (pendingVoiceText) {{ const t = pendingVoiceText; pendingVoiceText = null; playRetroVoice(t); }}
+      }}).catch(() => {{}});
+      return;
+    }}
+    ensureAudioFx();
+    const chip = activeChipset.audioChip || "2a03";
+    // Era-authentic sample rate & bit-depth crunch!
+    const targetRate = (chip === "spc700" || chip === "pcm" || chip === "paula") ? 11025
+      : ((chip === "ym2612" || chip === "ym2610") ? 8200 : 6200);
+    const bitLevels = (chip === "spc700" || chip === "pcm") ? 48
+      : ((chip === "ym2612" || chip === "ym2610") ? 28 : 14);
+    const sr = audioCtx.sampleRate;
+    const dur = 0.78;
+    const total = Math.floor(sr * dur);
+    const buf = audioCtx.createBuffer(1, total, sr);
+    const out = buf.getChannelData(0);
+
+    // Formant timeline for a punchy 90s arcade shout ("YAK BOY!" or generic 2-syllable shout)
+    // Each segment: [t0, t1, f0_start, f0_end, F1a, F1b, F2a, F2b, F3, noiseAmt, amp]
+    const segs = [
+      [0.00, 0.08, 175, 225, 300, 740, 2250, 1720, 2750, 0.08, 0.85], // "Y-" glide
+      [0.08, 0.24, 225, 255, 760, 780, 1720, 1620, 2600, 0.12, 1.00], // "-AA-" shout
+      [0.24, 0.29, 210, 190, 500, 400, 1800, 2100, 2800, 0.90, 0.55], // "-K" crisp burst
+      [0.29, 0.34, 150, 150, 300, 300,  900,  900, 2400, 0.00, 0.02], // punchy gap
+      [0.34, 0.39, 170, 215, 320, 560,  750,  920, 2350, 0.65, 0.85], // "B-" plosive
+      [0.39, 0.58, 220, 240, 580, 420,  920, 1750, 2550, 0.10, 1.00], // "-AW-" belted
+      [0.58, 0.76, 235, 165, 360, 290, 1950, 2300, 2850, 0.14, 0.88], // "-OY!" rising-front drop
+    ];
+
+    // Simple 3-formant parallel resonator state
+    let pPhase = 0;
+    let y1a = 0, y1b = 0, y2a = 0, y2b = 0, y3a = 0, y3b = 0;
+    const holdStep = Math.max(1, Math.round(sr / targetRate));
+    let held = 0;
+    let seed = 1337;
+    const rand = () => {{ seed = (seed * 16807) % 2147483647; return (seed / 1073741823.5) - 1; }};
+
+    for (let i = 0; i < total; i++) {{
+      const t = i / sr;
+      let seg = segs[segs.length - 1];
+      for (let s = 0; s < segs.length; s++) {{
+        if (t >= segs[s][0] && t < segs[s][1]) {{ seg = segs[s]; break; }}
+      }}
+      const u = Math.max(0, Math.min(1, (t - seg[0]) / Math.max(0.001, seg[1] - seg[0])));
+      const vib = 1 + 0.018 * Math.sin(t * 42);
+      const f0 = (seg[2] + (seg[3] - seg[2]) * u) * vib;
+      const F1 = seg[4] + (seg[5] - seg[4]) * u;
+      const F2 = seg[6] + (seg[7] - seg[6]) * u;
+      const F3 = seg[8];
+      const nAmt = seg[9];
+      const amp = seg[10] * (t > dur - 0.06 ? (dur - t) / 0.06 : 1);
+
+      pPhase += f0 / sr;
+      if (pPhase >= 1) pPhase -= 1;
+      // Gritty asymmetric glottal pulse + raspy noise
+      const glottal = (pPhase < 0.28 ? 1.0 : -0.45) + (1 - 2 * pPhase) * 0.5;
+      const exc = (glottal * (1 - nAmt * 0.7) + rand() * nAmt * 1.15) * amp;
+
+      const stepRes = (x, freq, bw, ya, yb) => {{
+        const r = Math.exp(-Math.PI * bw / sr);
+        const c = 2 * r * Math.cos(2 * Math.PI * freq / sr);
+        const y = (1 - r) * x + c * ya - r * r * yb;
+        return [y, ya];
+      }};
+      [y1a, y1b] = stepRes(exc, F1, 110, y1a, y1b);
+      [y2a, y2b] = stepRes(exc, F2, 140, y2a, y2b);
+      [y3a, y3b] = stepRes(exc, F3, 190, y3a, y3b);
+
+      // Combine formants + soft arcade overdrive + sample-rate & bit-depth crunch
+      if (i % holdStep === 0) {{
+        const raw = Math.tanh((y1a * 1.6 + y2a * 1.3 + y3a * 0.7 + rand() * nAmt * 0.18) * 1.45);
+        held = Math.round(raw * bitLevels) / bitLevels;
+      }}
+      out[i] = held * 0.42;
+    }}
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = "bandpass";
+    flt.frequency.value = chip === "spc700" ? 1350 : 1650;
+    flt.Q.value = 0.75;
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.78;
+    src.connect(flt); flt.connect(gain); gain.connect(audioCtx.destination);
+    if (chip === "spc700" && snesEchoIn) gain.connect(snesEchoIn);
+    src.start();
+  }} catch (_) {{}}
+}}
+
 function activePalette(name) {{
   const ov = RETRO_GAME.palettes.overrides[name + "/" + activeChipset.id];
   if (ov && ov.length) return ov;
@@ -859,9 +1266,12 @@ function resolveColors() {{
   const names = Object.keys(RETRO_GAME.palettes.base);
   const p0 = activePalette(names[0] || "");
   const p1 = activePalette(names[1] || names[0] || "");
+  const p2 = activePalette(names[2] || names[0] || "");
+  const p3 = activePalette(names[3] || names[1] || names[0] || "");
   const shades = activeChipset.target && activeChipset.target.shades;
   if (activeChipset.id === "gb" && Array.isArray(shades) && shades.length >= 4) {{
-    return {{ bg: shades[0], p0: [null, shades[1], shades[2], shades[3]], p1: [null, shades[1], shades[2], shades[3]] }};
+    const g = [null, shades[1], shades[2], shades[3]];
+    return {{ bg: shades[0], p0: g, p1: g, p2: g, p3: g, slots: [g, g, g, g] }};
   }}
   const bg = p0[0] || "#0f0f1b";
   const pick3 = (arr, f0, f1, f2) => {{
@@ -869,10 +1279,17 @@ function resolveColors() {{
     if (arr.length <= 3) return [null, arr[0] || f0, arr[1] || f1, arr[2] || f2];
     return [null, arr[0], arr[Math.floor(arr.length / 2)], arr[arr.length - 1]];
   }};
+  const s0 = pick3(p0, "#1a2038", "#3b5dc9", "#73eff7");
+  const s1 = pick3(p1, "#1a2038", "#b13e53", "#ffcd75");
+  const s2 = pick3(p2, "#1a2038", "#3b8c52", "#8ef7ff");
+  const s3 = pick3(p3, "#1a2038", "#e03e6b", "#ffe07d");
   return {{
     bg,
-    p0: pick3(p0, "#1a2038", "#3b5dc9", "#73eff7"),
-    p1: pick3(p1, "#1a2038", "#b13e53", "#ffcd75"),
+    p0: s0,
+    p1: s1,
+    p2: s2,
+    p3: s3,
+    slots: [s0, s1, s2, s3],
   }};
 }}
 
@@ -880,6 +1297,9 @@ const state = {{
   // 0 = title, 1 = play, 2 = gameover, 3 = victory
   mode: RETRO_GAME.startIsMenu ? 0 : 1,
   paused: false,
+  titleTick: 0,
+  titleCursor: 0,
+  titleSparks: [],
   roomIdx: 0,
   score: 0,
   hp: 3,
@@ -1176,6 +1596,8 @@ function activeRoom(idx) {{
   return ov || base;
 }}
 
+{rpg_engine_js}
+
 function loadRoom(idx) {{
   state.roomIdx = idx < RETRO_GAME.rooms.length ? idx : 0;
   state.mode = 1;
@@ -1235,13 +1657,72 @@ function tick() {{
   if (state.mode !== 1) {{
     state.frame++;
     stepMusic();
+    const isCrtIntro = state.mode === 0 && RETRO_GAME.menu && RETRO_GAME.menu.intro === "crt_slam";
+    const menuItems = (state.mode === 0 && RETRO_GAME.menu && Array.isArray(RETRO_GAME.menu.items) && RETRO_GAME.menu.items.length)
+      ? RETRO_GAME.menu.items
+      : null;
+    if (isCrtIntro) {{
+      state.titleTick++;
+      if (state.titleTick === 46) {{
+        state.titleSparks = Array.from({{ length: 14 }}, (_, idx) => {{
+          const ang = (Math.PI * 2 * idx) / 14;
+          const spd = 1.1 + (idx % 3) * 0.55;
+          return {{ x: 0, y: 0, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 24, color: (idx & 1) ? "#ffcd75" : "#73eff7" }};
+        }});
+        if (RETRO_GAME.menu && RETRO_GAME.menu.introVoice) playRetroVoice(RETRO_GAME.menu.introVoice);
+        else if (typeof rpgPlayBeep === "function") rpgPlayBeep(110, 0.14, "sawtooth", 0.08);
+      }}
+      for (let i = state.titleSparks.length - 1; i >= 0; i--) {{
+        const sp = state.titleSparks[i];
+        sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.04;
+        if (--sp.life <= 0) state.titleSparks.splice(i, 1);
+      }}
+      if (state.titleTick < 88 && (pressed.start || pressed.a)) {{
+        state.titleTick = 92;
+        return;
+      }}
+      if (state.titleTick < 88) return;
+    }}
+    if (menuItems && menuItems.length > 1) {{
+      if (pressed.up || pressed.left) {{
+        state.titleCursor = (state.titleCursor + menuItems.length - 1) % menuItems.length;
+        if (typeof rpgPlayBeep === "function") rpgPlayBeep(540, 0.04, "square", 0.05);
+      }}
+      if (pressed.down || pressed.right) {{
+        state.titleCursor = (state.titleCursor + 1) % menuItems.length;
+        if (typeof rpgPlayBeep === "function") rpgPlayBeep(540, 0.04, "square", 0.05);
+      }}
+    }}
     if (pressed.start || pressed.a) {{
       if (!audioCtx) try {{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }} catch (_) {{}}
+      const picked = menuItems ? menuItems[state.titleCursor % menuItems.length] : null;
+      if (picked && String(picked.target).toLowerCase() === "load") {{
+        if (rpg.active && rpgLoad()) return;
+        if (typeof rpgPlayBeep === "function") rpgPlayBeep(170, 0.08, "sawtooth", 0.06);
+        return;
+      }}
       state.paused = false;
       state.score = 0;
       state.hp = (RETRO_GAME.actors[0] && RETRO_GAME.actors[0].hp) || 3;
+      if (rpg.active) rpgInit();
+      if (rpg.active && picked && RETRO_GAME.rpg.cutscenes && RETRO_GAME.rpg.cutscenes[picked.target]) {{
+        state.mode = 1;
+        rpgStartCutscene(picked.target);
+        return;
+      }}
       loadRoom(0);
+      if (rpg.active) {{
+        rpgRefreshRoomActors();
+        const r0 = activeRoom(0);
+        const m0 = RETRO_GAME.rpg.roomMeta && RETRO_GAME.rpg.roomMeta[r0.name];
+        if (m0 && m0.label) {{ state.bannerText = m0.label; state.bannerTimer = 110; }}
+      }}
     }}
+    return;
+  }}
+
+  if (rpg.active) {{
+    rpgTick(pressed);
     return;
   }}
 
@@ -1398,20 +1879,54 @@ function drawActorSprite(def, dx, dy, pal, ent) {{
   const tiles = def.animTiles || [def.spriteTile];
   let fi = frames.length > 1 ? ((state.frame >> 3) % frames.length) : 0;
   let flipX = false;
-  if (ent && def.behavior === BEHAV_PLATFORMER) {{
+  let bobY = 0;
+  if (ent && (def.behavior === BEHAV_PLATFORMER || def.behavior === BEHAV_TOPDOWN)) {{
     flipX = ent.facing < 0;
-    if (!ent.grounded && frames.length > 1) fi = 1;
+    if (def.behavior === BEHAV_PLATFORMER && !ent.grounded && frames.length > 1) fi = 1;
     else if (!ent.moving) fi = 0;
+    else if (def.behavior === BEHAV_TOPDOWN && (state.frame & 8)) bobY = -1;
+  }} else if (rpg.active && ent) {{
+    // Subtle idle life: floating mixtapes bob gently; NPCs & bosses breathe!
+    if (def.spriteName === "mixtape") {{
+      bobY = Math.round(Math.sin(state.frame * 0.1 + ent.x) * 1.5);
+    }} else if (def.behavior === 0 && def.spriteName !== "crt_tv" && def.spriteName !== "pizza_box") {{
+      bobY = ((state.frame + Math.floor(ent.x)) & 32) ? -1 : 0;
+    }}
   }}
   const fname = frames[fi] || def.spriteName;
   const ovs = RETRO_GAME.spriteOverrides || {{}};
   const exactOv = ovs[fname + "/" + activeChipset.id];
   const familyOv = activeChipset.is16Bit ? ovs[fname + "/16bit"] : null;
-  const ov = exactOv || familyOv;
+  const baseOv = ovs[fname];
+  const ov = exactOv || familyOv || baseOv;
+  if (rpg.active && ent) {{
+    if (def.spriteName === "warp_pad") {{
+      // Pulsing doorway / portal aura so warps stand out clearly
+      const pulse = 0.25 + 0.22 * Math.sin(state.frame * 0.12);
+      ctx.fillStyle = "rgba(78, 242, 255, " + pulse.toFixed(2) + ")";
+      ctx.fillRect(dx - 1, dy - 1, 10, 10);
+    }} else if (def.behavior === BEHAV_TOPDOWN || def.behavior === 0) {{
+      // Crisp ground shadow sized to 8x8 or 16x16 sprite
+      const sw = (ov && ov.w >= 16) ? 10 : 6;
+      const sx = (ov && ov.w >= 16) ? dx - 1 : dx + 1;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+      ctx.fillRect(sx, dy + 6, sw, 2);
+    }}
+  }}
   if (ov) {{
-    drawRgbSprite(ov, dx, dy, flipX);
+    const ox = ov.w > 8 ? dx - Math.floor((ov.w - 8) / 2) : dx;
+    const oy = ov.h > 8 ? dy - (ov.h - 8) + bobY : dy + bobY;
+    drawRgbSprite(ov, ox, oy, flipX);
+    if (rpg.active && ent && def.spriteName === "mixtape" && (state.frame & 16)) {{
+      ctx.fillStyle = "#ffe46b";
+      ctx.fillRect(dx + 6, dy - 2 + bobY, 2, 2);
+    }}
   }} else {{
-    drawTile(RETRO_GAME.sprTiles[tiles[fi] || def.spriteTile] || RETRO_GAME.sprTiles[1], dx, dy, pal, flipX);
+    drawTile(RETRO_GAME.sprTiles[tiles[fi] || def.spriteTile] || RETRO_GAME.sprTiles[1], dx, dy + bobY, pal, flipX);
+    if (rpg.active && ent && def.spriteName === "mixtape" && (state.frame & 16)) {{
+      ctx.fillStyle = "#ffe46b";
+      ctx.fillRect(dx + 6, dy - 2 + bobY, 2, 2);
+    }}
   }}
 }}
 
@@ -1511,41 +2026,201 @@ function render() {{
 
   if (state.mode !== 1) {{
     const scr = state.mode === 2 ? RETRO_GAME.gameover : (state.mode === 3 ? RETRO_GAME.victory : RETRO_GAME.menu);
+    const compactTitle = vw < 200;
+    if (state.mode === 0 && scr.intro === "crt_slam") {{
+      const t = state.titleTick || 0;
+      const cx = Math.floor(vw / 2), cy = Math.floor(vh / 2);
+      // Phase 1: CRT TV Power-On Flash & Thin Line Opening (frames 0..28)
+      if (t < 28) {{
+        ctx.fillStyle = "#04050a";
+        ctx.fillRect(0, 0, vw, vh);
+        if (t < 8) {{
+          const r = 1 + Math.floor(t * 0.4);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(cx - r, cy - 1, r * 2, 2);
+        }} else if (t < 18) {{
+          const p = (t - 8) / 10;
+          const bw = Math.max(4, Math.floor(vw * p));
+          ctx.fillStyle = "rgba(115, 239, 247, 0.35)";
+          ctx.fillRect(cx - Math.floor(bw / 2), cy - 3, bw, 6);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(cx - Math.floor(bw / 2), cy - 1, bw, 2);
+        }} else {{
+          const p = (t - 18) / 10;
+          const oh = Math.max(2, Math.floor(vh * p));
+          ctx.fillStyle = "#120c28";
+          ctx.fillRect(0, cy - Math.floor(oh / 2), vw, oh);
+          ctx.fillStyle = "rgba(255, 255, 255, " + (1 - p * 0.85).toFixed(2) + ")";
+          ctx.fillRect(0, cy - Math.floor(oh / 2), vw, oh);
+        }}
+        drawDisplayOverlay(vw, vh);
+        return;
+      }}
+
+      // 90s Neon Retro Horizon Backdrop
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, vh);
+      bgGrad.addColorStop(0, "#0b0820");
+      bgGrad.addColorStop(0.55, "#1b1442");
+      bgGrad.addColorStop(1, "#090b16");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, vw, vh);
+      // Subtle horizon synth grid
+      ctx.strokeStyle = "rgba(78, 242, 255, 0.14)";
+      ctx.lineWidth = 1;
+      for (let gy = Math.floor(vh * 0.62); gy < vh; gy += 9) {{
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(vw, gy); ctx.stroke();
+      }}
+      // Brief post-flash bloom
+      if (t < 36) {{
+        ctx.fillStyle = "rgba(255, 255, 255, " + ((36 - t) / 14).toFixed(2) + ")";
+        ctx.fillRect(0, 0, vw, vh);
+      }}
+
+      const shake = (t >= 46 && t < 56) ? (((t & 1) ? 2 : -2)) : 0;
+      const logoY = Math.floor(vh * 0.30) + shake;
+
+      // Phase 2: Stylized Title Slamming Forward (frames 28..46)
+      const slamP = Math.min(1, Math.max(0, (t - 28) / 18));
+      const easeIn = slamP * slamP * slamP;
+      const scale = 2.6 - 1.6 * easeIn;
+      ctx.save();
+      ctx.translate(cx + shake, logoY);
+      ctx.scale(scale, scale);
+      ctx.font = compactTitle ? "900 16px monospace" : "900 24px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      // 3D Extruded Rock Shadow
+      ctx.fillStyle = "#0a0618";
+      ctx.fillText(scr.title, 2, 3);
+      ctx.fillStyle = "#e84393";
+      ctx.fillText(scr.title, 1, 2);
+      // Stylized Neon-Gold Gradient Fill + Crisp Rim
+      const lg = ctx.createLinearGradient(0, -10, 0, 10);
+      lg.addColorStop(0, "#fff8d6");
+      lg.addColorStop(0.45, "#ffd166");
+      lg.addColorStop(1, "#ff6b35");
+      ctx.fillStyle = lg;
+      ctx.fillText(scr.title, 0, 0);
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "#4ef2ff";
+      ctx.strokeText(scr.title, 0, 0);
+      ctx.restore();
+      ctx.textBaseline = "alphabetic";
+
+      // Impact Sparks
+      for (const sp of state.titleSparks) {{
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(cx + Math.floor(sp.x), logoY + Math.floor(sp.y), 2, 2);
+      }}
+
+      // Phase 3: Subtitle Words Popping in Drop-Like Style (frames 54..90)
+      if (t >= 52 && scr.subtitle) {{
+        const words = scr.subtitle.split(" ");
+        const subY = Math.floor(vh * 0.49);
+        ctx.font = compactTitle ? "bold 7px monospace" : "bold 10px monospace";
+        const charW = compactTitle ? 4.8 : 6.6;
+        const fullW = scr.subtitle.length * charW;
+        let curX = Math.floor(cx - fullW / 2);
+        ctx.textAlign = "left";
+        words.forEach((word, wi) => {{
+          const wt = t - (54 + wi * 10);
+          if (wt >= 0) {{
+            const wp = Math.min(1, wt / 12);
+            const drop = wp < 0.7
+              ? (1 - (wp / 0.7) * (wp / 0.7)) * -22
+              : -Math.sin(((wp - 0.7) / 0.3) * Math.PI) * 4;
+            ctx.fillStyle = "#0b0820";
+            ctx.fillText(word, curX + 1, Math.floor(subY + drop) + 1);
+            ctx.fillStyle = (wi % 2 === 0) ? "#4ef2ff" : "#ffd166";
+            ctx.fillText(word, curX, Math.floor(subY + drop));
+          }}
+          curX += (word.length + 1) * charW;
+        }});
+      }}
+
+      // Phase 4: Character Cameos + Selectable START / LOAD Menu (frames 88+)
+      if (t >= 88) {{
+        const sprY = Math.floor(vh * 0.54);
+        if (RETRO_GAME.actors[0]) drawActorSprite(RETRO_GAME.actors[0], cx - (compactTitle ? 44 : 62), sprY, (cols.slots && cols.slots[RETRO_GAME.actors[0].palSlot & 3]) || cols.p0);
+        if (RETRO_GAME.actors[2]) drawActorSprite(RETRO_GAME.actors[2], cx + (compactTitle ? 36 : 54), sprY, (cols.slots && cols.slots[RETRO_GAME.actors[2].palSlot & 3]) || cols.p1);
+        const items = (Array.isArray(scr.items) && scr.items.length) ? scr.items : [{{ label: "START", target: "start" }}];
+        const hasSave = (typeof rpgHasSave === "function") && rpgHasSave();
+        const boxW = compactTitle ? 96 : 122;
+        const boxH = items.length * (compactTitle ? 12 : 14) + 10;
+        const bx = cx - Math.floor(boxW / 2);
+        const by = Math.floor(vh * 0.65);
+        ctx.fillStyle = "rgba(10, 14, 34, 0.90)";
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = "#4ef2ff";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx + 1, by + 1, boxW - 2, boxH - 2);
+        ctx.font = compactTitle ? "bold 7px monospace" : "bold 9px monospace";
+        ctx.textAlign = "left";
+        items.forEach((it, i) => {{
+          const isLoad = String(it.target).toLowerCase() === "load";
+          const sel = i === (state.titleCursor % items.length);
+          const lbl = isLoad && !hasSave ? (it.label + (compactTitle ? " -" : " (NONE)")) : it.label;
+          ctx.fillStyle = isLoad && !hasSave ? "#64748b" : (sel ? "#ffd166" : "#edf2ff");
+          ctx.fillText((sel ? "▶ " : "  ") + lbl, bx + 10, by + (compactTitle ? 12 : 14) + i * (compactTitle ? 12 : 14));
+        }});
+      }}
+      drawDisplayOverlay(vw, vh);
+      return;
+    }}
     ctx.strokeStyle = cols.p0[2];
     ctx.lineWidth = 2;
-    ctx.strokeRect(10, 12, vw - 20, vh - 24);
+    ctx.strokeRect(8, 10, vw - 16, vh - 20);
     ctx.fillStyle = cols.p0[3];
-    ctx.font = "bold 12px monospace";
+    ctx.font = compactTitle ? "bold 8px monospace" : "bold 11px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(scr.title, vw / 2, Math.floor(vh * 0.36));
+    const maxTitleChars = compactTitle ? 20 : 28;
+    ctx.fillText(scr.title.slice(0, maxTitleChars), vw / 2, Math.floor(vh * 0.34));
     ctx.fillStyle = cols.p1[3];
-    ctx.font = "10px monospace";
-    ctx.fillText(scr.subtitle, vw / 2, Math.floor(vh * 0.56));
+    ctx.font = compactTitle ? "6px monospace" : "9px monospace";
+    const maxSubChars = compactTitle ? 24 : 34;
+    ctx.fillText(scr.subtitle.slice(0, maxSubChars), vw / 2, Math.floor(vh * 0.58));
     if (state.mode === 2 || state.mode === 3) {{
       ctx.fillStyle = cols.p0[3];
-      ctx.fillText("SCORE: " + String(state.score).padStart(5, "0") + "  HI: " + String(hiScore).padStart(5, "0"), vw / 2, Math.floor(vh * 0.72));
+      ctx.fillText("SCORE:" + String(state.score).padStart(5, "0") + " HI:" + String(hiScore).padStart(5, "0"), vw / 2, Math.floor(vh * 0.74));
     }} else if (hiScore > 0) {{
       ctx.fillStyle = cols.p0[3];
-      ctx.font = "9px monospace";
+      ctx.font = compactTitle ? "6px monospace" : "9px monospace";
       ctx.fillText("HIGH SCORE: " + String(hiScore).padStart(5, "0"), vw / 2, Math.floor(vh * 0.74));
     }}
-    if (RETRO_GAME.actors[0]) drawActorSprite(RETRO_GAME.actors[0], Math.floor(vw / 2) - 12, Math.floor(vh * 0.43), cols.p0);
-    if (RETRO_GAME.actors[1]) drawActorSprite(RETRO_GAME.actors[1], Math.floor(vw / 2) + 4, Math.floor(vh * 0.43), cols.p1);
+    if (RETRO_GAME.actors[0]) drawActorSprite(RETRO_GAME.actors[0], Math.floor(vw / 2) - 12, Math.floor(vh * 0.42), cols.p0);
+    if (RETRO_GAME.actors[1]) drawActorSprite(RETRO_GAME.actors[1], Math.floor(vw / 2) + 4, Math.floor(vh * 0.42), cols.p1);
+    drawDisplayOverlay(vw, vh);
+    return;
+  }}
+
+  if (rpg.active && rpg.mode === "cutscene" && rpg.cutscene) {{
+    rpgRenderCutscene(cols, vw, vh);
+    drawDisplayOverlay(vw, vh);
+    return;
+  }}
+
+  if (rpg.active && rpg.mode === "battle" && rpg.battle) {{
+    rpgRenderBattle(cols, vw, vh);
     drawDisplayOverlay(vw, vh);
     return;
   }}
 
   const room = activeRoom(state.roomIdx);
-  const rw = room.w || 32, rh = room.h || 30, roomPxW = rw * 8;
+  const rw = room.w || 32, rh = room.h || 30, roomPxW = rw * 8, roomPxH = rh * 8;
   // Follow player camera on narrower viewports (e.g. Game Boy 160x144, GBA 240x160),
   // or center smaller rooms with framed cavern pillars on wider consoles (e.g. Genesis 320x224).
   let camX = 0, camY = 0;
   const padX = vw > roomPxW ? Math.floor((vw - roomPxW) / 2) : 0;
+  const padY = rpg.active ? (vh - 14 > roomPxH ? 14 + Math.floor((vh - 14 - roomPxH) / 2) : 14) : 0;
   const player = playerForBg;
   if (vw < roomPxW && player) camX = Math.max(0, Math.min(roomPxW - vw, Math.floor(player.x - vw / 2)));
-  if (vh < 240) camY = Math.max(0, 224 - vh);
+  if (rpg.active) {{
+    if (vh - 14 < roomPxH && player) camY = Math.max(0, Math.min(roomPxH - (vh - 14), Math.floor(player.y - (vh - 14) / 2)));
+  }} else if (vh < 240) {{
+    camY = Math.max(0, 224 - vh);
+  }}
 
-  if (padX > 0 && RETRO_GAME.bgTiles[1]) {{
+  if (!rpg.active && padX > 0 && RETRO_GAME.bgTiles[1]) {{
     for (let y = 16; y < vh; y += 8) {{
       for (let x = 0; x < padX; x += 8) {{
         drawTile(RETRO_GAME.bgTiles[1], x, y, cols.p0);
@@ -1558,11 +2233,21 @@ function render() {{
     for (let tx = 0; tx < rw; tx++) {{
       const tid = room.nt[ty * rw + tx];
       if (tid > 0 && tid < RETRO_GAME.bgTiles.length) {{
-        const dx = tx * 8 - camX + padX, dy = ty * 8 - camY;
-        const pal = (room.coll[ty * rw + tx] & COLL_HAZARD) ? cols.p1 : cols.p0;
-        drawTile(RETRO_GAME.bgTiles[tid], dx, dy, pal);
+        const dx = tx * 8 - camX + padX, dy = ty * 8 - camY + padY;
+        if (dx < -8 || dx > vw || dy < -8 || dy > vh) continue;
+        const tname = RETRO_GAME.tileNames && RETRO_GAME.tileNames[String(tid)];
+        const tovs = RETRO_GAME.tileOverrides || {{}};
+        const tov = tname ? (tovs[tname + "/" + activeChipset.id] || (activeChipset.is16Bit ? tovs[tname + "/16bit"] : null)) : null;
+        const isWater = (room.coll[ty * rw + tx] & 0x20) !== 0;
+        if (tov) {{
+          drawRgbSprite(tov, dx, dy, isWater && ((state.frame >> 5) & 1) === 1);
+        }} else {{
+          const tpal = room.tilePal ? room.tilePal[ty * rw + tx] : ((room.coll[ty * rw + tx] & COLL_HAZARD) ? 1 : 0);
+          const pal = (cols.slots && cols.slots[tpal & 3]) || (tpal === 1 ? cols.p1 : cols.p0);
+          drawTile(RETRO_GAME.bgTiles[tid], dx, dy, pal, isWater && ((state.frame >> 5) & 1) === 1);
+        }}
         // Subtle 16-bit top bevel highlight on solid blocks
-        if (activeChipset.is16Bit && (room.coll[ty * rw + tx] & COLL_SOLID)) {{
+        if (activeChipset.is16Bit && !tov && (room.coll[ty * rw + tx] & COLL_SOLID)) {{
           ctx.fillStyle = "rgba(255,255,255,0.22)";
           ctx.fillRect(dx, dy, 8, 1);
           ctx.fillStyle = "rgba(0,0,0,0.28)";
@@ -1577,18 +2262,47 @@ function render() {{
     if (!ent.active) continue;
     const def = RETRO_GAME.actors[ent.def];
     if (def.behavior === BEHAV_PLATFORMER && (state.invuln & 4)) continue;
-    const pal = def.palSlot === 1 ? cols.p1 : cols.p0;
-    drawActorSprite(def, Math.floor(ent.x) - camX + padX + shakeX, Math.floor(ent.y) - camY + shakeY, pal, ent);
+    const pal = (cols.slots && cols.slots[def.palSlot & 3]) || (def.palSlot === 1 ? cols.p1 : cols.p0);
+    drawActorSprite(def, Math.floor(ent.x) - camX + padX + shakeX, Math.floor(ent.y) - camY + padY + shakeY, pal, ent);
   }}
   for (const pt of state.particles) {{
     ctx.fillStyle = pt.color;
-    ctx.fillRect(Math.floor(pt.x) - camX + padX, Math.floor(pt.y) - camY, 2, 2);
+    ctx.fillRect(Math.floor(pt.x) - camX + padX, Math.floor(pt.y) - camY + padY, 2, 2);
   }}
   ctx.font = "bold 7px monospace";
   ctx.textAlign = "center";
   for (const pop of state.popups) {{
     ctx.fillStyle = pop.color;
-    ctx.fillText(pop.text, Math.floor(pop.x) - camX + padX + 4, Math.floor(pop.y) - camY);
+    ctx.fillText(pop.text, Math.floor(pop.x) - camX + padX + 4, Math.floor(pop.y) - camY + padY);
+  }}
+
+  if (rpg.active) {{
+    // Subtle ambient world life (fireflies outdoors, neon data-bits in sky-world, dust motes indoors)
+    const rname = (room && room.name) || "";
+    const isSky = rname.includes("frontier") || rname.includes("tower");
+    const isOutdoor = rname.includes("overworld") || rname.includes("woods");
+    const moteCount = isSky ? 12 : (isOutdoor ? 8 : 4);
+    for (let m = 0; m < moteCount; m++) {{
+      const mx = Math.floor((m * 59 + state.frame * (isSky ? 0.35 : 0.22) + Math.sin(state.frame * 0.03 + m) * 12) % vw);
+      const my = 16 + Math.floor((m * 37 + (isSky ? -state.frame * 0.25 : Math.cos(state.frame * 0.025 + m) * 10) + vh * 4) % Math.max(20, vh - 20));
+      const blink = ((state.frame + m * 11) & 32) ? 0.72 : 0.28;
+      ctx.fillStyle = isSky ? ("rgba(78,242,255," + blink + ")") : (isOutdoor ? ("rgba(255,232,120," + blink + ")") : ("rgba(255,255,255," + (blink * 0.5) + ")"));
+      ctx.fillRect(mx < 0 ? mx + vw : mx, my, isSky ? 2 : 1, 1);
+    }}
+    rpgRenderExploreOverlay(cols, vw, vh, camX, camY, padX, padY);
+    if (rpg.mode === "menu" && rpg.menu) rpgRenderMenu(cols, vw, vh);
+    if (state.bannerTimer > 0 && rpg.mode === "explore") {{
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, state.bannerTimer / 20);
+      rpgDrawBox(Math.floor(vw * 0.14), 20, Math.floor(vw * 0.72), 16, cols.p0[3]);
+      ctx.fillStyle = cols.p1[3];
+      ctx.font = "bold 8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(state.bannerText, vw / 2, 31);
+      ctx.restore();
+    }}
+    drawDisplayOverlay(vw, vh);
+    return;
   }}
 
   // HUD bar (compact on Game Boy / @Hud/<name>/<chipset>)
@@ -1851,8 +2565,9 @@ document.getElementById("btn-prev-era").onclick = () => stepEra(-1);
 document.getElementById("btn-next-era").onclick = () => stepEra(1);
 selectChipset(activeChipset);
 
-const keyMap = {{ ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", Space: "a", KeyZ: "a", Enter: "start", KeyP: "select", Tab: "select", Escape: "select" }};
+const keyMap = {{ ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", Space: "a", KeyZ: "a", KeyX: "b", Backspace: "b", Enter: "start", KeyP: "select", KeyM: "select", Tab: "select", Escape: "b" }};
 window.addEventListener("keydown", e => {{
+  if (pendingVoiceText) {{ const t = pendingVoiceText; pendingVoiceText = null; playRetroVoice(t); }}
   if (e.shiftKey && e.code === "ArrowLeft") {{ stepEra(-1); e.preventDefault(); return; }}
   if (e.shiftKey && e.code === "ArrowRight") {{ stepEra(1); e.preventDefault(); return; }}
   if (keyMap[e.code]) {{ state.keys[keyMap[e.code]] = true; e.preventDefault(); }}
@@ -1864,7 +2579,10 @@ document.querySelectorAll("[data-btn]").forEach(btn => {{
   btn.addEventListener("pointerup", () => {{ state.keys[k] = false; }});
   btn.addEventListener("pointerleave", () => {{ state.keys[k] = false; }});
 }});
-document.getElementById("btn-reset").onclick = () => {{ state.score = 0; state.mode = 0; selectMusic(RETRO_GAME.menu.music); }};
+window.addEventListener("pointerdown", () => {{
+  if (pendingVoiceText) {{ const t = pendingVoiceText; pendingVoiceText = null; playRetroVoice(t); }}
+}});
+document.getElementById("btn-reset").onclick = () => {{ state.score = 0; state.mode = 0; state.titleTick = 0; state.titleCursor = 0; state.titleSparks = []; selectMusic(RETRO_GAME.menu.music); }};
 document.getElementById("btn-mute").onclick = (e) => {{ muted = !muted; e.target.textContent = muted ? "SFX: OFF" : "SFX: ON"; }};
 document.getElementById("btn-crt").onclick = (e) => {{
   crtEnabled = !crtEnabled;
@@ -1877,6 +2595,26 @@ document.getElementById("btn-tv").onclick = (e) => {{
   e.target.textContent = tvScale ? "TV 4:3: ON" : "TV 4:3: OFF";
   updateCanvasAspect();
 }};
+const cabinetStage = document.getElementById("cabinet-stage");
+const fullBtn = document.getElementById("btn-full");
+function syncFullBtn() {{
+  const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (fullBtn) fullBtn.textContent = isFull ? "EXIT FULLSCREEN" : "FULLSCREEN";
+}}
+if (fullBtn && cabinetStage) {{
+  fullBtn.onclick = () => {{
+    const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (isFull) {{
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }} else {{
+      if (cabinetStage.requestFullscreen) cabinetStage.requestFullscreen();
+      else if (cabinetStage.webkitRequestFullscreen) cabinetStage.webkitRequestFullscreen();
+    }}
+  }};
+  document.addEventListener("fullscreenchange", syncFullBtn);
+  document.addEventListener("webkitfullscreenchange", syncFullBtn);
+}}
 
 const baseTickRate = Math.max(15, Math.min(120, Number(RETRO_GAME.tickRate) || 60));
 const defaultSpeed = Math.max(0.25, Math.min(4.0, Number(RETRO_GAME.speed) || 1.0));
@@ -1941,5 +2679,11 @@ try {{ if (window.parent && window.parent !== window) window.parent.postMessage(
         aot_hazard_rules = aot_hazard_rules,
         aot_stomp_rules = aot_stomp_rules,
         aot_actor_rules = aot_actor_rules,
+        rpg_engine_js = crate::apps::retro::rpg::RETRO_RPG_ENGINE_JS,
+        dpad_html = dpad_html,
+        select_btn_label = select_btn_label,
+        start_btn_label = start_btn_label,
+        b_btn_html = b_btn_html,
+        a_btn_label = a_btn_label,
     ))
 }

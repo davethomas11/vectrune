@@ -1,0 +1,83 @@
+#!RUNE
+# Yak Boy: The Next Frontier — 90s Top-Down Retro RPG (Act I)
+# Licensed under examples/games/LICENSE.txt.
+
+import "art.rune"
+import "music.rune"
+import "rpg.rune"
+import "world.rune"
+
+@App
+name = Yak Boy: The Next Frontier
+type = retro
+supported = [nes, sms, pce, genesis, gb, gg, snes, gbc, gba]
+region = ntsc
+tick_rate = 60
+speed = 1.0
+mapper = nrom
+
+@Target/nes
+mapper = nrom
+mirroring = vertical
+hud_mode = sprite0
+sprite_multiplex = true
+
+@Target/sms
+vdp = mode4
+audio = psg
+bpp = 4
+sprite_multiplex = true
+
+@Target/pce
+vdc = 16bit
+audio = huc6280
+bpp = 4
+sprite_multiplex = true
+
+@Target/handheld
+camera = follow_player
+hud_mode = window
+sprite_multiplex = true
+
+@Target/gb
+cartridge = mbc5
+shades = ["#0f380f", "#306230", "#8bac0f", "#9bbc0f"]
+
+@Target/gbc
+cartridge = mbc5
+double_speed = true
+
+@Target/gg
+vdp = mode4
+audio = psg
+bpp = 4
+camera = follow_player
+hud_mode = window
+
+@Target/16bit
+parallax = false
+
+@Target/genesis
+resolution = 320x224
+audio = ym2612
+bpp = 4
+
+@Target/snes
+mode = 1
+audio = spc700
+bpp = 4
+
+@Target/gba
+mode = 0
+bpp = 4
+camera = follow_player
+
+@WebCabinet
+a = "Action"
+b = "Back"
+select = "Jobs"
+
+@Scene/main
+start = title
+gameover = gameover
+victory = victory

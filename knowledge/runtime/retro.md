@@ -73,6 +73,8 @@ archive path-traversal checks, and interactive `[y/N]` confirmation gates (`-y` 
 - **`@Menu/<name>`**: Title, Game Over, and Victory screens (`title`, `subtitle`, `music`, `items:`), wired via `@Scene` `start`, `gameover`, `victory`.
 - **`@Target/<chipset|8bit|16bit|handheld>`**: Per-architecture launch & hardware setups (`mapper`, `cartridge`, `double_speed`, `shades`, `hud_mode`, `camera`, `parallax`, `audio`, `border`). Exact `@Target/<chipset>` overrides family groups.
 - **Scoped overrides (`@Palette/<name>/<chipset>`, `@Hud/<name>/<chipset>`)**: Hand-tuned per-console palettes or compact HUDs; each override is validated against its own target chipset’s hardware budget.
+- **Declarative Top-Down RPG sections** (`@Skill/<id>`, `@Job/<id>`, `@Party/<id>`, `@Item/<id>`, `@Enemy/<id>`, `@Encounter/<id>`, `@Dialog/<id>`): Reusable FF5-style job system, party recruitment, retro dialog boxes, room warps (`warp`, `warp_x`, `warp_y`), encounter tiles (`encounter = true`), and Active ATB battles (see [`examples/games/retro/yak_boy/yak_boy.rune`](../../examples/games/retro/yak_boy/yak_boy.rune)).
+- **`@WebCabinet`**: Customize the `-o web` virtual gamepad button labels (`a`, `b`, `select`, `start`, `dpad = "4way"`).
 
 Multi-track `@Music` supports distinct tracks per `@Menu` and `@Room`, with
 `loop = true | false` for looping themes vs. one-shot Game Over / Victory jingles.

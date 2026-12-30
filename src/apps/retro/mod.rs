@@ -8,6 +8,7 @@ pub mod gbdk_codegen;
 pub mod genesis_codegen;
 pub mod nes_assets;
 pub mod nes_codegen;
+pub mod rpg;
 pub mod snes_codegen;
 pub mod targets;
 pub mod tier1_codegen;
@@ -105,6 +106,7 @@ pub struct RetroProject {
     pub rules_count: usize,
     pub estimated_max_oam: usize,
     pub estimated_ram_bytes: usize,
+    pub rpg: Option<rpg::RetroRpgData>,
 }
 
 fn json_value(value: &Value) -> Json {
@@ -509,8 +511,14 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
     for menu in menus.values() {
         for target in &menu.targets {
             ensure!(
-                rooms.contains_key(target) || menus.contains_key(target),
-                "@Menu/{}: item target '{target}' is not a declared @Room or @Menu",
+                rooms.contains_key(target)
+                    || menus.contains_key(target)
+                    || target.eq_ignore_ascii_case("load")
+                    || doc.sections.iter().any(|s| {
+                        s.path.first().map(String::as_str) == Some("Cutscene")
+                            && s.path.get(1).map(String::as_str) == Some(target.as_str())
+                    }),
+                "@Menu/{}: item target '{target}' is not a declared @Room, @Menu, @Cutscene, or 'load'",
                 menu.name
             );
         }
@@ -602,6 +610,8 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         strictest_budget.work_ram_bytes
     );
 
+    let rpg = rpg::parse_and_validate_rpg(doc, &assets, &actors, &rooms, &music, &sounds)?;
+
     Ok(RetroProject {
         name,
         supported,
@@ -623,6 +633,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         rules_count,
         estimated_max_oam,
         estimated_ram_bytes,
+        rpg,
     })
 }
 
@@ -646,5 +657,44 @@ mod tests {
         assert!(html.contains("\"speed\":1.0"));
         assert!(html.contains("id=\"speed-dial\""));
         assert!(html.contains("tickAccumulator"));
+    }
+
+    #[test]
+    fn yak_boy_rpg_validates_and_compiles_atb_jobs_and_dialogs() {
+        let doc = load_rune_document_from_path(Path::new(
+            "examples/games/retro/yak_boy/yak_boy.rune",
+        ))
+        .unwrap();
+        let project = parse_and_validate(&doc).unwrap();
+        let rpg = project.rpg.as_ref().expect("expected RetroRpgData");
+        assert_eq!(rpg.jobs.len(), 10);
+        assert_eq!(rpg.party.len(), 4);
+        assert_eq!(project.rooms.len(), 9);
+        assert!(rpg.encounters.contains_key("roomba_boss_fight"));
+        assert!(rpg.encounters.contains_key("mall_cop_fight"));
+        assert!(rpg.encounters.contains_key("hoa_dozer_fight"));
+        assert!(rpg.encounters.contains_key("vance_final_fight"));
+        assert!(rpg.dialogs.contains_key("gordy_join"));
+        assert!(rpg.dialogs.contains_key("final_ending"));
+        let html = web_preview::compile_retro_web_html(&doc, None).unwrap();
+        assert!(html.contains("rpgRenderBattle"));
+        assert!(html.contains("\"METALHEAD\""));
+        assert!(html.contains("\"BMX RIDER\""));
+        assert!(html.contains("\"MEGA-ROOMBA\""));
+        assert!(html.contains("\"HOA DOZER\""));
+        assert!(html.contains("\"DIR. VANCE\""));
+        assert!(html.contains("\"REBOOTER\""));
+        assert!(html.contains("A • ACTION"));
+        assert!(html.contains("B • BACK"));
+        assert!(!html.contains("A • JUMP"));
+        assert!(html.contains("\"crt_slam\""));
+        assert!(html.contains("\"YAK BOY!\""));
+        assert!(html.contains("playRetroVoice"));
+        assert!(html.contains("rpgRenderCutscene"));
+        assert!(html.contains("\"messy_room\""));
+        assert!(html.contains("\"trouble_descends\""));
+        assert!(html.contains("\"THE NEXT FRONTIER\""));
+        assert!(html.contains("\"LOAD\""));
+        assert!(html.contains("YAK BOY"));
     }
 }

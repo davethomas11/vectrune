@@ -1,0 +1,211 @@
+#!RUNE
+# Yak Boy: The Next Frontier — 90s Chiptune SFX and Soundtracks.
+
+@Sound/sfx_hit
+wave = square
+freq = 260 -> 110
+duration = 70ms
+volume = 0.12
+
+@Sound/sfx_heal
+wave = triangle
+sequence = C5:45ms, E5:45ms, G5:45ms, C6:90ms
+volume = 0.12
+
+@Sound/sfx_zap
+wave = square
+sequence = E5:35ms, A5:35ms, E6:65ms
+volume = 0.12
+
+@Sound/sfx_riff
+wave = square
+sequence = E4:45ms, G4:45ms, A4:45ms, B4:80ms
+volume = 0.13
+
+# --- Title Screen: Punchy 90s rock / grunge power-chord anthem ---
+@Music/title_theme
+type = 8bit
+tempo = 148
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.10
+lead:
+    E4:8 E4:8 G4:8 E4:8 A4:4 G4:8 E4:8 |
+    B4:8 A4:8 G4:8 E4:8 D4:4 E4:4 |
+    E5:8 E5:8 G5:8 E5:8 A5:4 G5:8 E5:8 |
+    D5:8 B4:8 A4:8 G4:8 E4:4 -:4
+bass:
+    E2:8 E2:8 E2:8 E2:8 A1:4 G1:4 |
+    B1:8 B1:8 G1:8 G1:8 D2:4 E2:4 |
+    E2:8 E2:8 G2:8 G2:8 A2:4 G2:4 |
+    D2:8 B1:8 A1:8 G1:8 E2:4 -:4
+
+@Music/title_theme/16bit
+type = 16bit
+tempo = 148
+time_signature = 4/4
+bars = 4
+loop = true
+lead:
+    E4:8 E4:8 G4:8 E4:8 A4:4 G4:8 E4:8 |
+    B4:8 A4:8 G4:8 E4:8 D4:4 E4:4 |
+    E5:8 E5:8 G5:8 E5:8 A5:4 G5:8 E5:8 |
+    D5:8 B4:8 A4:8 G4:8 E4:4 -:4
+harmony:
+    B3:8 B3:8 D4:8 B3:8 E4:4 D4:8 B3:8 |
+    F#4:8 E4:8 D4:8 B3:8 A3:4 B3:4 |
+    B4:8 B4:8 D5:8 B4:8 E5:4 D5:8 B4:8 |
+    A4:8 F#4:8 E4:8 D4:8 B3:4 -:4
+bass:
+    E2:8 E2:8 E2:8 E2:8 A1:4 G1:4 |
+    B1:8 B1:8 G1:8 G1:8 D2:4 E2:4 |
+    E2:8 E2:8 G2:8 G2:8 A2:4 G2:4 |
+    D2:8 B1:8 A1:8 G1:8 E2:4 -:4
+drums:
+    K:8 H:8 S:8 H:8 K:8 K:8 S:8 H:8 |
+    K:8 H:8 S:8 H:8 K:4 S:8 S:8 |
+    K:8 H:8 S:8 H:8 K:8 K:8 S:8 H:8 |
+    K:8 S:8 K:8 S:8 K:4 -:4
+
+# --- Bedroom / Town: Chill 90s slacker lofi-chip loop ---
+@Music/room_theme
+type = 8bit
+tempo = 108
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.08
+lead:
+    C5:4 E5:4 G5:4 E5:4 |
+    A4:4 C5:4 E5:4 C5:4 |
+    F4:4 A4:4 C5:4 A4:4 |
+    G4:4 B4:4 D5:2
+bass:
+    C2:2 G2:2 |
+    A1:2 E2:2 |
+    F2:2 C2:2 |
+    G2:2 D2:2
+
+# --- Overworld: Bright FF-style open-road adventure theme ---
+@Music/overworld_theme
+type = 8bit
+tempo = 136
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.09
+lead:
+    G4:8 A4:8 B4:8 D5:8 E5:4 D5:8 B4:8 |
+    C5:8 B4:8 A4:8 G4:8 A4:4 -:4 |
+    B4:8 C5:8 D5:8 G5:8 F#5:4 D5:8 B4:8 |
+    A4:8 B4:8 C5:8 D5:8 G4:4 -:4
+bass:
+    G2:4 D2:4 G2:4 B2:4 |
+    C2:4 G2:4 D2:4 A2:4 |
+    G2:4 B2:4 D2:4 F#2:4 |
+    C2:4 D2:4 G2:2
+
+# --- Active ATB Battle: Fast 90s punk-rock boss groove ---
+@Music/battle_theme
+type = 8bit
+tempo = 158
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.10
+lead:
+    E5:8 E5:8 G5:8 E5:8 A5:8 G5:8 F#5:8 D5:8 |
+    E5:8 E5:8 G5:8 B5:8 A5:4 G5:4 |
+    C5:8 D5:8 E5:8 G5:8 F#5:8 E5:8 D5:8 B4:8 |
+    A4:8 B4:8 D5:8 F#5:8 E5:4 -:4
+bass:
+    E2:8 E2:8 E3:8 E2:8 A2:8 G2:8 F#2:8 D2:8 |
+    E2:8 E2:8 G2:8 B2:8 A2:4 G2:4 |
+    C2:8 C2:8 E2:8 G2:8 D2:8 D2:8 B1:8 B1:8 |
+    A1:8 B1:8 D2:8 F#2:8 E2:4 -:4
+
+@Music/victory_theme
+type = 8bit
+tempo = 140
+time_signature = 4/4
+bars = 2
+loop = false
+volume = 0.11
+lead:
+    C5:8 E5:8 G5:8 C6:4 G5:8 A5:8 B5:8 |
+    C6:4 G5:8 C6:8 E6:2
+bass:
+    C2:4 G2:4 C3:4 G2:4 |
+    C2:4 G2:4 C3:2
+
+@Music/gameover_theme
+type = 8bit
+tempo = 104
+time_signature = 4/4
+bars = 2
+loop = false
+volume = 0.10
+lead:
+    E4:4 D#4:4 D4:4 C#4:4 |
+    C4:4 B3:4 E3:2
+bass:
+    E2:2 B1:2 |
+    A1:2 E2:2
+
+# --- Dead Mall: 90s synth-pop / vapor-chip groove ---
+@Music/mall_theme
+type = 8bit
+tempo = 116
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.09
+lead:
+    F5:8 E5:8 C5:4 A4:8 C5:8 D5:4 |
+    E5:8 D5:8 B4:4 G4:8 B4:8 C5:4 |
+    A4:8 C5:8 F5:8 E5:8 D5:4 C5:4 |
+    B4:8 C5:8 D5:8 E5:8 C5:4 -:4
+bass:
+    F2:4 C3:4 F2:4 C3:4 |
+    G2:4 D3:4 G2:4 D3:4 |
+    A2:4 E3:4 D2:4 A2:4 |
+    G2:4 D3:4 C2:4 G2:4
+
+# --- The Next Frontier: Dreamy 90s QBasic CRT sky-world theme ---
+@Music/frontier_theme
+type = 8bit
+tempo = 112
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.09
+lead:
+    E5:8 B4:8 G4:8 B4:8 D5:4 B4:4 |
+    C5:8 G4:8 E4:8 G4:8 B4:4 G4:4 |
+    A4:8 C5:8 E5:8 G5:8 F#5:4 D5:4 |
+    E5:4 G5:4 B5:2
+bass:
+    E2:2 B2:2 |
+    C2:2 G2:2 |
+    A1:2 D2:2 |
+    E2:2 B1:2
+
+# --- Final Boss: Director Vance & The Rebooter (164 BPM ATB climax!) ---
+@Music/final_boss_theme
+type = 8bit
+tempo = 164
+time_signature = 4/4
+bars = 4
+loop = true
+volume = 0.11
+lead:
+    E5:8 F5:8 E5:8 D5:8 E5:8 G5:8 F5:8 D5:8 |
+    E5:8 G5:8 B5:8 A5:8 G5:4 F5:4 |
+    C5:8 D5:8 E5:8 A5:8 G#5:8 F5:8 E5:8 D5:8 |
+    E5:8 G5:8 B5:8 D6:8 E6:4 -:4
+bass:
+    E2:8 E3:8 E2:8 E3:8 D2:8 D3:8 D2:8 D3:8 |
+    C2:8 C3:8 C2:8 C3:8 B1:8 B2:8 B1:8 B2:8 |
+    A1:8 A2:8 C2:8 C3:8 E2:8 E3:8 D2:8 D3:8 |
+    B1:8 B2:8 D2:8 F2:8 E2:4 -:4
