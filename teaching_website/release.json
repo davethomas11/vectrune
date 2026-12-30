@@ -86,9 +86,9 @@
   "releases": [
     {
       "tag": "v0.4.4",
-      "tagged_on": null,
-      "github_tag": false,
-      "published_on": null,
+      "tagged_on": "2026-12-29",
+      "github_tag": true,
+      "published_on": "2026-12-29",
       "summary": "Vectrune 0.4.4 introduces vectrune retro (@App type = retro) to compile one declarative .rune game across 16 classic systems from 1977 Atari 2600 to 2001 GBA, adds guided toolchain and emulator installers, and launches the 7-level Cavern Hop showcase.",
       "highlights": [
         {
