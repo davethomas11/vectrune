@@ -1,0 +1,54 @@
+#!RUNE
+
+# --- Party Members ---
+@Party/yak_boy
+name = "YAK BOY"
+sprite = yak/idle
+portrait = portrait/yak
+job = slacker
+recruited = true
+level = 1
+hp = 52
+mp = 14
+atk = 10
+def = 7
+spd = 7
+
+@Party/gordy
+name = "GORDY"
+sprite = gordy
+portrait = portrait/gordy
+job = slacker
+recruited = false
+level = 1
+hp = 44
+mp = 12
+atk = 9
+def = 5
+spd = 8
+
+@Party/mina
+name = "MINA"
+sprite = mina
+portrait = portrait/mina
+job = slacker
+recruited = false
+level = 3
+hp = 56
+mp = 26
+atk = 10
+def = 8
+spd = 10
+
+@Party/dex
+name = "DEX"
+sprite = dex
+portrait = portrait/dex
+job = slacker
+recruited = false
+level = 5
+hp = 72
+mp = 34
+atk = 13
+def = 10
+spd = 10

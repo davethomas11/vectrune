@@ -904,6 +904,10 @@ pub fn compile_retro_web_html(
     let cab_b = cab_str("b").or_else(|| project.rpg.as_ref().map(|_| "BACK".to_string()));
     let cab_select = cab_str("select").unwrap_or_else(|| "SELECT".to_string());
     let cab_start = cab_str("start").unwrap_or_else(|| "START".to_string());
+    let cab_footnote = cab_str("footnote").unwrap_or_else(|| {
+        "This is an approximation and actual compiled ROMs will vary in quality compared to the web JS version.".to_string()
+    });
+    let cab_footnote_html = escape_html(&cab_footnote);
     let cab_bool = |key: &str| -> bool {
         web_cab
             .and_then(|s| s.kv.get(key))
@@ -1084,14 +1088,16 @@ pub fn compile_retro_web_html(
                 .values()
                 .any(|a| a.behavior == "topdown_player")
         });
+    let dpad_cls = if is_4way { " is-4way" } else { "" };
     let dpad_html = if is_4way {
-        r#"<button class="pad-btn" data-btn="left">◀</button>
-        <button class="pad-btn" data-btn="up">▲</button>
-        <button class="pad-btn" data-btn="down">▼</button>
-        <button class="pad-btn" data-btn="right">▶</button>"#
+        r#"<button class="pad-btn dpad-btn dpad-up" data-btn="up" aria-label="Up">▲</button>
+        <button class="pad-btn dpad-btn dpad-left" data-btn="left" aria-label="Left">◀</button>
+        <span class="dpad-center" aria-hidden="true"></span>
+        <button class="pad-btn dpad-btn dpad-right" data-btn="right" aria-label="Right">▶</button>
+        <button class="pad-btn dpad-btn dpad-down" data-btn="down" aria-label="Down">▼</button>"#
     } else {
-        r#"<button class="pad-btn" data-btn="left">◀</button>
-        <button class="pad-btn" data-btn="right">▶</button>"#
+        r#"<button class="pad-btn dpad-btn dpad-left" data-btn="left" aria-label="Left">◀</button>
+        <button class="pad-btn dpad-btn dpad-right" data-btn="right" aria-label="Right">▶</button>"#
     };
     let b_btn_html = match cab_b {
         Some(lbl) => format!(
@@ -1150,27 +1156,43 @@ pub fn compile_retro_web_html(
   {trash_bin_html}
   <div class="stage" id="cabinet-stage">
     {stage_fs_wings_html}
+    <div class="mobile-lock-bar" id="mobile-lock-bar">
+      <button class="pad-btn util-btn" id="btn-mobile-unlock" type="button">🔓 UNLOCK</button>
+      <label class="mobile-hotswap-chk" title="Keep live game state when switching carts">
+        <input type="checkbox" id="chk-mobile-hotswap" checked />
+        <span>⚡ HOT SWAP</span>
+      </label>
+      <div class="mobile-quick-cart" id="mobile-quick-cart"></div>
+    </div>
     <div class="shell-bar">
       <span class="shell-left"><i class="power-led" id="power-led"></i><span id="shell-label">POWER</span>{power_btn_html}</span>
+      <button class="pad-btn util-btn mobile-lock-btn" id="btn-mobile-lock" type="button" title="This is full screen mode for playing on your mobile">🔒 LOCK</button>
       <span class="shell-vents" aria-hidden="true"></span>
     </div>
     {cart_bay_html}
     <div class="screen-bezel crt-on" id="screen-bezel">
       <canvas id="screen" width="256" height="240"></canvas>
+      <div class="hotswap-overlay" id="hotswap-overlay" aria-live="polite" aria-hidden="true">
+        <div class="hotswap-card">
+          <div class="hotswap-badge">⚡ HOT SWAPPING CART</div>
+          <div class="hotswap-route" id="hotswap-route"></div>
+          <div class="hotswap-sub" id="hotswap-sub">Keeping game state • Switching PPU &amp; audio...</div>
+        </div>
+      </div>
     </div>
     <div class="controls">
-      <div class="ctrl-group">
+      <div class="ctrl-group ctrl-dpad{dpad_cls}" id="ctrl-dpad">
         {dpad_html}
       </div>
-      <div class="ctrl-group">
+      <div class="ctrl-group ctrl-mid">
         <button class="pad-btn pill-mid" data-btn="select">{select_btn_label}</button>
         <button class="pad-btn pill-mid" data-btn="start">{start_btn_label}</button>
       </div>
-      <div class="ctrl-group">
+      <div class="ctrl-group ctrl-ab">
         {b_btn_html}
         <button class="pad-btn" data-btn="a">{a_btn_label}</button>
       </div>
-      <div class="ctrl-group">
+      <div class="ctrl-group ctrl-util">
         <div class="speed-dial-wrap" title="Adjust game speed (click SPEED to reset)">
           <button class="speed-dial-label" id="speed-reset" type="button">SPEED</button>
           <input class="speed-dial" id="speed-dial" type="range" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Game speed" />
@@ -1200,6 +1222,7 @@ pub fn compile_retro_web_html(
   <div class="keybinds-body" id="keybinds-body"></div>
 </details>
 <section class="era-card" id="era-card" aria-live="polite"></section>
+<p class="cabinet-footnote" id="cabinet-footnote">{cab_footnote_html}</p>
 <div class="settings-backdrop" id="settings-modal" aria-hidden="true">
   <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="settings-head">
@@ -1264,6 +1287,7 @@ function runActorRules(ent, other) {{
             "const rpg={active:false};"
         },
         dpad_html = dpad_html,
+        dpad_cls = dpad_cls,
         select_btn_label = select_btn_label,
         start_btn_label = start_btn_label,
         b_btn_html = b_btn_html,
@@ -1287,6 +1311,7 @@ function runActorRules(ent, other) {{
         side_tabs_title = side_tabs_title,
         side_tabs_hint = side_tabs_hint,
         cabinet_css = crate::util::runtime_assets::rune_retro_cabinet_css(),
+        cab_footnote_html = cab_footnote_html,
         preview_js = crate::util::runtime_assets::rune_retro_preview(),
     ))
 }

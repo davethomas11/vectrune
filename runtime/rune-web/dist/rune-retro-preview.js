@@ -3166,20 +3166,51 @@ if (settingsBackdrop) {
   });
 }
 rebuildKeyMap();
+let hotSwapTimer = null;
+function showHotSwapOverlay(fromChip, toChip) {
+  const ov = document.getElementById("hotswap-overlay");
+  if (!ov || !toChip) return;
+  const route = document.getElementById("hotswap-route");
+  const sub = document.getElementById("hotswap-sub");
+  const fromLbl = fromChip ? fromChip.label + " (" + fromChip.year + ")" : "CART";
+  const toLbl = toChip.label + " (" + toChip.year + ")";
+  if (route) route.textContent = fromLbl + " \u2192 " + toLbl;
+  if (sub) {
+    sub.textContent = "Keeping live game state \u2022 Switching to " + (toChip.audioChip || "retro").toUpperCase() + " audio & " + toChip.width + "\xD7" + toChip.height + " display";
+  }
+  ov.classList.add("active");
+  ov.setAttribute("aria-hidden", "false");
+  if (hotSwapTimer) clearTimeout(hotSwapTimer);
+  hotSwapTimer = setTimeout(() => {
+    ov.classList.remove("active");
+    ov.setAttribute("aria-hidden", "true");
+    hotSwapTimer = null;
+  }, 1150);
+}
+function performHotSwap(target) {
+  if (!target) return;
+  const prev = activeChipset;
+  const changed = !prev || prev.id !== target.id;
+  selectChipset(target, true);
+  if (CAB_HAS_CART || CAB_CART_SHELF) {
+    if (CAB_CART_UNBOX && cartBoxState[target.id] && cartBoxState[target.id].status !== "unboxed") {
+      cartBoxState[target.id].status = "unboxed";
+      cartBoxState[target.id].everUnwrapped = true;
+      saveCartBoxState();
+      const sc = document.querySelector("#side-tabs .shelf-cart[data-id='" + target.id + "']");
+      syncShelfItemVisual(sc, target);
+    }
+    cartInserted = true;
+    cartGlitch = false;
+    if (!CAB_HAS_POWER) consolePowerOn = true;
+    syncCabinetUi();
+  }
+  if (changed) showHotSwapOverlay(prev, target);
+}
 function switchSystemFromNav(target) {
   if (!target) return;
   if (cabSettings.noResetOnSwitch) {
-    selectChipset(target, true);
-    if (CAB_HAS_CART || CAB_CART_SHELF) {
-      if (CAB_CART_UNBOX && cartBoxState[target.id] && cartBoxState[target.id].status !== "unboxed") {
-        cartBoxState[target.id].status = "unboxed";
-        cartBoxState[target.id].everUnwrapped = true;
-        saveCartBoxState();
-        const sc = document.querySelector("#side-tabs .shelf-cart[data-id='" + target.id + "']");
-        syncShelfItemVisual(sc, target);
-      }
-      if (cartInserted) syncCabinetUi();
-    }
+    performHotSwap(target);
     return;
   }
   if (CAB_CART_UNBOX) performCartInsert(target);
@@ -3259,18 +3290,167 @@ window.addEventListener("keyup", (e) => {
     e.preventDefault();
   }
 });
+const dpadContainer = document.getElementById("ctrl-dpad");
+const dpadKeys = ["up", "down", "left", "right"];
+let activeDpadPointer = null;
+function setDpadDir(dir) {
+  dpadKeys.forEach((k) => {
+    const active = k === dir;
+    state.keys[k] = active;
+    const el = dpadContainer && dpadContainer.querySelector("[data-btn='" + k + "']");
+    if (el) el.classList.toggle("is-pressed", active);
+  });
+}
+function hitDpadDir(clientX, clientY) {
+  const el = document.elementFromPoint(clientX, clientY);
+  const btn = el && el.closest && el.closest("#ctrl-dpad [data-btn]");
+  return btn ? btn.dataset.btn : null;
+}
+if (dpadContainer) {
+  dpadContainer.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+  }, { passive: false });
+  dpadContainer.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+  }, { passive: false });
+  dpadContainer.addEventListener("pointerdown", (e) => {
+    const dir = hitDpadDir(e.clientX, e.clientY);
+    if (!dir) return;
+    e.preventDefault();
+    activeDpadPointer = e.pointerId;
+    try {
+      dpadContainer.setPointerCapture(e.pointerId);
+    } catch (_) {
+    }
+    setDpadDir(dir);
+  });
+  dpadContainer.addEventListener("pointermove", (e) => {
+    if (activeDpadPointer !== e.pointerId) return;
+    e.preventDefault();
+    const dir = hitDpadDir(e.clientX, e.clientY);
+    if (dir) setDpadDir(dir);
+  });
+  const clearDpad = (e) => {
+    if (activeDpadPointer !== null && e.pointerId !== void 0 && e.pointerId !== activeDpadPointer) return;
+    activeDpadPointer = null;
+    setDpadDir(null);
+  };
+  dpadContainer.addEventListener("pointerup", clearDpad);
+  dpadContainer.addEventListener("pointercancel", clearDpad);
+}
 document.querySelectorAll("[data-btn]").forEach((btn) => {
   const k = btn.dataset.btn;
-  btn.addEventListener("pointerdown", () => {
+  if (dpadKeys.includes(k)) return;
+  btn.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+  }, { passive: false });
+  btn.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+  }, { passive: false });
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
     state.keys[k] = true;
+    btn.classList.add("is-pressed");
+    try {
+      btn.setPointerCapture(e.pointerId);
+    } catch (_) {
+    }
   });
-  btn.addEventListener("pointerup", () => {
+  const releaseBtn = () => {
     state.keys[k] = false;
-  });
-  btn.addEventListener("pointerleave", () => {
-    state.keys[k] = false;
-  });
+    btn.classList.remove("is-pressed");
+  };
+  btn.addEventListener("pointerup", releaseBtn);
+  btn.addEventListener("pointercancel", releaseBtn);
 });
+let mobilePlayLocked = false;
+function syncMobileViewportMetrics() {
+  const vv = window.visualViewport;
+  const vh = vv ? vv.height : window.innerHeight;
+  const vw = vv ? vv.width : window.innerWidth;
+  const topOff = vv ? vv.offsetTop : 0;
+  const root = document.documentElement;
+  root.style.setProperty("--mob-vh", Math.round(vh) + "px");
+  root.style.setProperty("--mob-vw", Math.round(vw) + "px");
+  root.style.setProperty("--mob-top", Math.round(topOff) + "px");
+  document.body.classList.toggle("mobile-landscape", vw > vh && vh <= 560);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", syncMobileViewportMetrics);
+  window.visualViewport.addEventListener("scroll", syncMobileViewportMetrics);
+}
+window.addEventListener("resize", syncMobileViewportMetrics);
+window.addEventListener("orientationchange", () => setTimeout(syncMobileViewportMetrics, 60));
+syncMobileViewportMetrics();
+function syncMobileQuickCart() {
+  const wrap = document.getElementById("mobile-quick-cart");
+  if (!wrap) return;
+  const pool = CAB_CART_UNBOX ? RETRO_GAME.chipsets.filter((x) => cartBoxState[x.id] && cartBoxState[x.id].status === "unboxed") : RETRO_GAME.chipsets;
+  const hsChk = document.getElementById("chk-mobile-hotswap");
+  const hsWrap = hsChk && hsChk.closest(".mobile-hotswap-chk");
+  if (hsWrap) hsWrap.style.display = pool.length > 1 ? "" : "none";
+  wrap.innerHTML = "";
+  if (pool.length === 0) {
+    const hint = document.createElement("button");
+    hint.type = "button";
+    hint.className = "mobile-qc-hint";
+    hint.textContent = "\u{1F4E6} Open some cart boxes";
+    hint.onclick = () => {
+      setMobilePlayLock(false);
+      const shelf = document.getElementById("side-tabs");
+      if (shelf) shelf.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    wrap.appendChild(hint);
+    return;
+  }
+  if (pool.length <= 1) return;
+  const toggleBtn2 = document.createElement("button");
+  toggleBtn2.type = "button";
+  toggleBtn2.className = "pad-btn util-btn";
+  toggleBtn2.textContent = "\u{1F3AE} CARTS (" + pool.length + ") \u25BE";
+  const menu = document.createElement("div");
+  menu.className = "mobile-qc-menu";
+  pool.forEach((c) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "mobile-qc-item" + (activeChipset && activeChipset.id === c.id ? " active" : "");
+    item.innerHTML = "<span>" + c.name + "</span><span>" + (c.year || "") + "</span>";
+    item.onclick = () => {
+      menu.classList.remove("open");
+      const chk = document.getElementById("chk-mobile-hotswap");
+      const useHotSwap = chk ? chk.checked : true;
+      if (useHotSwap) {
+        performHotSwap(c);
+      } else if (CAB_CART_UNBOX) {
+        performCartInsert(c);
+      } else {
+        selectChipset(c, false);
+      }
+      syncMobileQuickCart();
+    };
+    menu.appendChild(item);
+  });
+  toggleBtn2.onclick = (e) => {
+    e.stopPropagation();
+    menu.classList.toggle("open");
+  };
+  wrap.appendChild(toggleBtn2);
+  wrap.appendChild(menu);
+}
+function setMobilePlayLock(locked) {
+  mobilePlayLocked = !!locked;
+  document.documentElement.classList.toggle("mobile-play-lock", mobilePlayLocked);
+  document.body.classList.toggle("mobile-play-lock", mobilePlayLocked);
+  if (mobilePlayLocked) {
+    syncMobileViewportMetrics();
+    syncMobileQuickCart();
+    window.scrollTo(0, 0);
+  }
+}
+const btnMobileLock = document.getElementById("btn-mobile-lock");
+const btnMobileUnlock = document.getElementById("btn-mobile-unlock");
+if (btnMobileLock) btnMobileLock.onclick = () => setMobilePlayLock(true);
+if (btnMobileUnlock) btnMobileUnlock.onclick = () => setMobilePlayLock(false);
 window.addEventListener("pointerdown", () => {
   if (pendingVoiceText) {
     const t = pendingVoiceText;
@@ -3291,6 +3471,7 @@ function rebootConsole() {
   }
 }
 function syncCabinetUi() {
+  if (typeof syncMobileQuickCart === "function") syncMobileQuickCart();
   const led = document.getElementById("power-led");
   if (led) led.classList.toggle("off", !consolePowerOn);
   const pwrBtn = document.getElementById("btn-power");

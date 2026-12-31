@@ -2,10 +2,10 @@
 # Yak Boy: The Next Frontier — 90s Top-Down Retro RPG (Act I)
 # Licensed under examples/games/LICENSE.txt.
 
-import "art.pixelz"
-import "music.rune"
-import "rpg.rune"
-import "world.rune"
+import "art"
+import "sfx"
+import "music"
+import "game"
 
 @App
 name = Yak Boy: The Next Frontier
@@ -38,6 +38,10 @@ sprite_multiplex = true
 camera = follow_player
 hud_mode = window
 sprite_multiplex = true
+font = small
+dialog_rows = 4
+music_volume = 9
+music_duty = 50
 
 @Target/gb
 cartridge = mbc5
@@ -87,6 +91,7 @@ cartridge_art = "assets/yak_boy_cart.jpg"
 cartridge_art_wide = "assets/yak_boy_cart_wide.jpg"
 side_art_left = "assets/yak_boy_side_left.jpg"
 side_art_right = "assets/yak_boy_side_right.jpg"
+footnote = "This is an approximation and actual compiled ROMs will vary in quality compared to the web JS version. Some exaggeration of quality happening here! - Yak"
 
 @BoxArt
 tagline = "4 LOST FLOPPIES. 12 MIXTAPE JOBS. ZERO CHILL."

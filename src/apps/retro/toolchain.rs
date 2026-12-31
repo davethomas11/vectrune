@@ -486,6 +486,60 @@ pub fn compute_sha256_hex(path: &Path) -> Result<String> {
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// Validate that every entry in a zip archive has a safe relative path (no absolute paths or `..`).
+pub(crate) fn validate_zip_entries(zip_path: &Path) -> Result<()> {
+    let file = fs::File::open(zip_path)
+        .with_context(|| format!("opening {}", zip_path.display()))?;
+    let mut archive = zip::ZipArchive::new(file).context("reading zip archive")?;
+    for i in 0..archive.len() {
+        let entry = archive.by_index(i)?;
+        let name = entry.name()?;
+        let normalized = name.replace('\\', "/");
+        let rel = Path::new(&normalized);
+        ensure!(
+            !rel.is_absolute(),
+            "Refusing to extract zip: absolute path '{name}'"
+        );
+        for comp in rel.components() {
+            if matches!(comp, Component::ParentDir | Component::RootDir | Component::Prefix(_)) {
+                bail!("Refusing to extract zip: unsafe path '{name}'");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Safely extract a zip archive into `dest` after checking all entries for path traversal.
+pub(crate) fn extract_zip_safely(zip_path: &Path, dest: &Path) -> Result<()> {
+    validate_zip_entries(zip_path)?;
+    let file = fs::File::open(zip_path)
+        .with_context(|| format!("opening {}", zip_path.display()))?;
+    let mut archive = zip::ZipArchive::new(file).context("reading zip archive")?;
+
+    fs::create_dir_all(dest).with_context(|| format!("creating {}", dest.display()))?;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i)?;
+        let name = entry.name()?.into_owned();
+        let normalized = name.replace('\\', "/");
+        let out_path = dest.join(&normalized);
+        if entry.is_dir() {
+            fs::create_dir_all(&out_path)?;
+        } else {
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut out_file = fs::File::create(&out_path)?;
+            io::copy(&mut entry, &mut out_file)?;
+            #[cfg(unix)]
+            if let Some(mode) = entry.unix_mode() {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = fs::set_permissions(&out_path, fs::Permissions::from_mode(mode));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Reject archive entries that contain absolute paths or parent-dir (`..`) traversal.
 pub fn validate_tar_entries(listing: &str) -> Result<()> {
     for raw_line in listing.lines() {
@@ -622,22 +676,39 @@ where
             }
         }
 
-        let tar_flag = if asset_name.ends_with(".tar.xz") {
-            Some("J")
-        } else if asset_name.ends_with(".tar.gz") {
-            Some("z")
-        } else {
-            None
-        };
+        if asset_name.ends_with(".zip") {
+            extract_zip_safely(&archive_path, dest)?;
+        } else if asset_name.ends_with(".tar.xz")
+            || asset_name.ends_with(".tar.gz")
+            || asset_name.ends_with(".7z")
+        {
+            let list_flag = if asset_name.ends_with(".tar.xz") {
+                "-tJf"
+            } else if asset_name.ends_with(".tar.gz") {
+                "-tzf"
+            } else {
+                "-tf"
+            };
+            let extract_flag = if asset_name.ends_with(".tar.xz") {
+                "-xJf"
+            } else if asset_name.ends_with(".tar.gz") {
+                "-xzf"
+            } else {
+                "-xf"
+            };
 
-        if let Some(flag) = tar_flag {
             let list_out = std::process::Command::new("tar")
-                .arg(format!("-t{flag}f"))
+                .arg(list_flag)
                 .arg(&archive_path)
                 .output()
                 .with_context(|| format!("listing {short_name} archive entries"))?;
             if !list_out.status.success() {
-                bail!("Failed to inspect archive {}", archive_path.display());
+                bail!(
+                    "Failed to inspect archive {} with `tar`.\n\
+                     Extract it manually into {}",
+                    archive_path.display(),
+                    dest.display()
+                );
             }
             validate_tar_entries(&String::from_utf8_lossy(&list_out.stdout))?;
 
@@ -645,7 +716,7 @@ where
                 .with_context(|| format!("creating {}", dest.display()))?;
 
             let extract_status = std::process::Command::new("tar")
-                .arg(format!("-x{flag}f"))
+                .arg(extract_flag)
                 .arg(&archive_path)
                 .arg("-C")
                 .arg(dest)
@@ -720,5 +791,40 @@ mod tests {
         assert!(plan.contains(LLVM_MOS_REPO_URL));
         assert!(plan.contains("releases/tag/v25.03.0"));
         assert!(plan.contains("Verified against expected SHA-256"));
+    }
+
+    #[test]
+    fn extract_zip_safely_extracts_valid_and_blocks_traversal() {
+        let tmp = tempfile::tempdir().unwrap();
+
+        // Valid zip
+        let good_zip = tmp.path().join("good.zip");
+        {
+            let file = fs::File::create(&good_zip).unwrap();
+            let mut zw = zip::ZipWriter::new(file);
+            zw.start_file("gbdk/bin/lcc.exe", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zw.write_all(b"stub-lcc").unwrap();
+            zw.finish().unwrap();
+        }
+        let dest = tmp.path().join("out");
+        extract_zip_safely(&good_zip, &dest).unwrap();
+        assert_eq!(
+            fs::read(dest.join("gbdk").join("bin").join("lcc.exe")).unwrap(),
+            b"stub-lcc"
+        );
+
+        // Traversal zip
+        let bad_zip = tmp.path().join("bad.zip");
+        {
+            let file = fs::File::create(&bad_zip).unwrap();
+            let mut zw = zip::ZipWriter::new(file);
+            zw.start_file("../escape.txt", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zw.write_all(b"nope").unwrap();
+            zw.finish().unwrap();
+        }
+        let bad_dest = tmp.path().join("bad_out");
+        assert!(extract_zip_safely(&bad_zip, &bad_dest).is_err());
     }
 }

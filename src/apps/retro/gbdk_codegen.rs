@@ -105,6 +105,34 @@ fn c_esc(s: &str) -> String {
     out
 }
 
+/// Convert a note frequency in Hz to a Game Boy Channel 2 (pulse) 11-bit period register value.
+/// Formula: `f = 131072 / (2048 - x)` -> `x = 2048 - round(131072 / f)`. Returns `0` for rests.
+pub fn freq_to_gb_pulse_period(freq_hz: u16) -> u16 {
+    if freq_hz == 0 {
+        return 0;
+    }
+    let mut f = freq_hz as f64;
+    while f < 65.0 {
+        f *= 2.0;
+    }
+    let raw = (2048.0 - (131_072.0 / f)).round();
+    raw.clamp(1.0, 2047.0) as u16
+}
+
+/// Convert a note frequency in Hz to a Game Boy Channel 3 (wave) 11-bit period register value.
+/// Formula: `f = 65536 / (2048 - x)` -> `x = 2048 - round(65536 / f)`. Returns `0` for rests.
+pub fn freq_to_gb_wave_period(freq_hz: u16) -> u16 {
+    if freq_hz == 0 {
+        return 0;
+    }
+    let mut f = freq_hz as f64;
+    while f < 33.0 {
+        f *= 2.0;
+    }
+    let raw = (2048.0 - (65_536.0 / f)).round();
+    raw.clamp(1.0, 2047.0) as u16
+}
+
 /// Emit a complete GBDK-2020 C project (`retro_hal_gb.c`, `game_data.h`, `main.c`)
 /// for Game Boy (`gb`), Game Boy Color (`gbc`), Master System (`sms`), or Game Gear (`gg`).
 pub fn emit_gbdk_c_project(
@@ -125,9 +153,14 @@ pub fn emit_gbdk_c_project(
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     fs::write(dir.join("retro_hal_gb.c"), RETRO_HAL_GB_C).context("writing retro_hal_gb.c")?;
 
-    // Encode up to 128 BG tiles (0x00..0x7F: includes ASCII font 0x20..0x5F + map tiles)
-    // and up to 128 Sprite tiles (loaded at tile 128..255 on GB/GBC so BG & Sprites never collide).
-    let bg_tile_count: usize = 128;
+    // Encode BG tiles up to the highest non-zero tile (at least 0x60 so ASCII 0x20..0x5F is always present)
+    // and up to 128 Sprite tiles (loaded at tile 0..127 on GB/GBC; BG 0..127 lives at 0x9000, leaving 128..255 free).
+    let mut bg_tile_count: usize = 0x60;
+    for t in 0x60..128usize {
+        if ir.chr_rom[t * 16..(t + 1) * 16].iter().any(|&b| b != 0) {
+            bg_tile_count = t + 1;
+        }
+    }
     let mut max_spr_tile: usize = 16;
     for a in &ir.actors {
         let end = (a.sprite_tile as usize) + if a.is_16x16 { 4 } else { 1 };
@@ -280,10 +313,122 @@ pub fn emit_gbdk_c_project(
     for idx in 0..room_count {
         let _ = write!(hdr, " RETRO_ROOM_{idx}_SPAWN_COUNT,");
     }
+    hdr.push_str(" };\n");
+    hdr.push_str("static const int8_t RETRO_ROOM_MUSIC[RETRO_ROOM_COUNT] = {");
+    for r in &ir.rooms {
+        let _ = write!(hdr, " {},", r.music_index);
+    }
     hdr.push_str(" };\n\n");
 
+    // Compact 2-channel Game Boy music sequencer tables (Channel 2 pulse lead + Channel 3 wave bass)
+    // Each note is stored as 2 bytes: { lut_index, exact_frames } so multi-tempo soundtracks stay
+    // 100% rhythm-accurate with zero duration quantization drift.
+    let mut lead_lut: Vec<u16> = vec![0];
+    let mut bass_lut: Vec<u16> = vec![0];
+    for track in &ir.music {
+        for n in &track.lead {
+            let p = freq_to_gb_pulse_period(n.freq_hz);
+            if !lead_lut.contains(&p) && lead_lut.len() < 255 {
+                lead_lut.push(p);
+            }
+        }
+        for n in &track.bass {
+            let p = freq_to_gb_wave_period(n.freq_hz);
+            if !bass_lut.contains(&p) && bass_lut.len() < 255 {
+                bass_lut.push(p);
+            }
+        }
+    }
+    let lut_to_idx = |lut: &[u16], period: u16| -> u8 {
+        if period == 0 {
+            return 0;
+        }
+        lut.iter()
+            .enumerate()
+            .skip(1)
+            .min_by_key(|(_, &p)| (p as i32 - period as i32).abs())
+            .map(|(i, _)| i as u8)
+            .unwrap_or(0)
+    };
+    let music_count = ir.music.len();
+    let _ = writeln!(hdr, "#define RETRO_MUSIC_COUNT {music_count}");
+    let _ = write!(hdr, "static const uint16_t RETRO_LEAD_LUT[{}] = {{", lead_lut.len());
+    for p in &lead_lut {
+        let _ = write!(hdr, " {p},");
+    }
+    let _ = write!(hdr, " }};\nstatic const uint16_t RETRO_BASS_LUT[{}] = {{", bass_lut.len());
+    for p in &bass_lut {
+        let _ = write!(hdr, " {p},");
+    }
+    hdr.push_str(" };\n");
+    for (idx, track) in ir.music.iter().enumerate() {
+        let _ = write!(hdr, "static const uint8_t RETRO_MUSIC_{idx}_LEAD[] = {{");
+        if track.lead.is_empty() {
+            hdr.push_str(" 0, 1");
+        } else {
+            for n in &track.lead {
+                let ni = lut_to_idx(&lead_lut, freq_to_gb_pulse_period(n.freq_hz));
+                let fr = n.frames.max(1);
+                let _ = write!(hdr, " {ni}, {fr},");
+            }
+        }
+        let _ = write!(hdr, " }};\nstatic const uint8_t RETRO_MUSIC_{idx}_BASS[] = {{");
+        if track.bass.is_empty() {
+            hdr.push_str(" 0, 1");
+        } else {
+            for n in &track.bass {
+                let ni = lut_to_idx(&bass_lut, freq_to_gb_wave_period(n.freq_hz));
+                let fr = n.frames.max(1);
+                let _ = write!(hdr, " {ni}, {fr},");
+            }
+        }
+        hdr.push_str(" };\n");
+    }
+    let music_tbl_len = music_count.max(1);
+    let _ = writeln!(hdr, "static const uint8_t * const RETRO_MUSIC_LEAD[{music_tbl_len}] = {{");
+    if music_count == 0 {
+        hdr.push_str("    0,\n");
+    } else {
+        for i in 0..music_count {
+            let _ = writeln!(hdr, "    RETRO_MUSIC_{i}_LEAD,");
+        }
+    }
+    let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_MUSIC_LEAD_LEN[{music_tbl_len}] = {{");
+    if music_count == 0 {
+        hdr.push_str("    0,\n");
+    } else {
+        for t in &ir.music {
+            let _ = writeln!(hdr, "    {},", t.lead.len().min(127));
+        }
+    }
+    let _ = writeln!(hdr, "}};\nstatic const uint8_t * const RETRO_MUSIC_BASS[{music_tbl_len}] = {{");
+    if music_count == 0 {
+        hdr.push_str("    0,\n");
+    } else {
+        for i in 0..music_count {
+            let _ = writeln!(hdr, "    RETRO_MUSIC_{i}_BASS,");
+        }
+    }
+    let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_MUSIC_BASS_LEN[{music_tbl_len}] = {{");
+    if music_count == 0 {
+        hdr.push_str("    0,\n");
+    } else {
+        for t in &ir.music {
+            let _ = writeln!(hdr, "    {},", t.bass.len().min(127));
+        }
+    }
+    let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_MUSIC_LOOPS[{music_tbl_len}] = {{");
+    if music_count == 0 {
+        hdr.push_str("    0,\n");
+    } else {
+        for t in &ir.music {
+            let _ = writeln!(hdr, "    {},", if t.loop_track { 1 } else { 0 });
+        }
+    }
+    hdr.push_str("};\n\n");
+
     // Menu metadata
-    let (title, subtitle, menu_target, has_crt_intro, has_voice, item0, item1, item_count) =
+    let (title, subtitle, menu_target, title_music, has_crt_intro, has_voice, item0, item1, item_count) =
         if let Some(m) = ir.menus.first() {
             let i0 = m.items.first().map(|(l, _)| c_esc(l)).unwrap_or_else(|| "NEW GAME".to_string());
             let i1 = m.items.get(1).map(|(l, _)| c_esc(l)).unwrap_or_else(|| "CONTINUE".to_string());
@@ -291,6 +436,7 @@ pub fn emit_gbdk_c_project(
                 c_esc(&m.title),
                 c_esc(&m.subtitle),
                 m.target_room,
+                m.music_index,
                 if m.intro == "crt_slam" { 1 } else { 0 },
                 if !m.intro_voice.is_empty() { 1 } else { 0 },
                 i0,
@@ -298,13 +444,36 @@ pub fn emit_gbdk_c_project(
                 m.items.len().min(2),
             )
         } else {
-            (c_esc(&ir.name), "PRESS START".to_string(), 0, 0, 0, "NEW GAME".to_string(), "CONTINUE".to_string(), 0)
+            (c_esc(&ir.name), "PRESS START".to_string(), 0, -1, 0, 0, "NEW GAME".to_string(), "CONTINUE".to_string(), 0)
         };
+    let gameover_music: i8 = ir
+        .gameover_menu
+        .and_then(|idx| ir.menus.get(idx as usize))
+        .map(|m| m.music_index)
+        .unwrap_or(-1);
+    let victory_music: i8 = ir
+        .victory_menu
+        .and_then(|idx| ir.menus.get(idx as usize))
+        .map(|m| m.music_index)
+        .unwrap_or(-1);
+    let battle_music: i8 = ir
+        .music
+        .iter()
+        .position(|t| {
+            let n = t.name.to_ascii_lowercase();
+            n.contains("battle") || n.contains("boss")
+        })
+        .map(|i| i as i8)
+        .unwrap_or(-1);
     let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
     let _ = writeln!(hdr, "#define RETRO_START_INDEX {}", ir.start_index);
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_TARGET_ROOM {menu_target}");
+    let _ = writeln!(hdr, "#define RETRO_MENU_TITLE_MUSIC {title_music}");
+    let _ = writeln!(hdr, "#define RETRO_GAMEOVER_MUSIC {gameover_music}");
+    let _ = writeln!(hdr, "#define RETRO_VICTORY_MUSIC {victory_music}");
+    let _ = writeln!(hdr, "#define RETRO_BATTLE_MUSIC {battle_music}");
     let _ = writeln!(hdr, "#define RETRO_MENU_CRT_INTRO {has_crt_intro}");
     let _ = writeln!(hdr, "#define RETRO_MENU_HAS_VOICE {has_voice}");
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_COUNT {item_count}");
@@ -379,9 +548,49 @@ pub fn emit_gbdk_c_project(
         ""
     };
 
+    // Declarative @Target settings: font / font_size, music_volume, music_duty, dialog_rows
+    let font_setting = target_cfg
+        .and_then(|c| c.get("font").or_else(|| c.get("font_size")))
+        .unwrap_or("normal")
+        .to_ascii_lowercase();
+    let small_font: u8 = if matches!(font_setting.as_str(), "small" | "compact" | "4x6" | "4") {
+        1
+    } else {
+        0
+    };
+    let music_vol: u8 = match target_cfg
+        .and_then(|c| c.get("music_volume"))
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("low") => 5,
+        Some("medium") | Some("med") => 9,
+        Some("high") | Some("loud") => 13,
+        Some(num) => num.parse::<u8>().unwrap_or(9).clamp(1, 15),
+        None => 9,
+    };
+    let music_duty: u8 = match target_cfg
+        .and_then(|c| c.get("music_duty"))
+        .map(|s| s.trim())
+    {
+        Some("12") | Some("12.5") => 0x00,
+        Some("25") => 0x40,
+        Some("75") => 0xC0,
+        _ => 0x80,
+    };
+    let dialog_rows: u8 = target_cfg
+        .and_then(|c| c.get("dialog_rows"))
+        .and_then(|s| s.parse::<u8>().ok())
+        .unwrap_or(4)
+        .clamp(2, 6);
+
     let main_c = format!(
         r#"/* Auto-generated by Vectrune Retro — GBDK-2020 ({display}) */
 #include <stdint.h>
+#define RETRO_GB_SMALL_FONT {small_font}
+#define RETRO_GB_MUSIC_VOL  {music_vol}u
+#define RETRO_GB_MUSIC_DUTY 0x{music_duty:02X}u
+#define RETRO_GB_DIALOG_ROWS {dialog_rows}
 #include "retro_hal_gb.c"
 #include "game_data.h"
 
@@ -396,12 +605,77 @@ static Entity entities[MAX_ENTITIES];
 static uint8_t entity_count = 0;
 static uint8_t current_room = 0;
 static uint8_t cur_map[2560];
+static uint16_t row_offsets[64];
 static uint8_t cur_w = 20, cur_h = 17, cam_x = 0, cam_y = 0, pad_x = 0, pad_y = 1;
 /* 0=title, 1=play, 2=gameover, 3=victory, 4=battle, 5=dialog, 6=menu, 7=cutscene */
 static uint8_t screen_mode = RETRO_START_IS_MENU ? 0 : 1;
 static uint8_t title_phase = 0, title_timer = 0, title_cursor = 0, voice_timer = 0;
-static uint8_t paused = 0, player_hp = 3, invuln = 0, prev_pad = 0, frame_count = 0;
+static volatile uint8_t paused = 0;
+static uint8_t player_hp = 3, invuln = 0, prev_pad = 0, frame_count = 0;
 static uint16_t spawn_x = 16, spawn_y = 64, score = 0;
+static volatile uint8_t music_lock = 0;
+static int8_t current_track = -1;
+static uint8_t lead_idx = 0, lead_left = 1, lead_done = 0;
+static uint8_t bass_idx = 0, bass_left = 1, bass_done = 0;
+
+static void select_music(int8_t track_id) {{
+    if (track_id == current_track && !lead_done) {{
+        return;
+    }}
+    music_lock = 1;
+    current_track = track_id;
+    lead_idx = 0; lead_left = 1; lead_done = 0;
+    bass_idx = 0; bass_left = 1; bass_done = 0;
+    if (track_id < 0 || track_id >= RETRO_MUSIC_COUNT) {{
+        retro_gb_music_lead(0);
+        retro_gb_music_bass(0);
+    }}
+    music_lock = 0;
+}}
+
+static void step_music(void) {{
+    uint8_t t;
+    if (music_lock || paused || current_track < 0 || current_track >= RETRO_MUSIC_COUNT) {{
+        return;
+    }}
+    t = (uint8_t)current_track;
+    if (!lead_done && RETRO_MUSIC_LEAD_LEN[t] > 0) {{
+        if (--lead_left == 0) {{
+            if (lead_idx >= RETRO_MUSIC_LEAD_LEN[t]) {{
+                if (RETRO_MUSIC_LOOPS[t]) {{
+                    lead_idx = 0;
+                }} else {{
+                    retro_gb_music_lead(0);
+                    lead_done = 1;
+                }}
+            }}
+            if (!lead_done) {{
+                const uint8_t *p = &RETRO_MUSIC_LEAD[t][(uint16_t)lead_idx << 1];
+                retro_gb_music_lead(RETRO_LEAD_LUT[p[0]]);
+                lead_left = p[1];
+                ++lead_idx;
+            }}
+        }}
+    }}
+    if (!bass_done && RETRO_MUSIC_BASS_LEN[t] > 0) {{
+        if (--bass_left == 0) {{
+            if (bass_idx >= RETRO_MUSIC_BASS_LEN[t]) {{
+                if (RETRO_MUSIC_LOOPS[t]) {{
+                    bass_idx = 0;
+                }} else {{
+                    retro_gb_music_bass(0);
+                    bass_done = 1;
+                }}
+            }}
+            if (!bass_done) {{
+                const uint8_t *p = &RETRO_MUSIC_BASS[t][(uint16_t)bass_idx << 1];
+                retro_gb_music_bass(RETRO_BASS_LUT[p[0]]);
+                bass_left = p[1];
+                ++bass_idx;
+            }}
+        }}
+    }}
+}}
 
 #if RETRO_HAS_RPG
 static uint16_t rpg_p_hp[4], rpg_p_mhp[4];
@@ -459,6 +733,24 @@ static void draw_actor_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal, u
 
 static void draw_wrapped(uint8_t col, uint8_t start_row, uint8_t max_rows, const char *src) {{
     uint8_t p = 0, row;
+#if RETRO_GB_SMALL_FONT
+    uint8_t max_chars = (uint8_t)((20 - col - 1) << 1);
+    char lb[39];
+    if (max_chars > 38) max_chars = 38;
+    for (row = start_row; row < (uint8_t)(start_row + max_rows) && src[p] != '\0'; ++row) {{
+        uint8_t n = 0, sp = 0, k;
+        while (src[p] == ' ') ++p;
+        while (src[p + n] != '\0' && n < max_chars) {{
+            if (src[p + n] == ' ') sp = n;
+            ++n;
+        }}
+        if (src[p + n] != '\0' && sp > 8) n = sp;
+        for (k = 0; k < n; ++k) lb[k] = src[p + k];
+        lb[n] = '\0';
+        p = (uint8_t)(p + n);
+        retro_gb_print_small(col, row, lb);
+    }}
+#else
     char lb[19];
     for (row = start_row; row < (uint8_t)(start_row + max_rows) && src[p] != '\0'; ++row) {{
         uint8_t n = 0, sp = 0, k;
@@ -473,34 +765,46 @@ static void draw_wrapped(uint8_t col, uint8_t start_row, uint8_t max_rows, const
         p = (uint8_t)(p + n);
         retro_gb_print_text(col, row, lb);
     }}
+#endif
 }}
 
 static uint8_t tile_flags_at(uint16_t px, uint16_t py) {{
-    uint16_t tx = px >> 3, ty = py >> 3;
+    uint8_t tx = (uint8_t)(px >> 3), ty = (uint8_t)(py >> 3);
     uint8_t t;
-    if (tx >= cur_w || ty >= cur_h) return COLL_SOLID;
-    t = cur_map[ty * (uint16_t)cur_w + tx];
+    if (tx >= cur_w || ty >= cur_h || ty >= 64) return COLL_SOLID;
+    t = cur_map[row_offsets[ty] + tx];
     return (t < 128) ? RETRO_TILE_FLAGS[t] : 0;
 }}
 
 static void draw_viewport(void) {{
     uint8_t sy, sx;
-    uint8_t row_buf[20];
-    for (sy = 1; sy < 18; ++sy) {{
-        for (sx = 0; sx < 20; ++sx) {{
-            if (sx >= pad_x && sy >= pad_y) {{
-                uint8_t mx = (uint8_t)(cam_x + (sx - pad_x));
+    if (pad_x == 0 && pad_y == 1 && (uint8_t)(cam_x + 20) <= cur_w && (uint8_t)(cam_y + 17) <= cur_h) {{
+        /* Fast path for scrolling rooms: zero multiplies and zero row buffer copies */
+        uint16_t off = row_offsets[cam_y] + cam_x;
+        for (sy = 1; sy < 18; ++sy) {{
+            set_bkg_tiles(0, sy, 20, 1, &cur_map[off]);
+            off += cur_w;
+        }}
+        return;
+    }}
+    {{
+        uint8_t row_buf[20];
+        for (sy = 1; sy < 18; ++sy) {{
+            if (sy >= pad_y && (uint8_t)(cam_y + (sy - pad_y)) < cur_h) {{
                 uint8_t my = (uint8_t)(cam_y + (sy - pad_y));
-                if (mx < cur_w && my < cur_h) {{
-                    row_buf[sx] = cur_map[(uint16_t)my * (uint16_t)cur_w + mx];
-                }} else {{
-                    row_buf[sx] = 0;
+                uint16_t roff = row_offsets[my];
+                for (sx = 0; sx < 20; ++sx) {{
+                    if (sx >= pad_x && (uint8_t)(cam_x + (sx - pad_x)) < cur_w) {{
+                        row_buf[sx] = cur_map[roff + (uint8_t)(cam_x + (sx - pad_x))];
+                    }} else {{
+                        row_buf[sx] = 0;
+                    }}
                 }}
             }} else {{
-                row_buf[sx] = 0;
+                for (sx = 0; sx < 20; ++sx) row_buf[sx] = 0;
             }}
+            set_bkg_tiles(0, sy, 20, 1, row_buf);
         }}
-        set_bkg_tiles(0, sy, 20, 1, row_buf);
     }}
 }}
 
@@ -524,9 +828,14 @@ static void update_camera_for(uint16_t px, uint16_t py, uint8_t force_draw) {{
 
 static void load_room_map(uint8_t rid) {{
     const uint8_t *rle = RETRO_ROOM_MAPS[rid];
-    uint16_t idx = 0, total;
+    uint16_t idx = 0, total, roff = 0;
+    uint8_t r;
     cur_w = RETRO_ROOM_W[rid];
     cur_h = RETRO_ROOM_H[rid];
+    for (r = 0; r < cur_h && r < 64; ++r) {{
+        row_offsets[r] = roff;
+        roff += cur_w;
+    }}
     pad_x = (cur_w < 20) ? (uint8_t)((20 - cur_w) >> 1) : 0;
     pad_y = (cur_h < 17) ? (uint8_t)(1 + ((17 - cur_h) >> 1)) : 1;
     total = (uint16_t)cur_w * (uint16_t)cur_h;
@@ -598,16 +907,19 @@ static void load_menu(void) {{
     title_cursor = 0;
     if (RETRO_MENU_CRT_INTRO) {{
         title_phase = 0; title_timer = 0;
+        select_music(-1);
         retro_gb_sfx(0);
         draw_title_stage(0);
     }} else {{
         title_phase = 3;
+        select_music(RETRO_MENU_TITLE_MUSIC);
         draw_title_stage(3);
     }}
 }}
 
 static void load_end_screen(uint8_t mode, const char *title) {{
     screen_mode = mode;
+    select_music((mode == 3) ? RETRO_VICTORY_MUSIC : RETRO_GAMEOVER_MUSIC);
     retro_gb_clear_screen();
     retro_gb_oam_begin();
     retro_gb_oam_end();
@@ -669,6 +981,7 @@ static uint8_t rpg_actor_visible(uint8_t actor_def) {{
 static void rpg_restore_room_view(void) {{
     uint8_t i;
     screen_mode = 1;
+    select_music(RETRO_ROOM_MUSIC[current_room]);
     for (i = 0; i < entity_count; ++i) entities[i].active = rpg_actor_visible(entities[i].def);
     draw_viewport();
     draw_hud();
@@ -678,6 +991,7 @@ static void rpg_draw_cutscene(void) {{
     char hdr[12];
     const RetroRpgScenePanel *p = &RETRO_RPG_OPENING[rpg_cs_idx];
     retro_gb_clear_screen();
+    retro_gb_small_reset();
     hdr[0]='S'; hdr[1]='C'; hdr[2]='E'; hdr[3]='N'; hdr[4]='E'; hdr[5]=' ';
     hdr[6]=(char)('1'+rpg_cs_idx); hdr[7]='/'; hdr[8]=(char)('0'+RETRO_RPG_OPENING_COUNT); hdr[9]='\0';
     retro_gb_print_text(1, 0, hdr);
@@ -701,9 +1015,11 @@ static void rpg_start_opening(void) {{
 
 static void rpg_draw_dialog_box(const char *src, uint8_t page, uint8_t total) {{
     uint8_t r;
+    uint8_t top = (uint8_t)(15 - RETRO_GB_DIALOG_ROWS);
     char pb[9];
-    for (r = 11; r < 18; ++r) retro_gb_print_text(0, r, (r == 11 || r == 17) ? "====================" : "                    ");
-    draw_wrapped(1, 12, 4, src);
+    retro_gb_small_reset();
+    for (r = top; r < 18; ++r) retro_gb_print_text(0, r, (r == top || r == 17) ? "====================" : "                    ");
+    draw_wrapped(1, (uint8_t)(top + 1), RETRO_GB_DIALOG_ROWS, src);
     pb[0]='['; pb[1]='A'; pb[2]=']'; pb[3]=' ';
     if (total > 1) {{ pb[4]=(char)('1'+(page%9)); pb[5]='/'; pb[6]=(char)('0'+(total%10)); pb[7]='\0'; }}
     else {{ pb[4]='O'; pb[5]='K'; pb[6]='\0'; }}
@@ -875,6 +1191,7 @@ static void rpg_start_battle(int16_t eidx) {{
     rpg_battle_over = 0; rpg_en_atb = 0; rpg_active_p = -1; rpg_b_cmd = 0; rpg_hit_flash = 0;
     for (p = 0; p < 4; ++p) {{ rpg_p_atb[p] = (uint8_t)(16 + p * 8); rpg_p_def[p] = 0; }}
     screen_mode = 4;
+    if (RETRO_BATTLE_MUSIC >= 0) select_music(RETRO_BATTLE_MUSIC);
     rpg_set_bmsg(RETRO_RPG_ENEMIES[eidx].boss ? "BOSS BATTLE!" : "FOE APPROACHES!");
     retro_gb_sfx(2);
     rpg_draw_battle();
@@ -988,6 +1305,7 @@ static void load_room(uint8_t room_id) {{
     const RetroSpawn *sp;
     uint16_t px = 16, py = 16;
     current_room = (room_id < RETRO_ROOM_COUNT) ? room_id : 0;
+    select_music(RETRO_ROOM_MUSIC[current_room]);
     screen_mode = 1;
     load_room_map(current_room);
     for (i = 0; i < MAX_ENTITIES; ++i) entities[i].active = 0;
@@ -1088,39 +1406,46 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             }}
 #endif
         }}
+        if (def->behavior != BEHAV_PLATFORMER_PLAYER && def->behavior != BEHAV_TOPDOWN_PLAYER) {{
+            continue;
+        }}
         if (tile_flags_at(entities[i].x + 3, entities[i].y + 4) & COLL_HAZARD) {{
 {rules_hazard_c}        }}
-        for (j = 0; j < entity_count; ++j) {{
-            const RetroActorDef *odef;
-            if (i == j || !entities[j].active) continue;
-            odef = &RETRO_ACTOR_DEFS[entities[j].def];
-            if (entities[i].x < entities[j].x + odef->hitbox_w &&
-                entities[i].x + def->hitbox_w > entities[j].x &&
-                entities[i].y < entities[j].y + odef->hitbox_h &&
-                entities[i].y + def->hitbox_h > entities[j].y) {{
+        {{
+            uint16_t ex = entities[i].x, ey = entities[i].y;
+            uint16_t ex2 = ex + def->hitbox_w, ey2 = ey + def->hitbox_h;
+            for (j = 0; j < entity_count; ++j) {{
+                const RetroActorDef *odef;
+                if (i == j || !entities[j].active) continue;
+                odef = &RETRO_ACTOR_DEFS[entities[j].def];
+                if (ex < entities[j].x + odef->hitbox_w &&
+                    ex2 > entities[j].x &&
+                    ey < entities[j].y + odef->hitbox_h &&
+                    ey2 > entities[j].y) {{
 {rules_actor_c}
 #if RETRO_HAS_RPG
-                if (def->behavior == BEHAV_TOPDOWN_PLAYER && rpg_warp_cd == 0) {{
-                    uint8_t wi;
-                    for (wi = 0; wi < RETRO_RPG_WARP_COUNT; ++wi) {{
-                        if (RETRO_RPG_WARPS[wi].actor_def == entities[j].def) {{
-                            uint8_t tgt = RETRO_RPG_WARPS[wi].target_room;
-                            uint16_t dx = (uint16_t)RETRO_RPG_WARPS[wi].dest_x << 3;
-                            uint16_t dy = (uint16_t)RETRO_RPG_WARPS[wi].dest_y << 3;
-                            rpg_warp_cd = 20; rpg_steps = 0;
-                            load_room(tgt);
-                            for (i = 0; i < entity_count; ++i) {{
-                                if (entities[i].active && RETRO_ACTOR_DEFS[entities[i].def].behavior == BEHAV_TOPDOWN_PLAYER) {{
-                                    entities[i].x = dx; entities[i].y = dy;
-                                    update_camera_for(dx, dy, 1);
-                                    break;
+                    if (def->behavior == BEHAV_TOPDOWN_PLAYER && rpg_warp_cd == 0) {{
+                        uint8_t wi;
+                        for (wi = 0; wi < RETRO_RPG_WARP_COUNT; ++wi) {{
+                            if (RETRO_RPG_WARPS[wi].actor_def == entities[j].def) {{
+                                uint8_t tgt = RETRO_RPG_WARPS[wi].target_room;
+                                uint16_t dx = (uint16_t)RETRO_RPG_WARPS[wi].dest_x << 3;
+                                uint16_t dy = (uint16_t)RETRO_RPG_WARPS[wi].dest_y << 3;
+                                rpg_warp_cd = 20; rpg_steps = 0;
+                                load_room(tgt);
+                                for (i = 0; i < entity_count; ++i) {{
+                                    if (entities[i].active && RETRO_ACTOR_DEFS[entities[i].def].behavior == BEHAV_TOPDOWN_PLAYER) {{
+                                        entities[i].x = dx; entities[i].y = dy;
+                                        update_camera_for(dx, dy, 1);
+                                        break;
+                                    }}
                                 }}
+                                return;
                             }}
-                            return;
                         }}
                     }}
-                }}
 #endif
+                }}
             }}
         }}
     }}
@@ -1148,6 +1473,7 @@ void main(void) {{
     }}
 #endif
     retro_gb_init();
+    add_VBL(step_music);
 #if RETRO_HAS_RPG
     rpg_init_party();
 #endif
@@ -1195,7 +1521,7 @@ void main(void) {{
                 ++title_timer;
                 if (title_phase == 0 && title_timer >= 14) {{ title_phase = 1; title_timer = 0; retro_gb_sfx(2); draw_title_stage(1); }}
                 else if (title_phase == 1 && title_timer >= 12) {{ title_phase = 2; title_timer = 0; if (RETRO_MENU_HAS_VOICE) voice_timer = 26; else retro_gb_sfx(2); draw_title_stage(2); }}
-                else if (title_phase == 2 && title_timer >= 28) {{ title_phase = 3; title_timer = 0; draw_title_stage(3); }}
+                else if (title_phase == 2 && title_timer >= 28) {{ title_phase = 3; title_timer = 0; select_music(RETRO_MENU_TITLE_MUSIC); draw_title_stage(3); }}
             }} else {{
                 if (RETRO_MENU_ITEM_COUNT >= 2 && (pressed & (J_UP | J_DOWN | J_SELECT))) {{
                     title_cursor = (uint8_t)(!title_cursor); retro_gb_sfx(0); draw_title_stage(3);
@@ -1223,7 +1549,11 @@ void main(void) {{
             if (!paused && (pressed & J_START)) {{ screen_mode = 6; retro_gb_sfx(0); rpg_draw_menu(); }}
             else
 #endif
-            if (pressed & J_SELECT) {{ paused = (uint8_t)(!paused); draw_hud(); }}
+            if (pressed & J_SELECT) {{
+                paused = (uint8_t)(!paused);
+                if (paused) {{ retro_gb_music_lead(0); retro_gb_music_bass(0); }}
+                draw_hud();
+            }}
             else if (!paused) step_gameplay(pad, pressed);
         }}
         wait_vbl_done();
@@ -1333,5 +1663,15 @@ mod tests {
         assert_eq!(tile[1], 0x80);
         assert_eq!(tile[2], 0x00);
         assert_eq!(tile[3], 0x80);
+    }
+
+    #[test]
+    fn gb_period_conversion_matches_hardware_formulas() {
+        assert_eq!(freq_to_gb_pulse_period(0), 0);
+        assert_eq!(freq_to_gb_wave_period(0), 0);
+        // A4 = 440 Hz: pulse = 2048 - round(131072 / 440) = 2048 - 298 = 1750
+        assert_eq!(freq_to_gb_pulse_period(440), 1750);
+        // E2 = 82 Hz: wave = 2048 - round(65536 / 82) = 2048 - 799 = 1249
+        assert_eq!(freq_to_gb_wave_period(82), 1249);
     }
 }

@@ -1,0 +1,41 @@
+#!RUNE
+
+@Hud/rpg_hud
+position = top
+font = retro_8x8
+slots:
+    left = "YAK BOY"
+    center = "CANADA"
+    right = "ST:MENU"
+
+@Cutscene/opening
+music = title_theme
+next = yak_room
+scenes:
+    "messy_room | SOUTH VANCOUVER, 1996. ROCKER YAK CHILLS IN HIS GLORIOUSLY MESSY ROOM... | BOOMBOX CRANKED. PIZZA STACKED. THE 4 LOST YAKBOY FLOPPIES SAFE."
+    "trouble_descends | SUDDENLY, DARK CLOUDS ROLL IN! MEGA-CLEAN CORP DESCENDS FROM ABOVE! | THE REBOOTER BEAM VACUUMS HIS BOOMBOX AND ALL 4 LOST FLOPPIES!"
+    "yak_closeup | YAK BOY STARES AT HIS SUDDENLY SPOTLESS FLOOR... | '...HEH. MOO. YAK YAK!!'"
+
+@Menu/title
+title = "YAK BOY"
+subtitle = "THE NEXT FRONTIER"
+intro = crt_slam
+intro_voice = "YAK BOY!"
+music = title_theme
+items:
+    "START" -> opening
+    "LOAD" -> load
+
+@Menu/gameover
+title = "GAME OVER"
+subtitle = "CANADA WAS SANITIZED"
+music = gameover_theme
+items:
+    "TRY AGAIN" -> yak_room
+
+@Menu/victory
+title = "THE NEXT FRONTIER SAVED!"
+subtitle = "ALL 4 LEGENDS RESTORED! ...HEH. MOO!"
+music = victory_theme
+items:
+    "PLAY AGAIN" -> yak_room

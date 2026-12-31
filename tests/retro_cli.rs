@@ -599,6 +599,25 @@ fn retro_emulators_status_and_install_gate() {
         assert!(inst_out.contains("Package manager"), "{inst_out}");
         assert!(inst_out.contains("Cancelled. Nothing was installed."), "{inst_out}");
     }
+
+    // Verify `emulators install ares` shows package manager & homepage (including winget on Windows) and respects No gate.
+    let install_ares = vectrune_cmd()
+        .env("PATH", "")
+        .args(["retro", "emulators", "install", "ares"])
+        .write_stdin("n\n")
+        .output()
+        .unwrap();
+    assert!(
+        install_ares.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&install_ares.stderr)
+    );
+    let ares_out = String::from_utf8_lossy(&install_ares.stdout);
+    if !ares_out.contains("is already installed") {
+        assert!(ares_out.contains("https://ares-emu.net"), "{ares_out}");
+        assert!(ares_out.contains("Package manager"), "{ares_out}");
+        assert!(ares_out.contains("Cancelled. Nothing was installed."), "{ares_out}");
+    }
 }
 
 #[test]

@@ -1,0 +1,202 @@
+#!RUNE
+
+# --- Items ---
+@Item/pizza_slice
+name = "PIZZA"
+kind = heal_hp
+power = 42
+price = 25
+qty = 3
+
+@Item/surge_soda
+name = "FIZZ SODA"
+kind = heal_mp
+power = 18
+price = 35
+qty = 2
+
+@Item/duct_tape
+name = "DUCT TAPE"
+kind = revive
+power = 35
+price = 60
+qty = 1
+
+@Item/poutine_box
+name = "POUTINE BOX"
+kind = heal_hp
+power = 95
+price = 75
+qty = 0
+
+@Item/sleeping_bag
+name = "SLEEPING BAG"
+kind = camp
+power = 60
+price = 45
+qty = 1
+
+@Item/camp_tent
+name = "90S TENT"
+kind = camp
+power = 999
+price = 110
+qty = 0
+
+# --- Job-Geared Weapons, Armor & Accessories (All 12 Jobs Have Early + Late Upgrades!) ---
+@Item/flying_v
+name = "FLYING-V AXE"
+kind = weapon
+price = 90
+atk = 7
+spd = 1
+jobs = [metalhead, garage_rocker, slacker]
+
+@Item/maple_deck
+name = "PRO SKATE DECK"
+kind = weapon
+price = 85
+atk = 6
+spd = 6
+jobs = [skater, bmx_rider, slacker]
+
+@Item/golden_spatula
+name = "PIZZA PEEL"
+kind = weapon
+price = 75
+atk = 5
+def = 2
+mp = 10
+jobs = [snack_mancer, trash_diver, slacker]
+
+@Item/modem_wand
+name = "56K MODEM ROD"
+kind = weapon
+price = 115
+atk = 7
+mp = 14
+spd = 2
+jobs = [dial_up_hacker, mall_goth, synth_voyager, snack_mancer]
+
+@Item/varsity_bat
+name = "VARSITY STICK"
+kind = weapon
+price = 140
+atk = 10
+hp = 14
+spd = 2
+jobs = [varsity_ram, lumber_punk, metalhead, bmx_rider, skater]
+
+@Item/neon_keytar
+name = "NEON KEYTAR"
+kind = weapon
+price = 220
+atk = 13
+mp = 18
+spd = 5
+jobs = [synth_voyager, garage_rocker, mall_goth, dial_up_hacker, snack_mancer, trash_diver]
+
+@Item/lumber_axe
+name = "MAPLE SHREDDER"
+kind = weapon
+price = 240
+atk = 16
+hp = 20
+def = 4
+jobs = [lumber_punk, metalhead, varsity_ram, bmx_rider, skater]
+
+@Item/plaid_flannel
+name = "PLAID FLANNEL"
+kind = armor
+price = 70
+def = 5
+hp = 12
+jobs = [slacker, lumber_punk, garage_rocker, metalhead, snack_mancer, trash_diver]
+
+@Item/studded_jacket
+name = "STUDDED JACKET"
+kind = armor
+price = 135
+def = 8
+atk = 3
+hp = 16
+jobs = [metalhead, mall_goth, skater, bmx_rider, garage_rocker, varsity_ram]
+
+@Item/varsity_coat
+name = "VARSITY COAT"
+kind = armor
+price = 185
+def = 11
+hp = 26
+jobs = [varsity_ram, lumber_punk, snack_mancer, metalhead, slacker]
+
+@Item/cyber_parka
+name = "90S CYBER PARKA"
+kind = armor
+price = 210
+def = 10
+mp = 16
+spd = 4
+jobs = [dial_up_hacker, synth_voyager, trash_diver, mall_goth, skater, bmx_rider, garage_rocker]
+
+@Item/walkman_belt
+name = "WALKMAN CLIP"
+kind = accessory
+price = 85
+def = 2
+spd = 4
+mp = 8
+
+@Item/cassette_charm
+name = "MIXTAPE CHARM"
+kind = accessory
+price = 155
+atk = 4
+def = 4
+hp = 18
+mp = 10
+
+# --- Shops (Items, Sleeping Bags, Tents & Job-Geared Equipment!) ---
+@Shop/south_van_items
+name = "REWIND SNACK & CAMP SHOP"
+items = [pizza_slice, surge_soda, duct_tape, sleeping_bag, camp_tent, plaid_flannel]
+
+@Shop/south_van_gear
+name = "SOUTH VAN 90S GEAR SHOP"
+items = [flying_v, maple_deck, golden_spatula, plaid_flannel, walkman_belt]
+
+@Shop/kamloops_outfitter
+name = "KAMLOOPS HWY 1 OUTFITTER"
+items = [pizza_slice, surge_soda, duct_tape, sleeping_bag, camp_tent, poutine_box, modem_wand, varsity_bat, studded_jacket]
+
+@Shop/toronto_gear
+name = "QUEEN ST. PRO GEAR & SYNTH"
+items = [poutine_box, duct_tape, camp_tent, neon_keytar, lumber_axe, varsity_coat, cyber_parka, cassette_charm]
+
+@Item/floppy_1
+name = "YAKBOY 1"
+kind = key
+adventure = yakboy_1
+power = 0
+qty = 0
+
+@Item/floppy_2
+name = "YAKBOY 2"
+kind = key
+adventure = yakboy_2
+power = 0
+qty = 0
+
+@Item/floppy_3
+name = "YAKBOY 3"
+kind = key
+adventure = yakboy_3
+power = 0
+qty = 0
+
+@Item/floppy_4
+name = "YAKBOY 4"
+kind = key
+adventure = yakboy_4
+power = 0
+qty = 0

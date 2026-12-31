@@ -1,0 +1,146 @@
+#!RUNE
+
+# --- Mixtape Jobs (Balanced Archetypes: Primary Job + Secondary Command) ---
+@Job/slacker
+name = "SLACKER"
+command = "CHILL"
+unlocked = true
+hp = 6
+mp = 4
+atk = 2
+def = 2
+spd = 2
+skills = [whatever, couch_nap]
+accent = "#73eff7"
+
+@Job/metalhead
+name = "METALHEAD"
+command = "MOSH"
+unlocked = false
+hp = 16
+mp = -2
+atk = 7
+def = 5
+spd = 0
+skills = [headbang, power_chord]
+accent = "#ff4d6d"
+
+@Job/snack_mancer
+name = "SNACKMANCR"
+command = "SNACK"
+unlocked = false
+hp = 4
+mp = 14
+atk = 0
+def = 3
+spd = 2
+skills = [hot_slice, fizz_surge, extra_napkins]
+accent = "#4ae396"
+
+@Job/skater
+name = "SKATER"
+command = "SKATE"
+unlocked = false
+hp = 2
+mp = 2
+atk = 4
+def = 1
+spd = 8
+skills = [kickflip, swipe]
+accent = "#ffcd75"
+
+@Job/mall_goth
+name = "MALL-GOTH"
+command = "ANGST"
+unlocked = false
+hp = -4
+mp = 18
+atk = 8
+def = 0
+spd = 3
+skills = [static_zap, burnout]
+accent = "#b8a8ff"
+
+@Job/lumber_punk
+name = "LUMBERPUNK"
+command = "CHOP"
+unlocked = false
+hp = 22
+mp = 4
+atk = 6
+def = 8
+spd = -1
+skills = [maple_slam, flannel_up]
+accent = "#e84a5f"
+
+@Job/synth_voyager
+name = "SYNTH-WAVE"
+command = "SYNTH"
+unlocked = false
+hp = 4
+mp = 16
+atk = 6
+def = 2
+spd = 6
+skills = [neon_laser, tape_rewind]
+accent = "#54f4ff"
+
+@Job/garage_rocker
+name = "ROCKER"
+command = "RIFF"
+unlocked = false
+hp = 6
+mp = 10
+atk = 4
+def = 2
+spd = 5
+skills = [fast_riff, power_chord]
+accent = "#ff9248"
+
+@Job/dial_up_hacker
+name = "56K HACKER"
+command = "MODEM"
+unlocked = false
+hp = 2
+mp = 14
+atk = 5
+def = 2
+spd = 5
+skills = [lag_56k, static_zap]
+accent = "#38bdf8"
+
+@Job/varsity_ram
+name = "VARSITY"
+command = "RAM"
+unlocked = false
+hp = 14
+mp = -2
+atk = 9
+def = 3
+spd = 3
+skills = [shoulder_check, stampede]
+accent = "#f59e0b"
+
+@Job/bmx_rider
+name = "BMX RIDER"
+command = "BMX"
+unlocked = false
+hp = 6
+mp = 2
+atk = 6
+def = 1
+spd = 7
+skills = [big_air, tailwhip]
+accent = "#22d3ee"
+
+@Job/trash_diver
+name = "TRASH-DIVR"
+command = "TRASH"
+unlocked = false
+hp = 12
+mp = 10
+atk = 4
+def = 5
+spd = 3
+skills = [junk_toss, copycat_moo]
+accent = "#a3e635"

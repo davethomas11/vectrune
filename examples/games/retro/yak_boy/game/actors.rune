@@ -1,0 +1,673 @@
+#!RUNE
+
+# --- Actors ---
+@Actor/player
+sprite = yak/idle
+animation = yak_walk
+behavior = topdown_player
+hitbox = [7, 7]
+speed = 2
+hp = 52
+max_instances = 1
+
+@Actor/npc_tv
+sprite = crt_tv
+behavior = npc
+hitbox = [8, 8]
+dialog = tv_legends
+max_instances = 1
+
+@Actor/npc_gordy
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = gordy_join
+hide_if_flag = gordy_joined
+max_instances = 1
+
+@Actor/npc_mina
+sprite = mina
+behavior = npc
+hitbox = [8, 8]
+dialog = mina_join
+hide_if_flag = mina_joined
+max_instances = 1
+
+@Actor/npc_dex
+sprite = dex
+behavior = npc
+hitbox = [8, 8]
+dialog = dex_join
+hide_if_flag = dex_joined
+max_instances = 1
+
+@Actor/pizza_station
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = pizza_heal
+max_instances = 1
+
+@Actor/tape_metal
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_metalhead
+hide_if_flag = got_metalhead
+max_instances = 1
+
+@Actor/tape_skate
+sprite = walkman
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_skater
+hide_if_flag = got_skater
+max_instances = 1
+
+@Actor/tape_goth
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_mallgoth
+hide_if_flag = got_mallgoth
+max_instances = 1
+
+@Actor/boss_roomba
+sprite = roomba_boss
+behavior = npc
+hitbox = [8, 8]
+dialog = boss_intro
+hide_if_flag = floppy_1_found
+max_instances = 1
+
+@Actor/warp_to_overworld
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = south_vancouver
+warp_x = 8
+warp_y = 4
+requires_flag = gordy_joined
+max_instances = 1
+
+@Actor/room_door_locked
+sprite = warp_pad
+behavior = npc
+hitbox = [8, 8]
+dialog = room_door_wait
+hide_if_flag = gordy_joined
+max_instances = 1
+
+@Actor/warp_to_room
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = yak_room
+warp_x = 9
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_to_alley
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = rewind_alley
+warp_x = 9
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_alley_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = south_vancouver
+warp_x = 24
+warp_y = 4
+max_instances = 1
+
+@Actor/warp_to_drains
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = storm_drains
+warp_x = 10
+warp_y = 21
+max_instances = 1
+
+@Actor/warp_drains_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = south_vancouver
+warp_x = 30
+warp_y = 17
+max_instances = 1
+
+@Actor/warp_to_outskirts
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_vancouver
+warp_x = 3
+warp_y = 8
+max_instances = 1
+
+@Actor/warp_to_hoofdale
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = south_vancouver
+warp_x = 35
+warp_y = 8
+max_instances = 1
+
+@Actor/warp_to_mall
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = dead_mall
+warp_x = 11
+warp_y = 10
+max_instances = 1
+
+@Actor/warp_mall_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_vancouver
+warp_x = 16
+warp_y = 4
+max_instances = 1
+
+@Actor/warp_to_woods
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = radio_woods
+warp_x = 4
+warp_y = 6
+max_instances = 1
+
+@Actor/warp_woods_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_vancouver
+warp_x = 35
+warp_y = 10
+max_instances = 1
+
+@Actor/tape_bmx_pick
+sprite = stereo
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_bmx
+hide_if_flag = got_bmx
+max_instances = 1
+
+@Actor/tape_varsity_pick
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_varsity
+hide_if_flag = got_varsity
+max_instances = 1
+
+@Actor/tape_trash_pick
+sprite = mixtape
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_trash
+hide_if_flag = got_trash
+max_instances = 1
+
+@Actor/pretzel_stand
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = pretzel_heal
+max_instances = 1
+
+@Actor/npc_arcade_kid
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = mall_arcade_kid
+max_instances = 1
+
+@Actor/npc_yak_elder
+sprite = yak/idle
+behavior = npc
+hitbox = [8, 8]
+dialog = wild_yak_elder
+max_instances = 1
+
+@Actor/boss_mall_cop
+sprite = mall_cop
+behavior = npc
+hitbox = [8, 8]
+dialog = mall_cop_intro
+hide_if_flag = mall_cleared
+max_instances = 1
+
+@Actor/boss_hoa_dozer
+sprite = hoa_dozer
+behavior = npc
+hitbox = [8, 8]
+dialog = hoa_dozer_intro
+hide_if_flag = hoa_cleared
+max_instances = 1
+
+@Actor/npc_minivan
+sprite = minivan
+behavior = npc
+hitbox = [8, 8]
+dialog = minivan_act2
+max_instances = 1
+
+@Actor/warp_frontier_back
+sprite = minivan
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_vancouver
+warp_x = 20
+warp_y = 15
+max_instances = 1
+
+@Actor/warp_to_canada
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = canada_overworld
+warp_x = 8
+warp_y = 20
+requires_flag = mina_joined
+max_instances = 1
+
+@Actor/warp_canada_gvan
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_vancouver
+warp_x = 34
+warp_y = 15
+max_instances = 1
+
+@Actor/warp_to_kamloops
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = kamloops
+warp_x = 10
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_kamloops_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = canada_overworld
+warp_x = 12
+warp_y = 20
+max_instances = 1
+
+@Actor/warp_to_shuswap
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = shuswap_lake
+warp_x = 10
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_shuswap_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = canada_overworld
+warp_x = 25
+warp_y = 20
+max_instances = 1
+
+@Actor/warp_to_winnipeg
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = winnipeg
+warp_x = 10
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_winnipeg_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = canada_overworld
+warp_x = 44
+warp_y = 24
+max_instances = 1
+
+@Actor/warp_to_gtoronto
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_toronto
+warp_x = 3
+warp_y = 8
+max_instances = 1
+
+@Actor/warp_gtoronto_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = canada_overworld
+warp_x = 52
+warp_y = 24
+max_instances = 1
+
+@Actor/warp_to_dtoronto
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = downtown_toronto
+warp_x = 10
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_dtoronto_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_toronto
+warp_x = 16
+warp_y = 5
+max_instances = 1
+
+@Actor/warp_to_montreal
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = montreal
+warp_x = 10
+warp_y = 11
+max_instances = 1
+
+@Actor/warp_montreal_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = canada_overworld
+warp_x = 55
+warp_y = 20
+max_instances = 1
+
+@Actor/npc_kamloops_diner
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = kamloops_diner_talk
+max_instances = 1
+
+@Actor/npc_shuswap_dock
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = shuswap_dock_talk
+max_instances = 1
+
+@Actor/npc_winnipeg_punk
+sprite = mina
+behavior = npc
+hitbox = [8, 8]
+dialog = winnipeg_punk_talk
+max_instances = 1
+
+@Actor/npc_toronto_tower
+sprite = dex
+behavior = npc
+hitbox = [8, 8]
+dialog = toronto_clerk_talk
+max_instances = 1
+
+@Actor/npc_montreal_poutine
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = montreal_poutine_talk
+max_instances = 1
+
+@Actor/npc_globetrotter
+sprite = minivan
+behavior = npc
+hitbox = [8, 8]
+dialog = globetrotter_talk
+max_instances = 1
+
+@Actor/npc_rockies_moose
+sprite = moose_bouncer
+behavior = npc
+hitbox = [8, 8]
+dialog = rockies_moose_talk
+max_instances = 1
+
+@Actor/boss_zamboni
+sprite = zamboni_bot
+behavior = npc
+hitbox = [8, 8]
+dialog = zamboni_intro
+hide_if_flag = floppy_3_found
+max_instances = 1
+
+@Actor/npc_mtl_skater
+sprite = mina
+behavior = npc
+hitbox = [8, 8]
+dialog = mtl_skater_talk
+max_instances = 1
+
+@Actor/chest_kamloops
+sprite = treasure_chest
+behavior = collectible
+hitbox = [8, 8]
+dialog = chest_kamloops_open
+hide_if_flag = chest_kamloops_got
+max_instances = 1
+
+@Actor/chest_shuswap
+sprite = treasure_chest
+behavior = collectible
+hitbox = [8, 8]
+dialog = chest_shuswap_open
+hide_if_flag = chest_shuswap_got
+max_instances = 1
+
+@Actor/chest_winnipeg
+sprite = treasure_chest
+behavior = collectible
+hitbox = [8, 8]
+dialog = chest_winnipeg_open
+hide_if_flag = chest_winnipeg_got
+max_instances = 1
+
+@Actor/chest_montreal
+sprite = treasure_chest
+behavior = collectible
+hitbox = [8, 8]
+dialog = chest_montreal_open
+hide_if_flag = chest_montreal_got
+max_instances = 1
+
+@Actor/npc_southvan_kid
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = southvan_kid_talk
+max_instances = 1
+
+@Actor/warp_to_cavern
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = rockies_cavern
+warp_x = 22
+warp_y = 22
+max_instances = 1
+
+@Actor/warp_cavern_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = canada_overworld
+warp_x = 25
+warp_y = 18
+max_instances = 1
+
+@Actor/boss_yeti_dj
+sprite = yeti_dj
+behavior = npc
+hitbox = [8, 8]
+dialog = yeti_intro
+hide_if_flag = floppy_2_found
+max_instances = 1
+
+@Actor/tape_synth_pick
+sprite = stereo
+behavior = collectible
+hitbox = [8, 8]
+dialog = tape_synth_open
+hide_if_flag = got_synth_job
+max_instances = 1
+
+@Actor/shop_van_items
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = shop_van_items_talk
+max_instances = 1
+
+@Actor/shop_van_gear
+sprite = dex
+behavior = npc
+hitbox = [8, 8]
+dialog = shop_van_gear_talk
+max_instances = 1
+
+@Actor/shop_kamloops
+sprite = gordy
+behavior = npc
+hitbox = [8, 8]
+dialog = shop_kamloops_talk
+max_instances = 1
+
+@Actor/shop_toronto
+sprite = mina
+behavior = npc
+hitbox = [8, 8]
+dialog = shop_toronto_talk
+max_instances = 1
+
+@Actor/inn_southvan
+sprite = crt_tv
+behavior = npc
+hitbox = [8, 8]
+dialog = southvan_inn_talk
+max_instances = 1
+
+@Actor/can_southvan
+sprite = garbage_can
+behavior = collectible
+hitbox = [8, 8]
+dialog = can_svan_open
+hide_if_flag = can_svan_got
+max_instances = 1
+
+@Actor/walkman_gvan
+sprite = walkman
+behavior = collectible
+hitbox = [8, 8]
+dialog = walkman_gvan_open
+hide_if_flag = walkman_gvan_got
+max_instances = 1
+
+@Actor/stereo_mall
+sprite = stereo
+behavior = collectible
+hitbox = [8, 8]
+dialog = stereo_mall_open
+hide_if_flag = stereo_mall_got
+max_instances = 1
+
+@Actor/can_toronto
+sprite = garbage_can
+behavior = collectible
+hitbox = [8, 8]
+dialog = can_toronto_open
+hide_if_flag = can_toronto_got
+max_instances = 1
+
+@Actor/walkman_mtl
+sprite = walkman
+behavior = collectible
+hitbox = [8, 8]
+dialog = walkman_mtl_open
+hide_if_flag = walkman_mtl_got
+max_instances = 1
+
+@Actor/warp_to_cryo_rink
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = toronto_ice_vault
+warp_x = 19
+warp_y = 21
+max_instances = 1
+
+@Actor/warp_cryo_rink_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = greater_toronto
+warp_x = 24
+warp_y = 8
+max_instances = 1
+
+@Actor/warp_to_tower
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = clean_tower
+warp_x = 19
+warp_y = 22
+max_instances = 1
+
+@Actor/warp_tower_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = next_frontier
+warp_x = 24
+warp_y = 3
+max_instances = 1
+
+@Actor/beanbag_heal
+sprite = pizza_box
+behavior = npc
+hitbox = [8, 8]
+dialog = beanbag_rest
+max_instances = 1
+
+@Actor/floppy_4_pick
+sprite = crt_tv
+behavior = collectible
+hitbox = [8, 8]
+dialog = floppy_4_dialog
+hide_if_flag = floppy_4_found
+max_instances = 1
+
+@Actor/boss_vance
+sprite = director_vance
+behavior = npc
+hitbox = [8, 8]
+dialog = vance_intro
+hide_if_flag = frontier_saved
+max_instances = 1

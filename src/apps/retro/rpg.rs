@@ -1592,7 +1592,7 @@ pub fn emit_rpg_c_tables(out: &mut String, game: &crate::apps::retro::nes_assets
         let start = all_lines.len();
         let count = d.lines.len().min(6) as u8;
         for ln in d.lines.iter().take(6) {
-            let clipped: String = ln.chars().take(48).collect();
+            let clipped: String = ln.chars().take(120).collect();
             all_lines.push(c_esc_rpg(&clipped));
         }
         if count == 0 {
@@ -1749,8 +1749,8 @@ pub fn emit_rpg_c_tables(out: &mut String, game: &crate::apps::retro::nes_assets
                 .and_then(|sa| sa.banner.clone())
                 .filter(|b| !b.is_empty())
                 .unwrap_or_else(|| p.art.replace('_', " ").to_ascii_uppercase());
-            let l1 = p.lines.first().map(|s| s.chars().take(52).collect::<String>()).unwrap_or_default();
-            let l2 = p.lines.get(1).map(|s| s.chars().take(52).collect::<String>()).unwrap_or_default();
+            let l1 = p.lines.first().map(|s| s.chars().take(120).collect::<String>()).unwrap_or_default();
+            let l2 = p.lines.get(1).map(|s| s.chars().take(120).collect::<String>()).unwrap_or_default();
             let _ = writeln!(
                 out,
                 "    {{ \"{}\", \"{}\", \"{}\" }},",

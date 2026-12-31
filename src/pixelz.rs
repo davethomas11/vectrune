@@ -949,7 +949,7 @@ anim hero_idle 6 : hero
 
     #[test]
     fn yak_boy_art_pixelz_loads_and_roundtrips_binary_pxz1() {
-        let bytes = std::fs::read("examples/games/retro/yak_boy/art.pixelz").unwrap();
+        let bytes = std::fs::read("examples/games/retro/yak_boy/art/art.pixelz").unwrap();
         let pf = PixelzFile::from_bytes(&bytes).unwrap();
         assert_eq!(pf.bits, vec![8, 16]);
         assert!(pf.tiles.len() >= 26);

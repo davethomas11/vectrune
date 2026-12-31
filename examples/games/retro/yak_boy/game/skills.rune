@@ -1,0 +1,279 @@
+#!RUNE
+
+# --- Skills ---
+@Skill/whatever
+name = "WHATEVER"
+mp = 0
+power = 12
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/couch_nap
+name = "COUCH NAP"
+mp = 3
+power = 24
+kind = heal
+target = self
+jp_cost = 10
+sfx = sfx_heal
+
+@Skill/headbang
+name = "HEADBANG"
+mp = 2
+power = 24
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/power_chord
+name = "PWR CHORD"
+mp = 5
+power = 22
+kind = aoe_physical
+target = all_enemies
+jp_cost = 15
+sfx = sfx_riff
+
+@Skill/hot_slice
+name = "HOT SLICE"
+mp = 4
+power = 34
+kind = heal
+target = ally
+jp_cost = 0
+sfx = sfx_heal
+
+@Skill/fizz_surge
+name = "FIZZ SURGE"
+mp = 7
+power = 30
+kind = heal
+target = all_allies
+jp_cost = 12
+sfx = sfx_heal
+
+@Skill/extra_napkins
+name = "NAPKINS"
+mp = 7
+power = 45
+kind = revive
+target = ally
+jp_cost = 18
+sfx = sfx_heal
+
+@Skill/kickflip
+name = "KICKFLIP"
+mp = 2
+power = 20
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/swipe
+name = "SWIPE"
+mp = 0
+power = 14
+kind = steal
+target = enemy
+jp_cost = 8
+sfx = sfx_hit
+
+@Skill/static_zap
+name = "STATIC ZAP"
+mp = 4
+power = 28
+kind = magic
+target = enemy
+jp_cost = 0
+sfx = sfx_zap
+
+@Skill/burnout
+name = "BURNOUT"
+mp = 8
+power = 28
+kind = aoe_magic
+target = all_enemies
+jp_cost = 15
+sfx = sfx_zap
+
+@Skill/fast_riff
+name = "FAST RIFF"
+mp = 4
+power = 0
+kind = buff_haste
+target = all_allies
+jp_cost = 0
+sfx = sfx_riff
+
+@Skill/lag_56k
+name = "56K LAG"
+mp = 4
+power = 0
+kind = debuff_slow
+target = all_enemies
+jp_cost = 0
+sfx = sfx_zap
+
+@Skill/dust_cloud
+name = "DUST CLOUD"
+mp = 0
+power = 10
+kind = physical
+target = enemy
+
+@Skill/vacuum_suck
+name = "MEGA VAC"
+mp = 0
+power = 16
+kind = physical
+target = enemy
+
+@Skill/shoulder_check
+name = "SHLDR CHK"
+mp = 2
+power = 26
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/stampede
+name = "STAMPEDE"
+mp = 7
+power = 28
+kind = aoe_physical
+target = all_enemies
+jp_cost = 18
+sfx = sfx_hit
+
+@Skill/big_air
+name = "BIG AIR"
+mp = 4
+power = 32
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_riff
+
+@Skill/tailwhip
+name = "TAILWHIP"
+mp = 6
+power = 22
+kind = aoe_physical
+target = all_enemies
+jp_cost = 16
+sfx = sfx_hit
+
+@Skill/junk_toss
+name = "JUNK TOSS"
+mp = 3
+power = 22
+kind = magic
+target = enemy
+jp_cost = 0
+sfx = sfx_zap
+
+@Skill/copycat_moo
+name = "COPY MOO"
+mp = 5
+power = 28
+kind = drain
+target = enemy
+jp_cost = 14
+sfx = sfx_heal
+
+@Skill/late_fee_beam
+name = "LATE FEE"
+mp = 0
+power = 15
+kind = magic
+target = enemy
+
+@Skill/taser_baton
+name = "MALL ZAP"
+mp = 0
+power = 19
+kind = magic
+target = enemy
+
+@Skill/pave_slam
+name = "PAVE SLAM"
+mp = 0
+power = 22
+kind = physical
+target = enemy
+
+@Skill/corporate_memo
+name = "CLEAN MEMO"
+mp = 0
+power = 24
+kind = magic
+target = enemy
+
+@Skill/format_c_drive
+name = "FORMAT C:"
+mp = 0
+power = 28
+kind = magic
+target = enemy
+
+@Skill/honk_fury
+name = "HONK FURY"
+mp = 0
+power = 18
+kind = aoe_physical
+target = all_enemies
+
+@Skill/ice_polish
+name = "ICE POLISH"
+mp = 0
+power = 26
+kind = physical
+target = enemy
+
+@Skill/maple_slam
+name = "MAPLE SLAM"
+mp = 4
+power = 32
+kind = physical
+target = enemy
+jp_cost = 0
+sfx = sfx_hit
+
+@Skill/flannel_up
+name = "FLANNEL UP"
+mp = 6
+power = 22
+kind = heal
+target = all_allies
+jp_cost = 18
+sfx = sfx_heal
+
+@Skill/neon_laser
+name = "NEON LASER"
+mp = 7
+power = 26
+kind = aoe_magic
+target = all_enemies
+jp_cost = 0
+sfx = sfx_zap
+
+@Skill/tape_rewind
+name = "TAPE REWIND"
+mp = 5
+power = 30
+kind = drain
+target = enemy
+jp_cost = 20
+sfx = sfx_heal
+
+@Skill/subzero_drop
+name = "BASS DROP"
+mp = 0
+power = 24
+kind = aoe_magic
+target = all_enemies

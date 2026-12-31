@@ -2,12 +2,14 @@
 //! (macOS Homebrew, Linux APT/Flatpak, Windows winget), and ROM launching.
 
 use crate::apps::retro::chipset::Chipset;
-use crate::apps::retro::toolchain::{compute_sha256_hex, vectrune_toolchains_dir};
-use anyhow::{bail, ensure, Context, Result};
+use crate::apps::retro::toolchain::{
+    compute_sha256_hex, extract_zip_safely, validate_zip_entries, vectrune_toolchains_dir,
+};
+use anyhow::{bail, Context, Result};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const MESEN_REPO_URL: &str = "https://github.com/SourMesen/Mesen2";
@@ -114,7 +116,7 @@ pub const EMULATORS: &[EmulatorSpec] = &[
         notes: "Preservation-focused multi-system emulator covering NES, Genesis, SNES, PCE, Atari 7800, GB/GBC, SMS/GG, GBA, and Neo Geo.",
         macos_install: "brew install --cask ares-emulator  (or https://ares-emu.net)",
         linux_install: "flatpak install flathub dev.ares.ares",
-        windows_install: "Download from https://ares-emu.net/download",
+        windows_install: "winget install -e --id ares-emulator.ares  (or https://ares-emu.net/download)",
         macos_cmd: Some(PackageCommand {
             manager: "Homebrew",
             program: "brew",
@@ -126,7 +128,11 @@ pub const EMULATORS: &[EmulatorSpec] = &[
             program: "flatpak",
             args: &["install", "-y", "flathub", "dev.ares.ares"],
         }),
-        windows_winget_cmd: None,
+        windows_winget_cmd: Some(PackageCommand {
+            manager: "winget",
+            program: "winget",
+            args: &["install", "-e", "--id", "ares-emulator.ares"],
+        }),
         homepage: "https://ares-emu.net",
     },
     EmulatorSpec {
@@ -396,6 +402,87 @@ fn find_in_path(binary: &str) -> Option<PathBuf> {
     None
 }
 
+fn winget_package_id(spec: &EmulatorSpec) -> Option<&'static str> {
+    let cmd = spec.windows_winget_cmd?;
+    cmd.args
+        .windows(2)
+        .find(|w| w[0] == "--id")
+        .map(|w| w[1])
+}
+
+fn find_binary_in_dir_tree(dir: &Path, binary: &str, max_depth: usize) -> Option<PathBuf> {
+    fn walk(dir: &Path, candidates: &[String], depth: usize, max_depth: usize) -> Option<PathBuf> {
+        if !dir.is_dir() {
+            return None;
+        }
+        for cand in candidates {
+            let full = dir.join(cand);
+            if full.is_file() {
+                return Some(full);
+            }
+        }
+        if depth >= max_depth {
+            return None;
+        }
+        let entries = fs::read_dir(dir).ok()?;
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                if let Some(found) = walk(&p, candidates, depth + 1, max_depth) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    let candidates = [format!("{binary}.exe"), binary.to_string()];
+    walk(dir, &candidates, 0, max_depth)
+}
+
+fn find_in_winget_root(winget_root: &Path, spec: &EmulatorSpec, binary: &str) -> Option<PathBuf> {
+    // 1. WinGet\Links (symlinks created when Developer Mode / symlink permissions are available)
+    let links_dir = winget_root.join("Links");
+    if let Some(found) = find_binary_in_dir_tree(&links_dir, binary, 0) {
+        return Some(found);
+    }
+
+    // 2. WinGet\Packages\<PackageId>_* (portable zips extracted directly and added to User PATH)
+    let pkg_id = winget_package_id(spec)?;
+    let prefix = format!("{}_", pkg_id.to_ascii_lowercase());
+    let exact = pkg_id.to_ascii_lowercase();
+    let packages_dir = winget_root.join("Packages");
+    let entries = fs::read_dir(&packages_dir).ok()?;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_dir() {
+            continue;
+        }
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if name == exact || name.starts_with(&prefix) {
+            if let Some(found) = find_binary_in_dir_tree(&p, binary, 2) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+fn find_in_winget(spec: &EmulatorSpec, binary: &str) -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let local_app_data = env::var_os("LOCALAPPDATA")?;
+    let winget_root = PathBuf::from(local_app_data)
+        .join("Microsoft")
+        .join("WinGet");
+    find_in_winget_root(&winget_root, spec, binary)
+}
+
 fn detect_mesen_in_dir(root: &Path, spec: &'static EmulatorSpec) -> Option<DetectedEmulator> {
     fn walk(dir: &Path, depth: usize, spec: &'static EmulatorSpec) -> Option<DetectedEmulator> {
         if depth > 3 || !dir.is_dir() {
@@ -466,7 +553,7 @@ pub fn detect_one(spec: &'static EmulatorSpec) -> Option<DetectedEmulator> {
         }
     }
     for bin in spec.binaries {
-        if let Some(path) = find_in_path(bin) {
+        if let Some(path) = find_in_path(bin).or_else(|| find_in_winget(spec, bin)) {
             return Some(DetectedEmulator {
                 spec,
                 executable: path,
@@ -865,27 +952,6 @@ fn ensure_macos_sdl2(assume_yes: bool) -> Result<()> {
     Ok(())
 }
 
-fn validate_zip_entries(zip_path: &Path) -> Result<()> {
-    let file = fs::File::open(zip_path)
-        .with_context(|| format!("opening {}", zip_path.display()))?;
-    let mut archive = zip::ZipArchive::new(file).context("reading zip archive")?;
-    for i in 0..archive.len() {
-        let entry = archive.by_index(i)?;
-        let name = entry.name()?;
-        let rel = Path::new(name.as_ref());
-        ensure!(
-            !rel.is_absolute(),
-            "Refusing to extract zip: absolute path '{name}'"
-        );
-        for comp in rel.components() {
-            if matches!(comp, Component::ParentDir | Component::RootDir | Component::Prefix(_)) {
-                bail!("Refusing to extract zip: unsafe path '{name}'");
-            }
-        }
-    }
-    Ok(())
-}
-
 fn extract_nested_zips_safely(dest: &Path) -> Result<()> {
     let entries = fs::read_dir(dest).with_context(|| format!("reading {}", dest.display()))?;
     let nested_zips: Vec<PathBuf> = entries
@@ -915,35 +981,6 @@ fn extract_nested_zips_safely(dest: &Path) -> Result<()> {
             extract_zip_safely(&nested, dest)?;
         }
         let _ = fs::remove_file(&nested);
-    }
-    Ok(())
-}
-
-fn extract_zip_safely(zip_path: &Path, dest: &Path) -> Result<()> {
-    validate_zip_entries(zip_path)?;
-    let file = fs::File::open(zip_path)
-        .with_context(|| format!("opening {}", zip_path.display()))?;
-    let mut archive = zip::ZipArchive::new(file).context("reading zip archive")?;
-
-    fs::create_dir_all(dest).with_context(|| format!("creating {}", dest.display()))?;
-    for i in 0..archive.len() {
-        let mut entry = archive.by_index(i)?;
-        let name = entry.name()?.into_owned();
-        let out_path = dest.join(&name);
-        if entry.is_dir() {
-            fs::create_dir_all(&out_path)?;
-        } else {
-            if let Some(parent) = out_path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let mut out_file = fs::File::create(&out_path)?;
-            io::copy(&mut entry, &mut out_file)?;
-            #[cfg(unix)]
-            if let Some(mode) = entry.unix_mode() {
-                use std::os::unix::fs::PermissionsExt;
-                let _ = fs::set_permissions(&out_path, fs::Permissions::from_mode(mode));
-            }
-        }
     }
     Ok(())
 }
@@ -1050,6 +1087,25 @@ mod tests {
         let win = select_install_command_for_os(fceux, "windows", false, false).unwrap();
         assert_eq!(win.manager, "winget");
         assert_eq!(win.display_command(), "winget install -e --id FCEUX.FCEUX");
+
+        let ares = find_spec("ares").unwrap();
+        let ares_mac = select_install_command_for_os(ares, "macos", false, false).unwrap();
+        assert_eq!(ares_mac.manager, "Homebrew");
+        assert_eq!(ares_mac.display_command(), "brew install --cask ares-emulator");
+
+        let ares_linux = select_install_command_for_os(ares, "linux", true, true).unwrap();
+        assert_eq!(ares_linux.manager, "Flatpak");
+        assert_eq!(
+            ares_linux.display_command(),
+            "flatpak install -y flathub dev.ares.ares"
+        );
+
+        let ares_win = select_install_command_for_os(ares, "windows", false, false).unwrap();
+        assert_eq!(ares_win.manager, "winget");
+        assert_eq!(
+            ares_win.display_command(),
+            "winget install -e --id ares-emulator.ares"
+        );
     }
 
     #[test]
@@ -1088,5 +1144,22 @@ mod tests {
             pick_mesen_asset_for_platform(&assets, "windows", "x86_64").unwrap().0,
             "Mesen_2.1.1_Windows.zip"
         );
+    }
+
+    #[test]
+    fn find_in_winget_root_detects_portable_package_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pkg_dir = tmp
+            .path()
+            .join("Packages")
+            .join("ares-emulator.ares_Microsoft.Winget.Source_8wekyb3d8bbwe")
+            .join("ares-v148");
+        fs::create_dir_all(&pkg_dir).unwrap();
+        let exe = pkg_dir.join("ares.exe");
+        fs::write(&exe, b"stub").unwrap();
+
+        let ares = find_spec("ares").unwrap();
+        let found = find_in_winget_root(tmp.path(), ares, "ares").unwrap();
+        assert_eq!(found, exe);
     }
 }

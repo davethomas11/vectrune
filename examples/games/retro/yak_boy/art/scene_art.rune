@@ -1,0 +1,76 @@
+#!RUNE
+
+# --- Declarative 8-bit & 16-bit Cinema Scene Art (Opening, Party Joins & Boss Intros) ---
+@SceneArt/messy_room
+style = room_chill
+sprite = yak/idle
+accent = "#ffd166"
+bg = "#241944"
+
+@SceneArt/trouble_descends
+style = beam_descend
+sprite = the_rebooter
+accent = "#4ef2ff"
+bg = "#211452"
+
+@SceneArt/yak_closeup
+style = hero_closeup
+sprite = portrait/yak
+accent = "#f048a0"
+bg = "#140e2a"
+
+@SceneArt/join_gordy
+style = hero_join
+sprite = portrait/gordy
+banner = "GORDY JOINS THE SQUAD!"
+accent = "#4ef2ff"
+bg = "#122a4d"
+
+@SceneArt/join_mina
+style = hero_join
+sprite = portrait/mina
+banner = "MINA JOINS THE SQUAD!"
+accent = "#f048a0"
+bg = "#381242"
+
+@SceneArt/join_dex
+style = hero_join
+sprite = portrait/dex
+banner = "DEX JOINS THE SQUAD!"
+accent = "#4ae396"
+bg = "#0e3326"
+
+@SceneArt/boss_roomba
+style = boss_intro
+sprite = roomba_boss
+banner = "WARNING: MEGA-ROOMBA!"
+accent = "#ff4d6d"
+bg = "#3a0e1a"
+
+@SceneArt/boss_mall_cop
+style = boss_intro
+sprite = mall_cop
+banner = "WARNING: MALL COP MECH!"
+accent = "#73eff7"
+bg = "#16204a"
+
+@SceneArt/boss_yeti_dj
+style = boss_intro
+sprite = yeti_dj
+banner = "WARNING: YETI DJ!"
+accent = "#54f4ff"
+bg = "#133b66"
+
+@SceneArt/boss_zamboni
+style = boss_intro
+sprite = zamboni_bot
+banner = "WARNING: MEGA-ZAMBONI!"
+accent = "#7ceeff"
+bg = "#103258"
+
+@SceneArt/boss_vance
+style = boss_intro
+sprite = the_rebooter
+banner = "FINAL BOSS: DIR. VANCE!"
+accent = "#f048a0"
+bg = "#2a0e3a"

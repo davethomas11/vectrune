@@ -1,0 +1,249 @@
+#!RUNE
+
+# --- Enemies & Encounters ---
+@Enemy/dust_bunny
+name = "DUST BUNNY"
+sprite = dust_bunny
+hp = 26
+atk = 7
+def = 3
+spd = 6
+xp = 14
+jp = 8
+gold = 12
+skills = [dust_cloud]
+
+@Enemy/pop_mimic
+name = "SODA MIMIC"
+sprite = pop_mimic
+hp = 32
+atk = 9
+def = 4
+spd = 7
+xp = 18
+jp = 10
+gold = 16
+
+@Enemy/mall_drone
+name = "CLEAN DRONE"
+sprite = mall_drone
+hp = 38
+atk = 10
+def = 4
+spd = 8
+xp = 26
+jp = 12
+gold = 24
+
+@Enemy/roomba_boss
+name = "MEGA-ROOMBA"
+sprite = roomba_boss
+hp = 135
+atk = 12
+def = 5
+spd = 8
+xp = 95
+jp = 35
+gold = 110
+boss = true
+skills = [vacuum_suck, dust_cloud]
+
+@Encounter/hoofdale_wild
+enemies = [dust_bunny, pop_mimic]
+music = battle_theme
+can_flee = true
+
+@Encounter/canada_wild
+enemies = [cobra_chicken, dust_bunny, pop_mimic]
+music = battle_theme
+can_flee = true
+
+@Enemy/cobra_chicken
+name = "COBRA GOOSE"
+sprite = cobra_chicken
+hp = 52
+atk = 13
+def = 5
+spd = 9
+xp = 34
+jp = 12
+gold = 42
+skills = [honk_fury]
+
+@Enemy/zamboni_boss
+name = "MEGA ZAMBONI"
+sprite = zamboni_bot
+hp = 340
+atk = 21
+def = 10
+spd = 8
+xp = 260
+jp = 75
+gold = 420
+boss = true
+skills = [ice_polish, vacuum_suck]
+
+@Encounter/prairie_wild
+enemies = [cobra_chicken, mall_drone]
+music = battle_theme
+can_flee = true
+
+@Encounter/zamboni_boss_fight
+enemies = [zamboni_boss]
+music = battle_theme
+can_flee = false
+victory_flag = floppy_3_found
+victory_item = floppy_3
+victory_dialog = zamboni_after
+
+@Enemy/yeti_dj_boss
+name = "YETI DJ"
+sprite = yeti_dj
+hp = 280
+atk = 18
+def = 8
+spd = 10
+xp = 210
+jp = 65
+gold = 320
+boss = true
+skills = [subzero_drop, ice_polish]
+
+@Encounter/cavern_wild
+enemies = [cobra_chicken, static_wraith]
+music = battle_theme
+can_flee = true
+
+@Encounter/yeti_dj_fight
+enemies = [yeti_dj_boss]
+music = battle_theme
+can_flee = false
+victory_flag = floppy_2_found
+victory_item = floppy_2
+victory_dialog = yeti_after
+
+@Encounter/drain_wild
+enemies = [pop_mimic, mall_drone]
+music = battle_theme
+can_flee = true
+
+@Encounter/roomba_boss_fight
+enemies = [roomba_boss]
+music = battle_theme
+can_flee = false
+victory_flag = floppy_1_found
+victory_item = floppy_1
+victory_job = garage_rocker
+victory_dialog = boss_aftermath
+
+@Enemy/late_fee_ghost
+name = "LATE FEE"
+sprite = late_fee_ghost
+hp = 54
+atk = 13
+def = 5
+spd = 9
+xp = 32
+jp = 15
+gold = 30
+skills = [late_fee_beam]
+
+@Enemy/mall_cop_boss
+name = "MALL MECH"
+sprite = mall_cop
+hp = 215
+atk = 15
+def = 7
+spd = 9
+xp = 140
+jp = 45
+gold = 160
+boss = true
+skills = [taser_baton, late_fee_beam]
+
+@Enemy/hoa_dozer_boss
+name = "HOA DOZER"
+sprite = hoa_dozer
+hp = 275
+atk = 19
+def = 10
+spd = 8
+xp = 200
+jp = 65
+gold = 260
+boss = true
+skills = [pave_slam, vacuum_suck]
+
+@Encounter/mall_wild
+enemies = [mall_drone, late_fee_ghost]
+music = battle_theme
+can_flee = true
+
+@Encounter/woods_wild
+enemies = [late_fee_ghost, pop_mimic]
+music = battle_theme
+can_flee = true
+
+@Encounter/mall_cop_fight
+enemies = [mall_cop_boss]
+music = battle_theme
+can_flee = false
+victory_flag = mall_cleared
+victory_dialog = mall_cop_after
+
+@Encounter/hoa_dozer_fight
+enemies = [hoa_dozer_boss]
+music = battle_theme
+can_flee = false
+victory_flag = hoa_cleared
+victory_dialog = hoa_dozer_after
+
+@Enemy/static_wraith
+name = "CRT WRAITH"
+sprite = static_wraith
+hp = 78
+atk = 16
+def = 7
+spd = 10
+xp = 58
+jp = 25
+gold = 55
+skills = [late_fee_beam]
+
+@Enemy/director_vance
+name = "DIR. VANCE"
+sprite = director_vance
+hp = 270
+atk = 20
+def = 10
+spd = 10
+xp = 240
+jp = 80
+gold = 280
+boss = true
+skills = [corporate_memo, taser_baton]
+
+@Enemy/the_rebooter
+name = "REBOOTER"
+sprite = the_rebooter
+hp = 380
+atk = 23
+def = 12
+spd = 9
+xp = 350
+jp = 120
+gold = 500
+boss = true
+skills = [format_c_drive, vacuum_suck]
+
+@Encounter/frontier_wild
+enemies = [static_wraith, late_fee_ghost]
+music = battle_theme
+can_flee = true
+
+@Encounter/vance_final_fight
+enemies = [director_vance, the_rebooter]
+music = final_boss_theme
+can_flee = false
+victory_flag = frontier_saved
+victory_dialog = final_ending

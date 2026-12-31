@@ -1,0 +1,22 @@
+#!RUNE
+
+@Sound/sfx_hit
+wave = square
+freq = 260 -> 110
+duration = 70ms
+volume = 0.12
+
+@Sound/sfx_heal
+wave = triangle
+sequence = C5:45ms, E5:45ms, G5:45ms, C6:90ms
+volume = 0.12
+
+@Sound/sfx_zap
+wave = square
+sequence = E5:35ms, A5:35ms, E6:65ms
+volume = 0.12
+
+@Sound/sfx_riff
+wave = square
+sequence = E4:45ms, G4:45ms, A4:45ms, B4:80ms
+volume = 0.13
