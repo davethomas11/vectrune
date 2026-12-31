@@ -27,6 +27,9 @@ vdp = mode4
 audio = psg
 bpp = 4
 sprite_multiplex = true
+btn_1 = action
+btn_2 = menu
+pause_button = pause
 
 @Target/pce
 vdc = 16bit

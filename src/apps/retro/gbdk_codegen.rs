@@ -73,15 +73,6 @@ fn nes_2bpp_to_gb_2bpp(tile_nes: &[u8]) -> [u8; 16] {
     out
 }
 
-fn nes_2bpp_to_sms_4bpp(tile_nes: &[u8]) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    for y in 0..8 {
-        out[y * 4] = tile_nes[y];
-        out[y * 4 + 1] = tile_nes[8 + y];
-    }
-    out
-}
-
 fn write_u8_array(out: &mut String, bytes: &[u8]) {
     for (idx, b) in bytes.iter().enumerate() {
         if idx % 16 == 0 {
@@ -133,6 +124,20 @@ pub fn freq_to_gb_wave_period(freq_hz: u16) -> u16 {
     raw.clamp(1.0, 2047.0) as u16
 }
 
+/// Convert a note frequency in Hz to a Sega Master System / Game Gear SN76489 PSG 10-bit divider.
+/// Formula (NTSC 3.579545 MHz): `N = round(111860.78 / f)`. Returns `0` for rests.
+pub fn freq_to_sms_psg_period(freq_hz: u16) -> u16 {
+    if freq_hz == 0 {
+        return 0;
+    }
+    let mut f = freq_hz as f64;
+    while f < 110.0 {
+        f *= 2.0;
+    }
+    let raw = (111_860.78 / f).round();
+    raw.clamp(1.0, 1023.0) as u16
+}
+
 /// Emit a complete GBDK-2020 C project (`retro_hal_gb.c`, `game_data.h`, `main.c`)
 /// for Game Boy (`gb`), Game Boy Color (`gbc`), Master System (`sms`), or Game Gear (`gg`).
 pub fn emit_gbdk_c_project(
@@ -148,7 +153,6 @@ pub fn emit_gbdk_c_project(
         chipset.id()
     );
     let mut ir = compile_nes_game(doc)?;
-    let is_sega = matches!(chipset, Chipset::Sms | Chipset::Gg);
 
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     fs::write(dir.join("retro_hal_gb.c"), RETRO_HAL_GB_C).context("writing retro_hal_gb.c")?;
@@ -176,22 +180,16 @@ pub fn emit_gbdk_c_project(
     }
     let spr_tile_count = max_spr_tile.min(128);
 
-    let mut bg_tiles = Vec::with_capacity(bg_tile_count * if is_sega { 32 } else { 16 });
-    let mut spr_tiles = Vec::with_capacity(spr_tile_count * if is_sega { 32 } else { 16 });
+    // GBDK-2020's `set_bkg_data` and `set_sprite_data` take 16-byte 2bpp tiles on all four targets
+    // (GB, GBC, SMS, and GG — on SMS/GG, GBDK expands 2bpp -> 4bpp via `_current_2bpp_palette`).
+    let mut bg_tiles = Vec::with_capacity(bg_tile_count * 16);
+    let mut spr_tiles = Vec::with_capacity(spr_tile_count * 16);
     for t in 0..bg_tile_count {
-        if is_sega {
-            bg_tiles.extend_from_slice(&nes_2bpp_to_sms_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
-        } else {
-            bg_tiles.extend_from_slice(&nes_2bpp_to_gb_2bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
-        }
+        bg_tiles.extend_from_slice(&nes_2bpp_to_gb_2bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
     }
     for t in 0..spr_tile_count {
         let off = 4096 + t * 16;
-        if is_sega {
-            spr_tiles.extend_from_slice(&nes_2bpp_to_sms_4bpp(&ir.chr_rom[off..off + 16]));
-        } else {
-            spr_tiles.extend_from_slice(&nes_2bpp_to_gb_2bpp(&ir.chr_rom[off..off + 16]));
-        }
+        spr_tiles.extend_from_slice(&nes_2bpp_to_gb_2bpp(&ir.chr_rom[off..off + 16]));
     }
 
     let cgb_pal: [u16; 4] = [
@@ -214,15 +212,47 @@ pub fn emit_gbdk_c_project(
         "static const uint16_t RETRO_CGB_PAL0[4] = {{ 0x{:04X}, 0x{:04X}, 0x{:04X}, 0x{:04X} }};",
         cgb_pal[0], cgb_pal[1], cgb_pal[2], cgb_pal[3]
     );
+    // Put BG & Sprite tile data in ROM Bank 2 (`tiles_data.c`) on all GBDK targets so Bank 0+1
+    // stays well below 0x7FF0 (SMS TMR SEGA header) and large RPGs fit cleanly.
+    // On GB/GBC, we also place large room maps & music tables in ROM Bank 1 (`data_bank1.c`,
+    // mapped by default at 0x4000..0x7FFF) so `main.c` + GBDK `_HOME` stay strictly in Bank 0
+    // (< 0x4000), making `SWITCH_ROM(2)` inside `retro_load_bank2_tiles()` 100% safe!
+    let is_sega = matches!(chipset, Chipset::Sms | Chipset::Gg);
+    let mut bank1_c = String::with_capacity(32 * 1024);
+    bank1_c.push_str("#pragma bank 1\n#define RETRO_DATA_BANK1_DEFS_ONLY\n#include <stdint.h>\n#include <gbdk/platform.h>\n#include \"game_data.h\"\n\n");
     let _ = writeln!(hdr, "#define RETRO_GB_BG_COUNT {bg_tile_count}");
     let _ = writeln!(hdr, "#define RETRO_GB_SPR_COUNT {spr_tile_count}");
-    let _ = write!(hdr, "static const uint8_t RETRO_GB_BG_TILES[{}] = {{", bg_tiles.len());
-    write_u8_array(&mut hdr, &bg_tiles);
-    let _ = write!(hdr, "}};\nstatic const uint8_t RETRO_GB_SPR_TILES[{}] = {{", spr_tiles.len());
-    write_u8_array(&mut hdr, &spr_tiles);
-    hdr.push_str("};\n\n");
+    let mut tiles_c = String::with_capacity(32 * 1024);
+    tiles_c.push_str("#pragma bank 2\n#include <stdint.h>\n\n");
+    let _ = write!(tiles_c, "const uint8_t RETRO_GB_BG_TILES[{}] = {{", bg_tiles.len());
+    write_u8_array(&mut tiles_c, &bg_tiles);
+    tiles_c.push_str("};\n\n");
+    let _ = write!(tiles_c, "const uint8_t RETRO_GB_SPR_TILES[{}] = {{", spr_tiles.len());
+    write_u8_array(&mut tiles_c, &spr_tiles);
+    tiles_c.push_str("};\n");
+    fs::write(dir.join("tiles_data.c"), tiles_c).context("writing GBDK tiles_data.c")?;
+    hdr.push_str("extern const uint8_t RETRO_GB_BG_TILES[];\n");
+    hdr.push_str("extern const uint8_t RETRO_GB_SPR_TILES[];\n");
+    if !is_sega {
+        let loader_c = format!(
+            "#include <stdint.h>\n#include <gbdk/platform.h>\n\
+             extern const uint8_t RETRO_GB_BG_TILES[];\n\
+             extern const uint8_t RETRO_GB_SPR_TILES[];\n\
+             void retro_load_bank2_tiles(void) NONBANKED {{\n\
+                 uint8_t saved = CURRENT_BANK;\n\
+                 SWITCH_ROM(2);\n\
+                 set_bkg_data(0, {bg_tile_count}, RETRO_GB_BG_TILES);\n\
+                 set_sprite_data(0, {spr_tile_count}, RETRO_GB_SPR_TILES);\n\
+                 SWITCH_ROM(saved);\n\
+             }}\n"
+        );
+        fs::write(dir.join("bank0_loader.c"), loader_c).context("writing GBDK bank0_loader.c")?;
+        hdr.push_str("void retro_load_bank2_tiles(void) NONBANKED;\n");
+    }
+    hdr.push('\n');
 
-    // 128-byte BG tile collision flags table
+    // 128-byte BG tile collision flags table (only needed in main.c, not duplicated in data_bank1.c)
+    hdr.push_str("#ifndef RETRO_DATA_BANK1_DEFS_ONLY\n");
     hdr.push_str("static const uint8_t RETRO_TILE_FLAGS[128] = {");
     write_u8_array(&mut hdr, &ir.tile_flags[..128]);
     hdr.push_str("};\n\n");
@@ -270,9 +300,16 @@ pub fn emit_gbdk_c_project(
             i += run as usize;
         }
         rle.push(0);
-        let _ = write!(hdr, "static const uint8_t RETRO_ROOM_{ridx}_MAP[] = {{");
-        write_u8_array(&mut hdr, &rle);
-        hdr.push_str("};\n");
+        if is_sega {
+            let _ = write!(hdr, "static const uint8_t RETRO_ROOM_{ridx}_MAP[] = {{");
+            write_u8_array(&mut hdr, &rle);
+            hdr.push_str("};\n");
+        } else {
+            let _ = write!(bank1_c, "const uint8_t RETRO_ROOM_{ridx}_MAP[] = {{");
+            write_u8_array(&mut bank1_c, &rle);
+            bank1_c.push_str("};\n");
+            let _ = writeln!(hdr, "extern const uint8_t RETRO_ROOM_{ridx}_MAP[];");
+        }
 
         let spawn_len = room.full_spawns.len().max(1);
         let _ = writeln!(hdr, "#define RETRO_ROOM_{ridx}_SPAWN_COUNT {}", room.full_spawns.len());
@@ -320,20 +357,26 @@ pub fn emit_gbdk_c_project(
     }
     hdr.push_str(" };\n\n");
 
-    // Compact 2-channel Game Boy music sequencer tables (Channel 2 pulse lead + Channel 3 wave bass)
+    // Compact 2-channel music sequencer tables (GB: CH2 pulse + CH3 wave; SMS/GG: SN76489 CH0 + CH1)
     // Each note is stored as 2 bytes: { lut_index, exact_frames } so multi-tempo soundtracks stay
     // 100% rhythm-accurate with zero duration quantization drift.
+    let lead_period = |hz: u16| -> u16 {
+        if is_sega { freq_to_sms_psg_period(hz) } else { freq_to_gb_pulse_period(hz) }
+    };
+    let bass_period = |hz: u16| -> u16 {
+        if is_sega { freq_to_sms_psg_period(hz) } else { freq_to_gb_wave_period(hz) }
+    };
     let mut lead_lut: Vec<u16> = vec![0];
     let mut bass_lut: Vec<u16> = vec![0];
     for track in &ir.music {
         for n in &track.lead {
-            let p = freq_to_gb_pulse_period(n.freq_hz);
+            let p = lead_period(n.freq_hz);
             if !lead_lut.contains(&p) && lead_lut.len() < 255 {
                 lead_lut.push(p);
             }
         }
         for n in &track.bass {
-            let p = freq_to_gb_wave_period(n.freq_hz);
+            let p = bass_period(n.freq_hz);
             if !bass_lut.contains(&p) && bass_lut.len() < 255 {
                 bass_lut.push(p);
             }
@@ -362,27 +405,33 @@ pub fn emit_gbdk_c_project(
     }
     hdr.push_str(" };\n");
     for (idx, track) in ir.music.iter().enumerate() {
-        let _ = write!(hdr, "static const uint8_t RETRO_MUSIC_{idx}_LEAD[] = {{");
+        let target_buf = if is_sega { &mut hdr } else { &mut bank1_c };
+        let storage = if is_sega { "static const" } else { "const" };
+        let _ = write!(target_buf, "{storage} uint8_t RETRO_MUSIC_{idx}_LEAD[] = {{");
         if track.lead.is_empty() {
-            hdr.push_str(" 0, 1");
+            target_buf.push_str(" 0, 1");
         } else {
             for n in &track.lead {
-                let ni = lut_to_idx(&lead_lut, freq_to_gb_pulse_period(n.freq_hz));
+                let ni = lut_to_idx(&lead_lut, lead_period(n.freq_hz));
                 let fr = n.frames.max(1);
-                let _ = write!(hdr, " {ni}, {fr},");
+                let _ = write!(target_buf, " {ni}, {fr},");
             }
         }
-        let _ = write!(hdr, " }};\nstatic const uint8_t RETRO_MUSIC_{idx}_BASS[] = {{");
+        let _ = write!(target_buf, " }};\n{storage} uint8_t RETRO_MUSIC_{idx}_BASS[] = {{");
         if track.bass.is_empty() {
-            hdr.push_str(" 0, 1");
+            target_buf.push_str(" 0, 1");
         } else {
             for n in &track.bass {
-                let ni = lut_to_idx(&bass_lut, freq_to_gb_wave_period(n.freq_hz));
+                let ni = lut_to_idx(&bass_lut, bass_period(n.freq_hz));
                 let fr = n.frames.max(1);
-                let _ = write!(hdr, " {ni}, {fr},");
+                let _ = write!(target_buf, " {ni}, {fr},");
             }
         }
-        hdr.push_str(" };\n");
+        target_buf.push_str(" };\n");
+        if !is_sega {
+            let _ = writeln!(hdr, "extern const uint8_t RETRO_MUSIC_{idx}_LEAD[];");
+            let _ = writeln!(hdr, "extern const uint8_t RETRO_MUSIC_{idx}_BASS[];");
+        }
     }
     let music_tbl_len = music_count.max(1);
     let _ = writeln!(hdr, "static const uint8_t * const RETRO_MUSIC_LEAD[{music_tbl_len}] = {{");
@@ -478,9 +527,41 @@ pub fn emit_gbdk_c_project(
     let _ = writeln!(hdr, "#define RETRO_MENU_HAS_VOICE {has_voice}");
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_COUNT {item_count}");
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_0 \"{item0}\"");
-    let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_1 \"{item1}\"\n");
+    let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_1 \"{item1}\"");
+    hdr.push_str("#endif /* !RETRO_DATA_BANK1_DEFS_ONLY */\n\n");
 
-    crate::apps::retro::rpg::emit_rpg_c_tables(&mut hdr, &ir);
+    let mut rpg_buf = String::new();
+    crate::apps::retro::rpg::emit_rpg_c_tables(&mut rpg_buf, &ir);
+    if is_sega {
+        hdr.push_str(&rpg_buf);
+    } else {
+        // On GB/GBC, put the RPG dialog strings & structs in Bank 1 (`data_bank1.c`) so Bank 0
+        // (`main.c` + GBDK `_HOME`) stays well under 16 KB (0x4000)!
+        let mut rpg_hdr = String::new();
+        let mut rpg_b1 = String::new();
+        let mut in_array = false;
+        for line in rpg_buf.lines() {
+            if !in_array && line.starts_with("static const ") && line.contains('=') {
+                let decl_part = line.split('=').next().unwrap().trim();
+                let pub_decl = decl_part.replacen("static const ", "const ", 1);
+                let _ = writeln!(rpg_hdr, "extern {pub_decl};");
+                let _ = writeln!(rpg_b1, "{}", line.replacen("static const ", "const ", 1));
+                if !line.trim_end().ends_with(';') {
+                    in_array = true;
+                }
+            } else if in_array {
+                let _ = writeln!(rpg_b1, "{line}");
+                if line.trim_end().ends_with("};") {
+                    in_array = false;
+                }
+            } else {
+                let _ = writeln!(rpg_hdr, "{line}");
+            }
+        }
+        hdr.push_str(&rpg_hdr);
+        bank1_c.push_str(&rpg_b1);
+        fs::write(dir.join("data_bank1.c"), bank1_c).context("writing GBDK data_bank1.c")?;
+    }
 
     hdr.push_str("#endif /* VECTRUNE_GBDK_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing GBDK game_data.h")?;
@@ -584,6 +665,48 @@ pub fn emit_gbdk_c_project(
         .unwrap_or(4)
         .clamp(2, 6);
 
+    // Declarative @Target button controls: swap_ab, btn_1, btn_2, menu_button, pause_button
+    let swap_ab: u8 = match target_cfg.and_then(|c| c.get("swap_ab")) {
+        Some(v) => if v.eq_ignore_ascii_case("true") { 1 } else { 0 },
+        None => {
+            if chipset == Chipset::Sms {
+                let b1 = target_cfg.and_then(|c| c.get("btn_1")).unwrap_or("action");
+                if b1.eq_ignore_ascii_case("back") || b1.eq_ignore_ascii_case("menu") { 0 } else { 1 }
+            } else {
+                0
+            }
+        }
+    };
+    let menu_btn_expr: &str = match target_cfg
+        .and_then(|c| c.get("menu_button"))
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("b") | Some("btn_2") | Some("button2") | Some("2") => "J_B",
+        Some("select") => "J_SELECT",
+        Some("start") => "J_START",
+        _ => {
+            let b2 = target_cfg
+                .and_then(|c| c.get("btn_2"))
+                .map(|s| s.to_ascii_lowercase());
+            if chipset == Chipset::Sms || b2.as_deref() == Some("menu") {
+                "J_B"
+            } else {
+                "J_START"
+            }
+        }
+    };
+    let pause_btn_expr: &str = match target_cfg
+        .and_then(|c| c.get("pause_button"))
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("none") | Some("pause") | Some("console") => "0",
+        Some("start") => "J_START",
+        Some("select") => "J_SELECT",
+        _ => if chipset == Chipset::Sms { "0" } else { "J_SELECT" },
+    };
+
     let main_c = format!(
         r#"/* Auto-generated by Vectrune Retro — GBDK-2020 ({display}) */
 #include <stdint.h>
@@ -591,6 +714,9 @@ pub fn emit_gbdk_c_project(
 #define RETRO_GB_MUSIC_VOL  {music_vol}u
 #define RETRO_GB_MUSIC_DUTY 0x{music_duty:02X}u
 #define RETRO_GB_DIALOG_ROWS {dialog_rows}
+#define RETRO_GB_SWAP_AB {swap_ab}
+#define RETRO_GB_MENU_BTN {menu_btn_expr}
+#define RETRO_GB_PAUSE_BTN {pause_btn_expr}
 #include "retro_hal_gb.c"
 #include "game_data.h"
 
@@ -635,6 +761,14 @@ static void select_music(int8_t track_id) {{
 
 static void step_music(void) {{
     uint8_t t;
+#if defined(SEGA)
+    if (retro_sms_sfx_timer > 0) {{
+        if (--retro_sms_sfx_timer == 0) {{
+            PSG = 0xDFu;
+            PSG = 0xFFu;
+        }}
+    }}
+#endif
     if (music_lock || paused || current_track < 0 || current_track >= RETRO_MUSIC_COUNT) {{
         return;
     }}
@@ -714,8 +848,16 @@ static void fmt2(char *d, uint8_t v) {{
 
 static void print_centered(uint8_t row, const char *s) {{
     uint8_t len = 0;
-    while (s[len] != '\0' && len < 20) ++len;
-    retro_gb_print_text((uint8_t)((20 - len) >> 1), row, s);
+    while (s[len] != '\0' && len < RETRO_SCR_W) ++len;
+    retro_gb_print_text((uint8_t)((RETRO_SCR_W - len) >> 1), row, s);
+}}
+
+static void draw_hline(uint8_t row, uint8_t ch) {{
+    uint8_t buf[32];
+    uint8_t i;
+    if (row >= RETRO_SCR_H) return;
+    for (i = 0; i < RETRO_SCR_W; ++i) buf[i] = ch;
+    set_bkg_tiles(0, row, RETRO_SCR_W, 1, buf);
 }}
 
 static void draw_actor_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal, uint8_t is16) {{
@@ -751,11 +893,13 @@ static void draw_wrapped(uint8_t col, uint8_t start_row, uint8_t max_rows, const
         retro_gb_print_small(col, row, lb);
     }}
 #else
-    char lb[19];
+    uint8_t max_chars = (uint8_t)(RETRO_SCR_W - col - 1);
+    char lb[32];
+    if (max_chars > 30) max_chars = 30;
     for (row = start_row; row < (uint8_t)(start_row + max_rows) && src[p] != '\0'; ++row) {{
         uint8_t n = 0, sp = 0, k;
         while (src[p] == ' ') ++p;
-        while (src[p + n] != '\0' && n < 18) {{
+        while (src[p + n] != '\0' && n < max_chars) {{
             if (src[p + n] == ' ') sp = n;
             ++n;
         }}
@@ -778,22 +922,22 @@ static uint8_t tile_flags_at(uint16_t px, uint16_t py) {{
 
 static void draw_viewport(void) {{
     uint8_t sy, sx;
-    if (pad_x == 0 && pad_y == 1 && (uint8_t)(cam_x + 20) <= cur_w && (uint8_t)(cam_y + 17) <= cur_h) {{
+    if (pad_x == 0 && pad_y == 1 && (uint8_t)(cam_x + RETRO_SCR_W) <= cur_w && (uint8_t)(cam_y + RETRO_VIEW_H) <= cur_h) {{
         /* Fast path for scrolling rooms: zero multiplies and zero row buffer copies */
         uint16_t off = row_offsets[cam_y] + cam_x;
-        for (sy = 1; sy < 18; ++sy) {{
-            set_bkg_tiles(0, sy, 20, 1, &cur_map[off]);
+        for (sy = 1; sy < RETRO_SCR_H; ++sy) {{
+            set_bkg_tiles(0, sy, RETRO_SCR_W, 1, &cur_map[off]);
             off += cur_w;
         }}
         return;
     }}
     {{
-        uint8_t row_buf[20];
-        for (sy = 1; sy < 18; ++sy) {{
+        uint8_t row_buf[32];
+        for (sy = 1; sy < RETRO_SCR_H; ++sy) {{
             if (sy >= pad_y && (uint8_t)(cam_y + (sy - pad_y)) < cur_h) {{
                 uint8_t my = (uint8_t)(cam_y + (sy - pad_y));
                 uint16_t roff = row_offsets[my];
-                for (sx = 0; sx < 20; ++sx) {{
+                for (sx = 0; sx < RETRO_SCR_W; ++sx) {{
                     if (sx >= pad_x && (uint8_t)(cam_x + (sx - pad_x)) < cur_w) {{
                         row_buf[sx] = cur_map[roff + (uint8_t)(cam_x + (sx - pad_x))];
                     }} else {{
@@ -801,9 +945,9 @@ static void draw_viewport(void) {{
                     }}
                 }}
             }} else {{
-                for (sx = 0; sx < 20; ++sx) row_buf[sx] = 0;
+                for (sx = 0; sx < RETRO_SCR_W; ++sx) row_buf[sx] = 0;
             }}
-            set_bkg_tiles(0, sy, 20, 1, row_buf);
+            set_bkg_tiles(0, sy, RETRO_SCR_W, 1, row_buf);
         }}
     }}
 }}
@@ -811,13 +955,15 @@ static void draw_viewport(void) {{
 static void update_camera_for(uint16_t px, uint16_t py, uint8_t force_draw) {{
     uint8_t ncx = 0, ncy = 0;
     uint8_t ptx = (uint8_t)(px >> 3), pty = (uint8_t)(py >> 3);
-    if (cur_w > 20) {{
-        ncx = (ptx > 10) ? (uint8_t)(ptx - 10) : 0;
-        if (ncx > (uint8_t)(cur_w - 20)) ncx = (uint8_t)(cur_w - 20);
+    if (cur_w > RETRO_SCR_W) {{
+        uint8_t half_w = (uint8_t)(RETRO_SCR_W >> 1);
+        ncx = (ptx > half_w) ? (uint8_t)(ptx - half_w) : 0;
+        if (ncx > (uint8_t)(cur_w - RETRO_SCR_W)) ncx = (uint8_t)(cur_w - RETRO_SCR_W);
     }}
-    if (cur_h > 17) {{
-        ncy = (pty > 8) ? (uint8_t)(pty - 8) : 0;
-        if (ncy > (uint8_t)(cur_h - 17)) ncy = (uint8_t)(cur_h - 17);
+    if (cur_h > RETRO_VIEW_H) {{
+        uint8_t half_h = (uint8_t)(RETRO_VIEW_H >> 1);
+        ncy = (pty > half_h) ? (uint8_t)(pty - half_h) : 0;
+        if (ncy > (uint8_t)(cur_h - RETRO_VIEW_H)) ncy = (uint8_t)(cur_h - RETRO_VIEW_H);
     }}
     if (force_draw || ncx != cam_x || ncy != cam_y) {{
         cam_x = ncx;
@@ -836,8 +982,8 @@ static void load_room_map(uint8_t rid) {{
         row_offsets[r] = roff;
         roff += cur_w;
     }}
-    pad_x = (cur_w < 20) ? (uint8_t)((20 - cur_w) >> 1) : 0;
-    pad_y = (cur_h < 17) ? (uint8_t)(1 + ((17 - cur_h) >> 1)) : 1;
+    pad_x = (cur_w < RETRO_SCR_W) ? (uint8_t)((RETRO_SCR_W - cur_w) >> 1) : 0;
+    pad_y = (cur_h < RETRO_VIEW_H) ? (uint8_t)(1 + ((RETRO_VIEW_H - cur_h) >> 1)) : 1;
     total = (uint16_t)cur_w * (uint16_t)cur_h;
     if (total > 2560) total = 2560;
     while (*rle != 0 && idx < total) {{
@@ -850,53 +996,62 @@ static void load_room_map(uint8_t rid) {{
 
 static void draw_hud(void) {{
     char buf[21];
+    uint8_t hx = (uint8_t)((RETRO_SCR_W - 20u) >> 1);
+    draw_hline(0, 0x20);
 #if RETRO_HAS_RPG
     if (paused) {{
-        retro_gb_print_text(0, 0, "  PAUSED [SEL]PLAY  ");
+        print_centered(0, "PAUSED [SEL]PLAY");
     }} else {{
         buf[0]='H'; buf[1]='P'; buf[2]=':'; fmt3(&buf[3], rpg_p_hp[0]);
         buf[6]=' '; buf[7]='L'; buf[8]='V'; buf[9]=':'; fmt2(&buf[10], rpg_lv);
         buf[12]=' '; buf[13]='G'; buf[14]=':'; fmt4(&buf[15], rpg_gold);
         buf[19]=' '; buf[20]='\0';
-        retro_gb_print_text(0, 0, buf);
+        retro_gb_print_text(hx, 0, buf);
     }}
 #else
     buf[0]='H'; buf[1]='P'; buf[2]=':'; buf[3]=(char)('0'+(player_hp%10));
     buf[4]=' '; buf[5]='S'; buf[6]='C'; buf[7]=':'; fmt4(&buf[8], score);
     buf[12]='\0';
-    retro_gb_print_text(1, 0, buf);
+    retro_gb_print_text((uint8_t)(hx + 1), 0, buf);
 #endif
 }}
 
 static void load_room(uint8_t room_id);
 
 static void draw_title_stage(uint8_t st) {{
+    uint8_t cx = (uint8_t)(RETRO_SCR_W << 2);
+    uint8_t uy = (uint8_t)((RETRO_SCR_H - 18u) >> 1);
+    uint8_t ux = (uint8_t)((RETRO_SCR_W - 20u) >> 1);
     retro_gb_clear_screen();
     retro_gb_oam_begin();
     if (st == 0) {{
-        retro_gb_print_text(2, 8, "================");
+        draw_hline((uint8_t)(uy + 8), '=');
     }} else if (st == 1) {{
-        retro_gb_print_text(1, 5, "==================");
-        retro_gb_print_text(1, 12, "==================");
+        draw_hline((uint8_t)(uy + 5), '=');
+        draw_hline((uint8_t)(uy + 12), '=');
     }} else {{
-        retro_gb_print_text(0, 1, "====================");
-        retro_gb_print_text(0, 16, "====================");
-        print_centered(3, RETRO_MENU_TITLE);
-        draw_actor_sprite(64, 56, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
+        draw_hline((uint8_t)(uy + 1), '=');
+        draw_hline((uint8_t)(uy + 16), '=');
+        print_centered((uint8_t)(uy + 3), RETRO_MENU_TITLE);
+        draw_actor_sprite((uint8_t)(cx - 16), (uint8_t)((uy + 7) << 3), RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
         if (RETRO_ACTOR_DEF_COUNT > 1) {{
-            draw_actor_sprite(88, 56, RETRO_ACTOR_DEFS[1].sprite_tile, RETRO_ACTOR_DEFS[1].pal_slot, RETRO_ACTOR_DEFS[1].is_16x16);
+            draw_actor_sprite((uint8_t)(cx + 8), (uint8_t)((uy + 7) << 3), RETRO_ACTOR_DEFS[1].sprite_tile, RETRO_ACTOR_DEFS[1].pal_slot, RETRO_ACTOR_DEFS[1].is_16x16);
         }}
         if (st >= 3) {{
-            print_centered(10, RETRO_MENU_SUBTITLE);
+            print_centered((uint8_t)(uy + 10), RETRO_MENU_SUBTITLE);
             if (RETRO_MENU_ITEM_COUNT >= 2) {{
-                retro_gb_print_text(4, 12, (title_cursor == 0) ? ">" : " ");
-                retro_gb_print_text(6, 12, RETRO_MENU_ITEM_0);
-                retro_gb_print_text(4, 13, (title_cursor == 1) ? ">" : " ");
-                retro_gb_print_text(6, 13, RETRO_MENU_ITEM_1);
+                retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 12), (title_cursor == 0) ? ">" : " ");
+                retro_gb_print_text((uint8_t)(ux + 7), (uint8_t)(uy + 12), RETRO_MENU_ITEM_0);
+                retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 13), (title_cursor == 1) ? ">" : " ");
+                retro_gb_print_text((uint8_t)(ux + 7), (uint8_t)(uy + 13), RETRO_MENU_ITEM_1);
             }} else {{
-                print_centered(12, "> PRESS START");
+                print_centered((uint8_t)(uy + 12), "> PRESS START");
             }}
-            print_centered(15, "D-PAD + A ACTION");
+#if defined(__TARGET_sms)
+            print_centered((uint8_t)(uy + 15), "D-PAD + 1 ACT  2 MENU");
+#else
+            print_centered((uint8_t)(uy + 15), "D-PAD + A ACTION");
+#endif
         }}
     }}
     retro_gb_oam_end();
@@ -990,19 +1145,21 @@ static void rpg_restore_room_view(void) {{
 static void rpg_draw_cutscene(void) {{
     char hdr[12];
     const RetroRpgScenePanel *p = &RETRO_RPG_OPENING[rpg_cs_idx];
+    uint8_t cx = (uint8_t)(RETRO_SCR_W << 2);
+    uint8_t mid_row = (uint8_t)(RETRO_SCR_H - 9u);
     retro_gb_clear_screen();
     retro_gb_small_reset();
     hdr[0]='S'; hdr[1]='C'; hdr[2]='E'; hdr[3]='N'; hdr[4]='E'; hdr[5]=' ';
     hdr[6]=(char)('1'+rpg_cs_idx); hdr[7]='/'; hdr[8]=(char)('0'+RETRO_RPG_OPENING_COUNT); hdr[9]='\0';
     retro_gb_print_text(1, 0, hdr);
-    retro_gb_print_text(12, 0, "[A]NEXT");
-    retro_gb_print_text(0, 1, "====================");
+    retro_gb_print_text((uint8_t)(RETRO_SCR_W - 8u), 0, "[A]NEXT");
+    draw_hline(1, '=');
     print_centered(3, p->banner);
-    retro_gb_print_text(0, 9, "====================");
-    draw_wrapped(1, 10, 4, p->line1);
-    if (p->line2[0] != '\0') draw_wrapped(1, 14, 3, p->line2);
+    draw_hline(mid_row, '=');
+    draw_wrapped(1, (uint8_t)(mid_row + 1u), 4, p->line1);
+    if (p->line2[0] != '\0') draw_wrapped(1, (uint8_t)(mid_row + 5u), 3, p->line2);
     retro_gb_oam_begin();
-    draw_actor_sprite(76, 48, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
+    draw_actor_sprite((uint8_t)(cx - 4), (uint8_t)((mid_row - 3u) << 3), RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
     retro_gb_oam_end();
 }}
 
@@ -1015,15 +1172,17 @@ static void rpg_start_opening(void) {{
 
 static void rpg_draw_dialog_box(const char *src, uint8_t page, uint8_t total) {{
     uint8_t r;
-    uint8_t top = (uint8_t)(15 - RETRO_GB_DIALOG_ROWS);
+    uint8_t top = (uint8_t)(RETRO_SCR_H - 3u - RETRO_GB_DIALOG_ROWS);
     char pb[9];
     retro_gb_small_reset();
-    for (r = top; r < 18; ++r) retro_gb_print_text(0, r, (r == top || r == 17) ? "====================" : "                    ");
-    draw_wrapped(1, (uint8_t)(top + 1), RETRO_GB_DIALOG_ROWS, src);
+    draw_hline(top, '=');
+    for (r = (uint8_t)(top + 1u); r < (uint8_t)(RETRO_SCR_H - 1u); ++r) draw_hline(r, 0x20);
+    draw_hline((uint8_t)(RETRO_SCR_H - 1u), '=');
+    draw_wrapped(1, (uint8_t)(top + 1u), RETRO_GB_DIALOG_ROWS, src);
     pb[0]='['; pb[1]='A'; pb[2]=']'; pb[3]=' ';
     if (total > 1) {{ pb[4]=(char)('1'+(page%9)); pb[5]='/'; pb[6]=(char)('0'+(total%10)); pb[7]='\0'; }}
     else {{ pb[4]='O'; pb[5]='K'; pb[6]='\0'; }}
-    retro_gb_print_text(12, 16, pb);
+    retro_gb_print_text((uint8_t)(RETRO_SCR_W - 8u), (uint8_t)(RETRO_SCR_H - 2u), pb);
 }}
 
 static void rpg_open_dialog(uint8_t didx) {{
@@ -1078,25 +1237,30 @@ static void step_rpg_dialog(uint8_t pressed) {{
 
 static void rpg_draw_menu(void) {{
     uint8_t p, r = 3;
+    uint8_t ux = (uint8_t)((RETRO_SCR_W - 20u) >> 1);
     char buf[20];
     retro_gb_clear_screen();
     retro_gb_oam_begin(); retro_gb_oam_end();
     buf[0]='L'; buf[1]='V'; buf[2]=':'; fmt2(&buf[3], rpg_lv);
     buf[5]=' '; buf[6]='G'; buf[7]=':'; fmt4(&buf[8], rpg_gold); buf[12]='\0';
-    retro_gb_print_text(1, 0, "PARTY");
-    retro_gb_print_text(7, 0, buf);
-    retro_gb_print_text(0, 1, "====================");
+    retro_gb_print_text((uint8_t)(ux + 1), 0, "PARTY");
+    retro_gb_print_text((uint8_t)(ux + 7), 0, buf);
+    draw_hline(1, '=');
     for (p = 0; p < RETRO_RPG_PARTY_COUNT && p < 4; ++p) {{
         if (!(rpg_party_mask & (uint8_t)(1u << p))) continue;
-        retro_gb_print_text(1, r, RETRO_RPG_PARTY[p].name);
+        retro_gb_print_text((uint8_t)(ux + 1), r, RETRO_RPG_PARTY[p].name);
         buf[0]='H'; buf[1]='P'; fmt3(&buf[2], rpg_p_hp[p]); buf[5]='/'; fmt3(&buf[6], rpg_p_mhp[p]); buf[9]='\0';
-        retro_gb_print_text(10, r, buf);
+        retro_gb_print_text((uint8_t)(ux + 10), r, buf);
         r = (uint8_t)(r + 2);
     }}
-    retro_gb_print_text(0, 11, "--------------------");
-    retro_gb_print_text(1, 13, "JOB:");
-    retro_gb_print_text(6, 13, RETRO_RPG_JOBS[rpg_cur_job].name);
-    retro_gb_print_text(1, 16, "[A]JOB [B/ST]BACK");
+    draw_hline(11, '-');
+    retro_gb_print_text((uint8_t)(ux + 1), 13, "JOB:");
+    retro_gb_print_text((uint8_t)(ux + 6), 13, RETRO_RPG_JOBS[rpg_cur_job].name);
+#if defined(__TARGET_sms)
+    print_centered((uint8_t)(RETRO_SCR_H - 2u), "[1]JOB [2]BACK");
+#else
+    print_centered((uint8_t)(RETRO_SCR_H - 2u), "[A]JOB [B/ST]BACK");
+#endif
 }}
 
 static void rpg_set_bmsg(const char *s) {{
@@ -1118,17 +1282,19 @@ static void rpg_set_bmsg_val(const char *w, const char *v, uint16_t n) {{
 
 static void rpg_update_battle_oam(void) {{
     uint8_t p, slot = 0;
+    uint8_t ox = (uint8_t)((RETRO_SCR_W - 20u) << 2);
+    uint8_t oy = (uint8_t)((RETRO_SCR_H - 18u) << 2);
     const RetroRpgEnemy *en = &RETRO_RPG_ENEMIES[rpg_battle_enemy];
     retro_gb_oam_begin();
     if (rpg_enemy_hp > 0 && !(rpg_hit_flash & 1)) {{
-        uint8_t ex = (uint8_t)(28 + ((rpg_hit_flash & 2) ? 4 : 0));
-        draw_actor_sprite(ex, 40, en->sprite_tile, en->pal_slot, en->is_16x16);
+        uint8_t ex = (uint8_t)(ox + 28 + ((rpg_hit_flash & 2) ? 4 : 0));
+        draw_actor_sprite(ex, (uint8_t)(oy + 40), en->sprite_tile, en->pal_slot, en->is_16x16);
     }}
     for (p = 0; p < RETRO_RPG_PARTY_COUNT && p < 4; ++p) {{
         if (!(rpg_party_mask & (uint8_t)(1u << p))) continue;
         if (rpg_p_hp[p] > 0) {{
-            uint8_t px = (rpg_active_p == (int8_t)p) ? 116 : 132;
-            uint8_t py = (uint8_t)(24 + slot * 14);
+            uint8_t px = (uint8_t)(ox + ((rpg_active_p == (int8_t)p) ? 116 : 132));
+            uint8_t py = (uint8_t)(oy + 24 + slot * 14);
             draw_actor_sprite(px, py, RETRO_RPG_PARTY[p].sprite_tile, RETRO_RPG_PARTY[p].pal_slot, RETRO_RPG_PARTY[p].is_16x16);
         }}
         ++slot;
@@ -1138,29 +1304,31 @@ static void rpg_update_battle_oam(void) {{
 
 static void rpg_draw_battle(void) {{
     uint8_t p, slot = 0;
+    uint8_t ux = (uint8_t)((RETRO_SCR_W - 20u) >> 1);
+    uint8_t by = (uint8_t)(RETRO_SCR_H - 9u);
     char buf[16];
     const RetroRpgEnemy *en = &RETRO_RPG_ENEMIES[rpg_battle_enemy];
     retro_gb_clear_screen();
-    retro_gb_print_text(0, 0, en->name);
+    retro_gb_print_text(ux, 0, en->name);
     buf[0]='H'; buf[1]='P'; fmt3(&buf[2], rpg_enemy_hp); buf[5]='\0';
-    retro_gb_print_text(14, 0, buf);
-    retro_gb_print_text(0, 9, "--------------------");
-    retro_gb_print_text(0, 10, rpg_bmsg);
-    retro_gb_print_text(0, 11, "--------------------");
+    retro_gb_print_text((uint8_t)(ux + 14), 0, buf);
+    draw_hline(by, '-');
+    retro_gb_print_text(ux, (uint8_t)(by + 1), rpg_bmsg);
+    draw_hline((uint8_t)(by + 2), '-');
     if (rpg_battle_over) {{
-        retro_gb_print_text(1, 14, "[A] NEXT");
+        retro_gb_print_text((uint8_t)(ux + 1), (uint8_t)(by + 5), "[A] NEXT");
     }} else if (rpg_active_p < 0) {{
-        retro_gb_print_text(1, 14, "ATB...");
+        retro_gb_print_text((uint8_t)(ux + 1), (uint8_t)(by + 5), "ATB...");
     }} else {{
         uint8_t ji = rpg_p_job[(uint8_t)rpg_active_p], k = 0;
         const RetroRpgJob *jb = &RETRO_RPG_JOBS[(ji < RETRO_RPG_JOB_COUNT) ? ji : 0];
         while (jb->skill_name[k] != '\0' && k < 6) {{ buf[k] = jb->skill_name[k]; ++k; }}
         buf[k] = '\0';
-        retro_gb_print_text(0, 12, (rpg_b_cmd == 0) ? ">FIGHT" : " FIGHT");
-        retro_gb_print_text(0, 13, (rpg_b_cmd == 1) ? ">" : " ");
-        retro_gb_print_text(1, 13, buf);
-        retro_gb_print_text(0, 14, (rpg_b_cmd == 2) ? ">DEF" : " DEF");
-        retro_gb_print_text(0, 15, (rpg_b_cmd == 3) ? ">RUN" : " RUN");
+        retro_gb_print_text(ux, (uint8_t)(by + 3), (rpg_b_cmd == 0) ? ">FIGHT" : " FIGHT");
+        retro_gb_print_text(ux, (uint8_t)(by + 4), (rpg_b_cmd == 1) ? ">" : " ");
+        retro_gb_print_text((uint8_t)(ux + 1), (uint8_t)(by + 4), buf);
+        retro_gb_print_text(ux, (uint8_t)(by + 5), (rpg_b_cmd == 2) ? ">DEF" : " DEF");
+        retro_gb_print_text(ux, (uint8_t)(by + 6), (rpg_b_cmd == 3) ? ">RUN" : " RUN");
     }}
     for (p = 0; p < RETRO_RPG_PARTY_COUNT && p < 4; ++p) {{
         const char *nm;
@@ -1176,7 +1344,7 @@ static void rpg_draw_battle(void) {{
             uint8_t b = (uint8_t)(rpg_p_atb[p] >> 4);
             buf[8] = (b>=1)?'=':'-'; buf[9]=(b>=2)?'=':'-'; buf[10]=(b>=3)?'=':'-'; buf[11]='\0';
         }}
-        retro_gb_print_text(8, (uint8_t)(12 + slot), buf);
+        retro_gb_print_text((uint8_t)(ux + 8), (uint8_t)(by + 3 + slot), buf);
         ++slot;
     }}
     rpg_update_battle_oam();
@@ -1456,7 +1624,7 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
         if (!entities[i].active) continue;
         sx = (int16_t)entities[i].x - ((int16_t)cam_x << 3) + ((int16_t)pad_x << 3);
         sy = (int16_t)entities[i].y - ((int16_t)cam_y << 3) + ((int16_t)pad_y << 3);
-        if (sx < 0 || sx >= 160 || sy < 8 || sy >= 144) continue;
+        if (sx < 0 || sx >= ((int16_t)RETRO_SCR_W << 3) || sy < 8 || sy >= ((int16_t)RETRO_SCR_H << 3)) continue;
         def = &RETRO_ACTOR_DEFS[entities[i].def];
         draw_actor_sprite((uint8_t)sx, (uint8_t)sy, def->sprite_tile, def->pal_slot, def->is_16x16);
     }}
@@ -1464,8 +1632,15 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
 }}
 
 void main(void) {{
+    DISPLAY_OFF;
+#if defined(SEGA)
+    set_2bpp_palette(COMPAT_PALETTE(0, 1, 2, 3));
+    SWITCH_ROM2(2);
     set_bkg_data(0, RETRO_GB_BG_COUNT, RETRO_GB_BG_TILES);
     set_sprite_data(RETRO_SPR_TILE_BASE, RETRO_GB_SPR_COUNT, RETRO_GB_SPR_TILES);
+#else
+    retro_load_bank2_tiles();
+#endif
 #if !defined(SEGA)
     if (_cpu == CGB_TYPE) {{
 {gbc_speed_stmt}        set_bkg_palette(0, 1, RETRO_CGB_PAL0);
@@ -1482,6 +1657,13 @@ void main(void) {{
 
     while (1) {{
         uint8_t pad = joypad();
+#if RETRO_GB_SWAP_AB
+        {{
+            uint8_t b1 = (pad & J_B) ? J_A : 0;
+            uint8_t b2 = (pad & J_A) ? J_B : 0;
+            pad = (uint8_t)((pad & (uint8_t)~(J_A | J_B)) | b1 | b2);
+        }}
+#endif
         uint8_t pressed = (uint8_t)(pad & (uint8_t)(~prev_pad));
         prev_pad = pad;
 
@@ -1499,7 +1681,7 @@ void main(void) {{
                 else rpg_draw_cutscene();
             }}
         }} else if (screen_mode == 6) {{
-            if (pressed & (J_B | J_START)) {{ retro_gb_sfx(0); rpg_restore_room_view(); }}
+            if (pressed & (RETRO_GB_MENU_BTN | J_B)) {{ retro_gb_sfx(0); rpg_restore_room_view(); }}
             else if (pressed & (J_A | J_RIGHT | J_LEFT)) {{
                 uint8_t t;
                 for (t = 0; t < RETRO_RPG_JOB_COUNT; ++t) {{
@@ -1546,10 +1728,10 @@ void main(void) {{
             }}
         }} else {{
 #if RETRO_HAS_RPG
-            if (!paused && (pressed & J_START)) {{ screen_mode = 6; retro_gb_sfx(0); rpg_draw_menu(); }}
+            if (!paused && (pressed & (RETRO_GB_MENU_BTN))) {{ screen_mode = 6; retro_gb_sfx(0); rpg_draw_menu(); }}
             else
 #endif
-            if (pressed & J_SELECT) {{
+            if (RETRO_GB_PAUSE_BTN && (pressed & (RETRO_GB_PAUSE_BTN))) {{
                 paused = (uint8_t)(!paused);
                 if (paused) {{ retro_gb_music_lead(0); retro_gb_music_bass(0); }}
                 draw_hud();
@@ -1611,24 +1793,30 @@ pub fn build_gbdk_rom(
     }
     match chipset {
         Chipset::Gb => {
-            cmd.arg("-msm83:gb");
+            cmd.args(["-msm83:gb", "-Wm-yt1", "-Wm-yoA"]);
         }
         Chipset::Gbc => {
-            cmd.args(["-msm83:gb", "-Wm-yc"]);
+            cmd.args(["-msm83:gb", "-Wm-yc", "-Wm-yt1", "-Wm-yoA"]);
         }
         Chipset::Sms => {
-            cmd.arg("-mz80:sms");
+            cmd.args(["-mz80:sms", "-Wm-yoA", "-Wl-b_CODE_2=0x8000"]);
         }
         Chipset::Gg => {
-            cmd.arg("-mz80:gg");
+            cmd.args(["-mz80:gg", "-Wm-yoA", "-Wl-b_CODE_2=0x8000"]);
         }
         _ => bail!("Unsupported GBDK chipset {}", chipset.id()),
     }
-    let status = cmd
-        .arg(format!("-I{}", work_dir.display()))
+    cmd.arg(format!("-I{}", work_dir.display()))
         .arg("-o")
-        .arg(output)
-        .arg(&main_c)
+        .arg(output);
+    if !matches!(chipset, Chipset::Sms | Chipset::Gg) {
+        // Link bank0_loader.c FIRST so `retro_load_bank2_tiles` is guaranteed in Bank 0 (0x0200),
+        // and data_bank1.c holds room maps, music, and RPG tables in Bank 1 (0x4000..0x7FFF).
+        cmd.arg(work_dir.join("bank0_loader.c"))
+            .arg(work_dir.join("data_bank1.c"));
+    }
+    cmd.arg(&main_c).arg(work_dir.join("tiles_data.c"));
+    let status = cmd
         .status()
         .with_context(|| format!("invoking GBDK lcc ({})", toolchain.compiler_path.display()))?;
     if !status.success() {

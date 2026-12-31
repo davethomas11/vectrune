@@ -11,6 +11,7 @@ pub mod nes_codegen;
 pub mod rpg;
 pub mod snes_codegen;
 pub mod targets;
+pub mod test_runner;
 pub mod tier1_codegen;
 pub mod tier3_codegen;
 pub mod toolchain;

@@ -9,6 +9,7 @@ use crate::apps::retro::{
     nes_codegen,
     parse_and_validate,
     snes_codegen,
+    test_runner,
     tier1_codegen,
     tier3_codegen,
     toolchain,
@@ -298,6 +299,48 @@ pub fn command() -> Command {
                         ),
                 ),
         )
+        .subcommand(
+            Command::new("test")
+                .about("Run a declarative .retro.test.rune integration test against compiled ROMs (EmulatorJS WASM) and/or web preview")
+                .arg(
+                    Arg::new("source")
+                        .required(true)
+                        .value_parser(value_parser!(PathBuf))
+                        .help("Path to .retro.test.rune test specification"),
+                )
+                .arg(
+                    Arg::new("targets")
+                        .long("targets")
+                        .short('t')
+                        .value_name("LIST")
+                        .help("Comma-separated override targets (e.g. gb,sms,web)"),
+                )
+                .arg(
+                    Arg::new("cdn")
+                        .long("cdn")
+                        .action(ArgAction::SetTrue)
+                        .help("Force EmulatorJS CDN cores instead of local ~/.vectrune/web-emus"),
+                )
+                .arg(
+                    Arg::new("strict")
+                        .long("strict")
+                        .action(ArgAction::SetTrue)
+                        .help("Fail if any requested target toolchain is not installed"),
+                )
+                .arg(
+                    Arg::new("out")
+                        .long("out")
+                        .short('o')
+                        .value_parser(value_parser!(PathBuf))
+                        .help("Directory for screenshots and JSON test report"),
+                )
+                .arg(
+                    Arg::new("runner")
+                        .long("runner")
+                        .value_parser(value_parser!(PathBuf))
+                        .help("Path to Playwright retro_test_runner.py script"),
+                ),
+        )
 }
 
 pub fn run(args: &ArgMatches) -> Result<()> {
@@ -308,8 +351,27 @@ pub fn run(args: &ArgMatches) -> Result<()> {
         Some(("run", sub)) => cmd_run(sub),
         Some(("toolchain", sub)) => cmd_toolchain(sub),
         Some(("emulators", sub)) => cmd_emulators(sub),
+        Some(("test", sub)) => cmd_test(sub),
         _ => bail!("Unknown retro subcommand"),
     }
+}
+
+fn cmd_test(args: &ArgMatches) -> Result<()> {
+    let source = args.get_one::<PathBuf>("source").expect("source required");
+    let target_filter = args.get_one::<String>("targets").map(|s| {
+        s.split(',')
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect::<Vec<_>>()
+    });
+    let opts = test_runner::RunRetroTestOptions {
+        target_filter,
+        use_cdn: args.get_flag("cdn"),
+        strict: args.get_flag("strict"),
+        artifacts_dir: args.get_one::<PathBuf>("out").cloned(),
+        runner_script: args.get_one::<PathBuf>("runner").cloned(),
+    };
+    test_runner::run_retro_test(source, &opts)
 }
 
 fn cmd_check(args: &ArgMatches) -> Result<()> {

@@ -1,0 +1,34 @@
+#!RUNE
+# Yak Boy: The Next Frontier — Cross-Target Retro Integration Smoke Test
+# Run with: vectrune retro test examples/games/retro/yak_boy/yak_boy.retro.test.rune
+
+@RetroTest/yak_boy_smoke
+game = "yak_boy.rune"
+targets = [gb, gbc, sms, gg, nes, web]
+timeout = 45
+
+@Step/title
+wait_frames = 120
+expect_screen = non_blank
+expect_min_colors = 3
+expect_audio = active
+screenshot = "01_title.png"
+
+@Step/opening_cutscene
+press = [a]
+wait_frames = 35
+expect_screen_changed = true
+screenshot = "02_cutscene.png"
+
+@Step/enter_room
+press = [a, a, a]
+wait_frames = 45
+expect_screen_changed = true
+expect_audio = active
+screenshot = "03_room.png"
+
+@Step/walk_right
+hold = right:20
+wait_frames = 15
+expect_screen_changed = true
+screenshot = "04_walk.png"

@@ -2829,6 +2829,41 @@ function applyEraTheme(c) {
   r.setProperty("--btn-act", t.btnAct);
   const sl = document.getElementById("shell-label");
   if (sl) sl.textContent = c.year + " • " + c.label + " • " + (c.category || "console").toUpperCase();
+  // Hardware-accurate controller labels per console (e.g. SMS 1/2 + Console Pause, GG 1/2 + Start, PCE I/II + Run)
+  const btnA = document.querySelector("[data-btn='a']");
+  const btnB = document.querySelector("[data-btn='b']");
+  const btnSel = document.querySelector("[data-btn='select']");
+  const btnSt = document.querySelector("[data-btn='start']");
+  [btnA, btnB, btnSel, btnSt].forEach(el => {
+    if (el && !el.dataset.defaultLabel) el.dataset.defaultLabel = el.textContent;
+  });
+  const stripPrefix = s => (s || "").replace(/^[A-Z0-9]+\s*•\s*/, "");
+  const tgt = c.target || {};
+  if (c.id === "sms") {
+    const l1 = (tgt.btn_1 || stripPrefix(btnA && btnA.dataset.defaultLabel) || "ACTION").toUpperCase();
+    const l2 = (tgt.btn_2 || stripPrefix(btnB && btnB.dataset.defaultLabel) || "MENU").toUpperCase();
+    if (btnA) btnA.textContent = "1 • " + l1;
+    if (btnB) btnB.textContent = "2 • " + l2;
+    if (btnSel) btnSel.style.display = "none";
+    if (btnSt) btnSt.textContent = "PAUSE";
+  } else if (c.id === "gg") {
+    const l1 = (tgt.btn_1 || stripPrefix(btnA && btnA.dataset.defaultLabel) || "ACTION").toUpperCase();
+    const l2 = (tgt.btn_2 || stripPrefix(btnB && btnB.dataset.defaultLabel) || "BACK").toUpperCase();
+    if (btnA) btnA.textContent = "1 • " + l1;
+    if (btnB) btnB.textContent = "2 • " + l2;
+    if (btnSel) btnSel.style.display = "none";
+    if (btnSt) btnSt.textContent = btnSt.dataset.defaultLabel;
+  } else if (c.id === "pce") {
+    if (btnA) btnA.textContent = "I • " + stripPrefix(btnA.dataset.defaultLabel);
+    if (btnB) btnB.textContent = "II • " + stripPrefix(btnB.dataset.defaultLabel);
+    if (btnSel) { btnSel.style.display = ""; btnSel.textContent = "SELECT"; }
+    if (btnSt) btnSt.textContent = "RUN";
+  } else {
+    if (btnA) btnA.textContent = btnA.dataset.defaultLabel;
+    if (btnB) btnB.textContent = btnB.dataset.defaultLabel;
+    if (btnSel) { btnSel.style.display = ""; btnSel.textContent = btnSel.dataset.defaultLabel; }
+    if (btnSt) btnSt.textContent = btnSt.dataset.defaultLabel;
+  }
   if (typeof renderTopCartDeck === "function" && !cartAnimating) renderTopCartDeck(false);
 }
 

@@ -10,9 +10,19 @@
 /* GBDK uses LCDC.4=0 (BG 0..127 at 0x9000, Sprites 0..127 at 0x8000),
  * leaving shared tiles 128..255 (0x8800..0x8FFF) free for dynamic 4x6 small-font rendering. */
 #define RETRO_SPR_TILE_BASE 0u
+#define RETRO_SCR_W 20u
+#define RETRO_SCR_H 18u
 #else
 #define RETRO_SPR_TILE_BASE 0u
+#if defined(__TARGET_sms)
+#define RETRO_SCR_W 32u
+#define RETRO_SCR_H 24u
+#else
+#define RETRO_SCR_W 20u
+#define RETRO_SCR_H 18u
 #endif
+#endif
+#define RETRO_VIEW_H (RETRO_SCR_H - 1u)
 
 static uint8_t retro_gb_oam_cursor = 0;
 
@@ -38,6 +48,23 @@ static void retro_gb_init(void) {
         }
     }
     NR30_REG = 0x80;
+#else
+    set_2bpp_palette(COMPAT_PALETTE(0, 1, 2, 3));
+    /* Background palette 0: deep midnight backdrop, lush green, warm 90s gold, crisp white */
+    set_palette_entry(0, 0, RGB8(0x10, 0x18, 0x24));
+    set_palette_entry(0, 1, RGB8(0x3C, 0xA3, 0x4B));
+    set_palette_entry(0, 2, RGB8(0xF0, 0xC2, 0x59));
+    set_palette_entry(0, 3, RGB8(0xF5, 0xFB, 0xFF));
+    /* Sprite palette 1: distinct crimson/coral + bright cyan/gold + white so actors pop! */
+    set_palette_entry(1, 0, RGB8(0x10, 0x18, 0x24));
+    set_palette_entry(1, 1, RGB8(0xD9, 0x46, 0x3E));
+    set_palette_entry(1, 2, RGB8(0x54, 0xF4, 0xFF));
+    set_palette_entry(1, 3, RGB8(0xFF, 0xF7, 0xE6));
+    /* Mute all 4 SN76489 PSG channels on boot */
+    PSG = 0x9Fu;
+    PSG = 0xBFu;
+    PSG = 0xDFu;
+    PSG = 0xFFu;
 #endif
     SHOW_BKG;
     SHOW_SPRITES;
@@ -72,19 +99,29 @@ static void retro_gb_oam_end(void) {
 
 static void retro_gb_clear_screen(void) {
     uint8_t row;
+#if defined(SEGA)
+    static const uint8_t blank[32] = {
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+    };
+    for (row = 0; row < 24; ++row) {
+        set_bkg_tiles(0, row, 32, 1, blank);
+    }
+#else
     static const uint8_t blank[20] = {
         0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
     };
     for (row = 0; row < 18; ++row) {
         set_bkg_tiles(0, row, 20, 1, blank);
     }
+#endif
 }
 
 static void retro_gb_print_text(uint8_t col, uint8_t row, const char *text) {
-    uint8_t buf[20];
+    uint8_t buf[32];
     uint8_t n = 0;
-    if (row >= 18 || col >= 20) return;
-    while (text[n] != '\0' && (uint8_t)(col + n) < 20) {
+    if (row >= RETRO_SCR_H || col >= RETRO_SCR_W) return;
+    while (text[n] != '\0' && (uint8_t)(col + n) < RETRO_SCR_W && n < 32) {
         uint8_t ch = (uint8_t)text[n];
         if (ch >= 'a' && ch <= 'z') ch = (uint8_t)(ch - 32);
         if (ch < 0x20 || ch > 0x5F) ch = 0x20;
@@ -213,6 +250,10 @@ static void retro_gb_print_small(uint8_t col, uint8_t row, const char *text) {
 }
 #endif
 
+#if defined(SEGA)
+static uint8_t retro_sms_sfx_timer = 0;
+#endif
+
 static void retro_gb_sfx(uint8_t kind) {
 #if !defined(SEGA)
     if (kind == 0) {
@@ -237,7 +278,22 @@ static void retro_gb_sfx(uint8_t kind) {
         NR44_REG = 0x80;
     }
 #else
-    (void)kind;
+    if (kind == 0) {
+        /* SN76489 CH2 crisp blip (~587 Hz) */
+        PSG = 0xCEu;
+        PSG = 0x0Bu;
+        PSG = 0xD3u;
+    } else if (kind == 1) {
+        /* SN76489 CH2 bright chime (~880 Hz) */
+        PSG = 0xCFu;
+        PSG = 0x07u;
+        PSG = 0xD2u;
+    } else {
+        /* SN76489 CH3 white noise burst */
+        PSG = 0xE5u;
+        PSG = 0xF3u;
+    }
+    retro_sms_sfx_timer = 6;
 #endif
 }
 
@@ -264,7 +320,15 @@ static void retro_gb_music_lead(uint16_t period) {
         NR24_REG = (uint8_t)(0x80u | ((period >> 8) & 0x07u));
     }
 #else
-    (void)period;
+    if (period == 0) {
+        PSG = 0x9Fu;
+    } else {
+        uint8_t att = (uint8_t)(15u - (RETRO_GB_MUSIC_VOL & 0x0Fu));
+        if (att > 14u) att = 14u;
+        PSG = (uint8_t)(0x80u | (period & 0x0Fu));
+        PSG = (uint8_t)((period >> 4) & 0x3Fu);
+        PSG = (uint8_t)(0x90u | att);
+    }
 #endif
 }
 
@@ -281,7 +345,13 @@ static void retro_gb_music_bass(uint16_t period) {
         NR34_REG = (uint8_t)(0x80u | ((period >> 8) & 0x07u));
     }
 #else
-    (void)period;
+    if (period == 0) {
+        PSG = 0xBFu;
+    } else {
+        PSG = (uint8_t)(0xA0u | (period & 0x0Fu));
+        PSG = (uint8_t)((period >> 4) & 0x3Fu);
+        PSG = 0xB6u; /* warm bass balance under lead */
+    }
 #endif
 }
 

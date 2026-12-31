@@ -71,7 +71,7 @@ archive path-traversal checks, and interactive `[y/N]` confirmation gates (`-y` 
 - **`@Rule/<name>`**: Declarative triggers (`when <actor> touches <actor|tile>:`) with actions `add score`, `damage`, `play`, `destroy other`, `bounce`, `respawn`, `goto`, `next_level`.
 - **`@Hud/<name>`**: Status bar (`position`, `font`, `slots:`).
 - **`@Menu/<name>`**: Title, Game Over, and Victory screens (`title`, `subtitle`, `music`, `items:`), wired via `@Scene` `start`, `gameover`, `victory`.
-- **`@Target/<chipset|8bit|16bit|handheld>`**: Per-architecture launch & hardware setups (`mapper`, `cartridge`, `double_speed`, `shades`, `hud_mode`, `camera`, `parallax`, `audio`, `border`, `font` / `font_size` = `small` | `normal`, `dialog_rows`, `music_volume`, `music_duty`). Exact `@Target/<chipset>` overrides family groups.
+- **`@Target/<chipset|8bit|16bit|handheld>`**: Per-architecture launch & hardware setups (`mapper`, `cartridge`, `double_speed`, `shades`, `hud_mode`, `camera`, `parallax`, `audio`, `border`, `font` / `font_size` = `small` | `normal`, `dialog_rows`, `music_volume`, `music_duty`, `btn_1`, `btn_2`, `menu_button`, `pause_button`, `swap_ab`). Exact `@Target/<chipset>` overrides family groups.
 - **Scoped overrides (`@Palette/<name>/<chipset>`, `@Hud/<name>/<chipset>`)**: Hand-tuned per-console palettes or compact HUDs; each override is validated against its own target chipset’s hardware budget.
 - **Declarative Top-Down RPG sections** (`@Skill/<id>`, `@Job/<id>`, `@Party/<id>`, `@Item/<id>`, `@Shop/<id>`, `@Enemy/<id>`, `@Encounter/<id>`, `@Dialog/<id>`): Reusable FF5-style job system with job mastery, job-geared equipment (`kind = weapon | armor | accessory`, `jobs = [...]`, `price`), BUY/SELL shops (`open_shop`), party recruitment, retro dialog boxes, room warps (`warp`, `warp_x`, `warp_y`), encounter tiles (`encounter = true`), and Active ATB battles (see [`examples/games/retro/yak_boy/yak_boy.rune`](../../examples/games/retro/yak_boy/yak_boy.rune)).
 - **`@WebCabinet` & `@BoxArt`**: Customize the `-o web` virtual gamepad button labels (`a`, `b`, `select`, `start`, `dpad = "4way"`), optional cabinet `footnote`, and opt-in generation-matched hardware controls (`power_button = true`, `cartridge = true`, `cartridge_shelf = true`, `cartridge_unbox = true`, `cartridge_glitch = 35`, `cartridge_art`, `cartridge_art_wide`, `side_art` / `side_art_left` / `side_art_right`). Add an optional `@BoxArt` section (`tagline`, `blurb`, `players`, `rating`, `features:`) for custom rotatable 3D back-of-box write-ups during unboxing.
@@ -92,4 +92,22 @@ so gameplay, animations, and music play at identical speed on 60 Hz, 120 Hz, 144
 and 240 Hz displays, and includes an interactive **SPEED** dial in the console control
 bar (click `SPEED` to reset to the game's configured default).
 
-Source: `src/apps/retro/`, `src/cli/retro.rs`, `runtime/retro/`, `tests/retro_cli.rs`.
+## Declarative Integration Tests (`vectrune retro test`)
+
+Verify compiled ROMs and the `-o web` preview end-to-end with `.retro.test.rune` suites:
+
+```sh
+vectrune retro test examples/games/retro/yak_boy/yak_boy.retro.test.rune --cdn
+vectrune retro test examples/games/retro/yak_boy/yak_boy.retro.test.rune --targets gb,gbc,sms,gg,web --cdn
+vectrune retro test examples/games/retro/yak_boy/yak_boy.retro.test.rune --strict --out target/retro-tests
+```
+
+A `.retro.test.rune` suite declares `@RetroTest` (`game`, `targets`, `timeout_secs`, `strict_audio`)
+and ordered `@Step/<name>` blocks (`press`, `hold`, `wait_frames`, `expect_screen = non_blank`,
+`expect_screen_changed = true`, `expect_min_colors`, `expect_audio = active | melody`, `screenshot`).
+`vectrune retro test` compiles each requested target, hosts it over a local COOP/COEP HTTP server
+with EmulatorJS WASM cores (`--cdn` or local `vectrune retro emulators install-web` cache), and
+drives Playwright (`tools/retro_test_runner.py`) to verify visual output, screen diffs, Web Audio
+RMS/spectral activity, FPS, and PNG screenshots plus a JSON report (`report.json`).
+
+Source: `src/apps/retro/`, `src/cli/retro.rs`, `runtime/retro/`, `tools/retro_test_runner.py`, `tests/retro_cli.rs`.

@@ -54,7 +54,12 @@ pub fn gbdk_install_dir() -> PathBuf {
 
 fn find_in_path(binary: &str) -> Option<PathBuf> {
     let candidates: Vec<String> = if cfg!(windows) {
-        vec![format!("{binary}.exe"), binary.to_string()]
+        vec![
+            format!("{binary}.exe"),
+            format!("{binary}.bat"),
+            format!("{binary}.cmd"),
+            binary.to_string(),
+        ]
     } else {
         vec![binary.to_string()]
     };
@@ -72,7 +77,12 @@ fn find_in_path(binary: &str) -> Option<PathBuf> {
 
 fn find_in_dir(dir: &Path, binary: &str) -> Option<PathBuf> {
     let names: Vec<String> = if cfg!(windows) {
-        vec![format!("{binary}.exe"), binary.to_string()]
+        vec![
+            format!("{binary}.exe"),
+            format!("{binary}.bat"),
+            format!("{binary}.cmd"),
+            binary.to_string(),
+        ]
     } else {
         vec![binary.to_string()]
     };
@@ -381,7 +391,7 @@ pub fn llvm_mos_asset_name() -> Result<&'static str> {
     match (env::consts::OS, env::consts::ARCH) {
         ("macos", _) => Ok("llvm-mos-macos.tar.xz"),
         ("linux", "x86_64") => Ok("llvm-mos-linux.tar.xz"),
-        ("windows", "x86_64") => Ok("llvm-mos-win64.7z"),
+        ("windows", "x86_64") => Ok("llvm-mos-windows.7z"),
         (os, arch) => bail!(
             "No prebuilt llvm-mos-sdk archive is mapped for {os}/{arch}. \
              Download or build llvm-mos from {LLVM_MOS_RELEASES_URL}"
