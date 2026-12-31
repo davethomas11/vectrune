@@ -78,6 +78,10 @@ pub struct NesRoomData {
     pub attributes: [u8; 64],
     pub collision: [u8; 960],
     pub spawns: Vec<NesSpawn>,
+    pub full_w: u8,
+    pub full_h: u8,
+    pub full_tiles: Vec<u8>,
+    pub full_spawns: Vec<(u8, u8, u8)>,
     pub offset_x: u8,
     pub offset_y: u8,
     pub hud_index: i8,
@@ -919,6 +923,54 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             }
         }
 
+        // Full unclipped tile grid & spawns for scrolling RPG maps (up to 64x48)
+        let full_h = grid.len().min(48);
+        let full_w = grid
+            .iter()
+            .take(full_h)
+            .map(|rv| json_value(rv).as_str().unwrap_or("").chars().count())
+            .max()
+            .unwrap_or(1)
+            .clamp(1, 64);
+        let mut full_tiles = vec![0u8; full_w * full_h];
+        let mut full_spawns: Vec<(u8, u8, u8)> = Vec::new();
+        for (ry, row_val) in grid.iter().take(full_h).enumerate() {
+            let row_json = json_value(row_val);
+            let row = row_json.as_str().unwrap_or("");
+            for (rx, ch) in row.chars().take(full_w).enumerate() {
+                if ch == '.' || ch == ' ' {
+                    continue;
+                }
+                let sym = ch.to_string();
+                let Some(target) = legend.get(&sym).and_then(Json::as_str) else {
+                    continue;
+                };
+                if let Some(&tid) = tile_ids.get(target) {
+                    full_tiles[ry * full_w + rx] = tid;
+                } else if let Some(&aid) = actor_indices.get(target) {
+                    full_spawns.push((aid, rx as u8, ry as u8));
+                }
+            }
+        }
+        for &(_, sx, sy) in &full_spawns {
+            let cell = sy as usize * full_w + sx as usize;
+            if full_tiles[cell] != 0 {
+                continue;
+            }
+            for (dx, dy) in [(-1i32, 0), (1, 0), (0, -1), (0, 1)] {
+                let nx = sx as i32 + dx;
+                let ny = sy as i32 + dy;
+                if nx >= 0 && nx < full_w as i32 && ny >= 0 && ny < full_h as i32 {
+                    let ni = ny as usize * full_w + nx as usize;
+                    let nt = full_tiles[ni];
+                    if nt > 0 && (tile_flags_by_id[nt as usize] & COLL_SOLID) == 0 {
+                        full_tiles[cell] = nt;
+                        break;
+                    }
+                }
+            }
+        }
+
         let hud_index = section_str(section, "hud")
             .and_then(|h| hud_indices.get(h).copied())
             .unwrap_or(-1);
@@ -933,6 +985,10 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             attributes,
             collision,
             spawns,
+            full_w: full_w as u8,
+            full_h: full_h as u8,
+            full_tiles,
+            full_spawns,
             offset_x: x_offset as u8,
             offset_y: y_offset as u8,
             hud_index,

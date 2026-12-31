@@ -157,60 +157,108 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
     }
     out.push_str("};\n\n");
 
-    // Tile collision flags table (256 bytes total, replaces 17KB+ of per-room collision arrays)
-    out.push_str("static const uint8_t RETRO_TILE_FLAGS[256] = {");
-    write_byte_array(&mut out, &game.tile_flags);
+    // Tile collision flags table (128 bytes total, replaces 17KB+ of per-room collision arrays)
+    out.push_str("static const uint8_t RETRO_TILE_FLAGS[128] = {");
+    write_byte_array(&mut out, &game.tile_flags[..128]);
     out.push_str("};\n\n");
 
-    // Room RLE-compressed nametables, attributes, and spawns
+    // Room RLE-compressed nametables/maps and spawns
     let room_count = game.rooms.len();
     let _ = writeln!(out, "#define RETRO_ROOM_COUNT {room_count}");
-    out.push_str("typedef struct { uint8_t actor_def; uint8_t x; uint8_t y; } RetroSpawn;\n\n");
+    if is_rpg {
+        out.push_str("typedef struct { uint8_t actor_def; uint8_t tx; uint8_t ty; } RetroSpawn;\n\n");
+    } else {
+        out.push_str("typedef struct { uint8_t actor_def; uint8_t x; uint8_t y; } RetroSpawn;\n\n");
+    }
 
     for (idx, room) in game.rooms.iter().enumerate() {
-        let mut combined = [0u8; 1024];
-        combined[..960].copy_from_slice(&room.nametable);
-        combined[960..].copy_from_slice(&room.attributes);
         let mut rle = Vec::with_capacity(256);
-        let mut i = 0usize;
-        while i < combined.len() {
-            let val = combined[i];
-            let mut run = 1u8;
-            while i + (run as usize) < combined.len()
-                && combined[i + (run as usize)] == val
-                && run < 255
-            {
-                run += 1;
+        if is_rpg {
+            /* PackBits-style RLE: 0x00..0x7F = literal tile (1 byte!), 0x80..0xFE = repeat next byte (b - 0x80 + 2) times, 0xFF = end */
+            let mut i = 0usize;
+            while i < room.full_tiles.len() {
+                let val = room.full_tiles[i];
+                let mut run = 1usize;
+                while i + run < room.full_tiles.len()
+                    && room.full_tiles[i + run] == val
+                    && run < 127
+                {
+                    run += 1;
+                }
+                if run == 1 && val < 0x80 {
+                    rle.push(val);
+                } else if run == 1 {
+                    rle.push(0x80); // special: 0x80 + tile means 1x high tile (>=0x80)
+                    rle.push(val);
+                } else {
+                    rle.push(0x80 | (run as u8));
+                    rle.push(val);
+                }
+                i += run;
             }
-            rle.push(run);
-            rle.push(val);
-            i += run as usize;
+            rle.push(0xFF); // terminator
+        } else {
+            let mut combined = [0u8; 1024];
+            combined[..960].copy_from_slice(&room.nametable);
+            combined[960..].copy_from_slice(&room.attributes);
+            let mut i = 0usize;
+            while i < combined.len() {
+                let val = combined[i];
+                let mut run = 1u8;
+                while i + (run as usize) < combined.len()
+                    && combined[i + (run as usize)] == val
+                    && run < 255
+                {
+                    run += 1;
+                }
+                rle.push(run);
+                rle.push(val);
+                i += run as usize;
+            }
+            rle.push(0); // RLE terminator
         }
-        rle.push(0); // RLE terminator
         let _ = write!(out, "static const uint8_t RETRO_ROOM_{idx}_NT[] = {{");
         write_byte_array(&mut out, &rle);
         out.push_str("};\n");
 
-        let spawn_len = room.spawns.len().max(1);
-        let _ = writeln!(
-            out,
-            "#define RETRO_ROOM_{idx}_SPAWN_COUNT {}",
-            room.spawns.len()
-        );
-        let _ = writeln!(
-            out,
-            "static const RetroSpawn RETRO_ROOM_{idx}_SPAWNS[{spawn_len}] = {{"
-        );
-        if room.spawns.is_empty() {
-            out.push_str("    { 0, 0, 0 },\n");
-        } else {
-            for sp in &room.spawns {
-                let _ = writeln!(out, "    {{ {}, {}, {} }},", sp.actor_index, sp.x, sp.y);
+        if is_rpg {
+            let spawn_len = room.full_spawns.len().max(1);
+            let _ = writeln!(out, "#define RETRO_ROOM_{idx}_SPAWN_COUNT {}", room.full_spawns.len());
+            let _ = writeln!(out, "static const RetroSpawn RETRO_ROOM_{idx}_SPAWNS[{spawn_len}] = {{");
+            if room.full_spawns.is_empty() {
+                out.push_str("    { 0, 2, 2 },\n");
+            } else {
+                for &(aid, stx, sty) in &room.full_spawns {
+                    let _ = writeln!(out, "    {{ {aid}, {stx}, {sty} }},");
+                }
             }
+            out.push_str("};\n\n");
+        } else {
+            let spawn_len = room.spawns.len().max(1);
+            let _ = writeln!(out, "#define RETRO_ROOM_{idx}_SPAWN_COUNT {}", room.spawns.len());
+            let _ = writeln!(out, "static const RetroSpawn RETRO_ROOM_{idx}_SPAWNS[{spawn_len}] = {{");
+            if room.spawns.is_empty() {
+                out.push_str("    { 0, 0, 0 },\n");
+            } else {
+                for sp in &room.spawns {
+                    let _ = writeln!(out, "    {{ {}, {}, {} }},", sp.actor_index, sp.x, sp.y);
+                }
+            }
+            out.push_str("};\n\n");
         }
-        out.push_str("};\n\n");
     }
 
+    if is_rpg {
+        out.push_str("static const uint8_t RETRO_ROOM_W[RETRO_ROOM_COUNT] = {");
+        for r in &game.rooms {
+            let _ = write!(out, " {},", r.full_w);
+        }
+        out.push_str(" };\nstatic const uint8_t RETRO_ROOM_H[RETRO_ROOM_COUNT] = {");
+        for r in &game.rooms {
+            let _ = write!(out, " {},", r.full_h);
+        }
+        out.push_str(" };\n");
+    }
     out.push_str("static const uint8_t * const RETRO_ROOM_NTS[RETRO_ROOM_COUNT] = {");
     for idx in 0..room_count {
         let _ = write!(out, " RETRO_ROOM_{idx}_NT,");
@@ -234,59 +282,101 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
     }
     out.push_str(" };\n\n");
 
-    // Multi-track music sequencer tables (Pulse 2 lead + Triangle bass)
+    // Multi-track music sequencer tables (Pulse 2 lead + Triangle bass):
+    // Pack each note into 1 byte: (pitch_lut_idx << 2) | dur_lut_idx (up to 64 pitches x 4 durations).
+    let mut note_lut: Vec<u16> = vec![0];
+    let mut note_to_idx = |timer: u16| -> u8 {
+        if let Some(pos) = note_lut.iter().position(|&t| t == timer) {
+            pos as u8
+        } else if note_lut.len() < 64 {
+            let pos = note_lut.len() as u8;
+            note_lut.push(timer);
+            pos
+        } else {
+            // Pick closest existing pitch if >63 unique pitches
+            note_lut
+                .iter()
+                .enumerate()
+                .skip(1)
+                .min_by_key(|(_, &t)| (t as i32 - timer as i32).abs())
+                .map(|(i, _)| i as u8)
+                .unwrap_or(0)
+        }
+    };
+    let mut dur_lut: Vec<u8> = Vec::new();
+    for track in &game.music {
+        for n in track.lead.iter().chain(track.bass.iter()) {
+            if !dur_lut.contains(&n.frames) && dur_lut.len() < 4 {
+                dur_lut.push(n.frames);
+            }
+        }
+    }
+    while dur_lut.len() < 4 {
+        dur_lut.push(16);
+    }
+    let dur_to_idx = |f: u8| -> u8 {
+        dur_lut
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, &d)| (d as i32 - f as i32).abs())
+            .map(|(i, _)| i as u8)
+            .unwrap_or(0)
+    };
     let music_count = game.music.len();
     let _ = writeln!(out, "#define RETRO_MUSIC_COUNT {music_count}");
+    let mut lead_packed: Vec<Vec<u8>> = Vec::with_capacity(music_count);
+    let mut bass_packed: Vec<Vec<u8>> = Vec::with_capacity(music_count);
+    for track in &game.music {
+        lead_packed.push(
+            track
+                .lead
+                .iter()
+                .map(|n| (note_to_idx(n.timer) << 2) | dur_to_idx(n.frames))
+                .collect(),
+        );
+        bass_packed.push(
+            track
+                .bass
+                .iter()
+                .map(|n| (note_to_idx(n.timer) << 2) | dur_to_idx(n.frames))
+                .collect(),
+        );
+    }
+    let _ = write!(out, "static const uint16_t RETRO_NOTE_LUT[{}] = {{", note_lut.len());
+    for t in &note_lut {
+        let _ = write!(out, " {t},");
+    }
+    let _ = writeln!(
+        out,
+        " }};\nstatic const uint8_t RETRO_DUR_LUT[4] = {{ {}, {}, {}, {} }};",
+        dur_lut[0], dur_lut[1], dur_lut[2], dur_lut[3]
+    );
     for (idx, track) in game.music.iter().enumerate() {
-        let _ = write!(out, "static const uint16_t RETRO_MUSIC_{idx}_LEAD_T[] = {{");
+        let _ = write!(out, "static const uint8_t RETRO_MUSIC_{idx}_LEAD[] = {{");
         if track.lead.is_empty() {
             out.push_str(" 0");
         } else {
-            for n in &track.lead {
-                let _ = write!(out, " {},", n.timer);
+            for &b in &lead_packed[idx] {
+                let _ = write!(out, " {b},");
             }
         }
-        let _ = write!(out, " }};\nstatic const uint8_t RETRO_MUSIC_{idx}_LEAD_F[] = {{");
-        if track.lead.is_empty() {
-            out.push_str(" 16");
-        } else {
-            for n in &track.lead {
-                let _ = write!(out, " {},", n.frames);
-            }
-        }
-        let _ = write!(out, " }};\nstatic const uint16_t RETRO_MUSIC_{idx}_BASS_T[] = {{");
+        let _ = write!(out, " }};\nstatic const uint8_t RETRO_MUSIC_{idx}_BASS[] = {{");
         if track.bass.is_empty() {
             out.push_str(" 0");
         } else {
-            for n in &track.bass {
-                let _ = write!(out, " {},", n.timer);
-            }
-        }
-        let _ = write!(out, " }};\nstatic const uint8_t RETRO_MUSIC_{idx}_BASS_F[] = {{");
-        if track.bass.is_empty() {
-            out.push_str(" 16");
-        } else {
-            for n in &track.bass {
-                let _ = write!(out, " {},", n.frames);
+            for &b in &bass_packed[idx] {
+                let _ = write!(out, " {b},");
             }
         }
         out.push_str(" };\n");
     }
     let tbl_len = music_count.max(1);
-    let _ = writeln!(out, "static const uint16_t * const RETRO_MUSIC_LEAD_T[{tbl_len}] = {{");
+    let _ = writeln!(out, "static const uint8_t * const RETRO_MUSIC_LEAD[{tbl_len}] = {{");
     if music_count == 0 {
         out.push_str("    0,\n");
     } else {
         for i in 0..music_count {
-            let _ = writeln!(out, "    RETRO_MUSIC_{i}_LEAD_T,");
-        }
-    }
-    let _ = writeln!(out, "}};\nstatic const uint8_t * const RETRO_MUSIC_LEAD_F[{tbl_len}] = {{");
-    if music_count == 0 {
-        out.push_str("    0,\n");
-    } else {
-        for i in 0..music_count {
-            let _ = writeln!(out, "    RETRO_MUSIC_{i}_LEAD_F,");
+            let _ = writeln!(out, "    RETRO_MUSIC_{i}_LEAD,");
         }
     }
     let _ = writeln!(out, "}};\nstatic const uint8_t RETRO_MUSIC_LEAD_LEN[{tbl_len}] = {{");
@@ -297,20 +387,12 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
             let _ = writeln!(out, "    {},", t.lead.len());
         }
     }
-    let _ = writeln!(out, "}};\nstatic const uint16_t * const RETRO_MUSIC_BASS_T[{tbl_len}] = {{");
+    let _ = writeln!(out, "}};\nstatic const uint8_t * const RETRO_MUSIC_BASS[{tbl_len}] = {{");
     if music_count == 0 {
         out.push_str("    0,\n");
     } else {
         for i in 0..music_count {
-            let _ = writeln!(out, "    RETRO_MUSIC_{i}_BASS_T,");
-        }
-    }
-    let _ = writeln!(out, "}};\nstatic const uint8_t * const RETRO_MUSIC_BASS_F[{tbl_len}] = {{");
-    if music_count == 0 {
-        out.push_str("    0,\n");
-    } else {
-        for i in 0..music_count {
-            let _ = writeln!(out, "    RETRO_MUSIC_{i}_BASS_F,");
+            let _ = writeln!(out, "    RETRO_MUSIC_{i}_BASS,");
         }
     }
     let _ = writeln!(out, "}};\nstatic const uint8_t RETRO_MUSIC_BASS_LEN[{tbl_len}] = {{");
@@ -405,7 +487,17 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
         .unwrap_or_else(|| c_escape(&game.name));
     let _ = writeln!(out, "#define RETRO_HUD_CENTER \"{hud_title}\"\n");
 
-    crate::apps::retro::rpg::emit_rpg_c_tables(&mut out, game);
+    if is_rpg {
+        // Use zero room offset for RPG warps so destinations are exact full-map (tx, ty) coords.
+        let mut rpg_game = game.clone();
+        for r in &mut rpg_game.rooms {
+            r.offset_x = 0;
+            r.offset_y = 0;
+        }
+        crate::apps::retro::rpg::emit_rpg_c_tables(&mut out, &rpg_game);
+    } else {
+        crate::apps::retro::rpg::emit_rpg_c_tables(&mut out, game);
+    }
 
     out.push_str("#endif /* VECTRUNE_NES_GAME_DATA_H */\n");
     out
@@ -501,9 +593,15 @@ pub fn generate_game_main_c(game: &NesCompiledGame) -> String {
 typedef struct {{
     uint8_t active;
     uint8_t def;
+#if RETRO_HAS_RPG
+    uint16_t x;
+    uint16_t y;
+    uint16_t base_y;
+#else
     uint8_t x;
     uint8_t y;
     uint8_t base_y;
+#endif
     int8_t  vx;
     int8_t  vy;
     uint8_t grounded;
@@ -651,8 +749,9 @@ static void step_music(void) {{
                 }}
             }}
             if (!lead_done) {{
-                retro_music_set_lead(RETRO_MUSIC_LEAD_T[t][lead_idx]);
-                lead_left = RETRO_MUSIC_LEAD_F[t][lead_idx];
+                uint8_t pk = RETRO_MUSIC_LEAD[t][lead_idx];
+                retro_music_set_lead(RETRO_NOTE_LUT[pk >> 2]);
+                lead_left = RETRO_DUR_LUT[pk & 3];
                 ++lead_idx;
             }}
         }}
@@ -668,8 +767,9 @@ static void step_music(void) {{
                 }}
             }}
             if (!bass_done) {{
-                retro_music_set_bass(RETRO_MUSIC_BASS_T[t][bass_idx]);
-                bass_left = RETRO_MUSIC_BASS_F[t][bass_idx];
+                uint8_t pk = RETRO_MUSIC_BASS[t][bass_idx];
+                retro_music_set_bass(RETRO_NOTE_LUT[pk >> 2]);
+                bass_left = RETRO_DUR_LUT[pk & 3];
                 ++bass_idx;
             }}
         }}
@@ -677,7 +777,127 @@ static void step_music(void) {{
 }}
 
 static uint8_t room_coll[240];
+#if RETRO_HAS_RPG
+static uint8_t nes_cam_x = 0, nes_cam_y = 0, nes_pad_x = 0, nes_pad_y = 2;
 
+static void rle_refill(const uint8_t **ptr, uint8_t *cnt, uint8_t *val) {{
+    uint8_t b = **ptr;
+    if (b == 0xFF) {{
+        *val = 0;
+        *cnt = 0;
+        return;
+    }}
+    ++(*ptr);
+    if ((b & 0x80) == 0) {{
+        *val = b;
+        *cnt = 1;
+    }} else {{
+        uint8_t r = (uint8_t)(b & 0x7F);
+        *val = *(*ptr)++;
+        *cnt = (r == 0) ? 1 : r;
+    }}
+}}
+
+static uint8_t rle_next(const uint8_t **ptr, uint8_t *cnt, uint8_t *val) {{
+    if (*cnt == 0) {{
+        rle_refill(ptr, cnt, val);
+        if (*cnt == 0) return 0;
+    }}
+    --(*cnt);
+    return *val;
+}}
+
+static void rle_skip(const uint8_t **ptr, uint8_t *cnt, uint8_t *val, uint16_t n) {{
+    while (n > 0) {{
+        if (*cnt == 0) {{
+            rle_refill(ptr, cnt, val);
+            if (*cnt == 0) return;
+        }}
+        if ((uint16_t)(*cnt) <= n) {{
+            n = (uint16_t)(n - *cnt);
+            *cnt = 0;
+        }} else {{
+            *cnt = (uint8_t)(*cnt - (uint8_t)n);
+            n = 0;
+        }}
+    }}
+}}
+
+static void load_room_nt_and_coll(uint8_t room_id) {{
+    const uint8_t *rle = RETRO_ROOM_NTS[room_id];
+    uint8_t rcnt = 0, rval = 0;
+    uint8_t rw = RETRO_ROOM_W[room_id], rh = RETRO_ROOM_H[room_id];
+    uint8_t vis_w = (rw < 32) ? rw : 32;
+    uint8_t vy, vx, i;
+    for (i = 0; i < 240; ++i) room_coll[i] = 0;
+    (void)PPUSTATUS;
+    PPUADDR = 0x20;
+    PPUADDR = 0x00;
+    /* Rows 0..1 reserved for HUD */
+    for (i = 0; i < 64; ++i) PPUDATA = 0x00;
+    /* Skip rows above nes_cam_y */
+    if (nes_cam_y > 0) {{
+        rle_skip(&rle, &rcnt, &rval, (uint16_t)nes_cam_y * (uint16_t)rw);
+    }}
+    for (vy = 2; vy < 30; ++vy) {{
+        if (vy < nes_pad_y || (uint8_t)(vy - nes_pad_y) >= rh || (uint8_t)(nes_cam_y + (vy - nes_pad_y)) >= rh) {{
+            for (vx = 0; vx < 32; ++vx) PPUDATA = 0x00;
+        }} else {{
+            if (nes_cam_x > 0) rle_skip(&rle, &rcnt, &rval, nes_cam_x);
+            for (vx = 0; vx < nes_pad_x; ++vx) PPUDATA = 0x00;
+            for (vx = 0; vx < vis_w; ++vx) {{
+                uint8_t tile = rle_next(&rle, &rcnt, &rval);
+                uint8_t fl = (tile < 128) ? RETRO_TILE_FLAGS[tile] : 0;
+                uint8_t code = (fl & COLL_SOLID) ? 1 : ((fl & COLL_HAZARD) ? 2 : 0);
+                PPUDATA = tile;
+                if (code) {{
+                    uint16_t idx = ((uint16_t)vy << 5) + (uint16_t)(nes_pad_x + vx);
+                    room_coll[idx >> 2] |= (uint8_t)(code << ((idx & 3) << 1));
+                }}
+            }}
+            for (vx = (uint8_t)(nes_pad_x + vis_w); vx < 32; ++vx) PPUDATA = 0x00;
+            if ((uint16_t)nes_cam_x + (uint16_t)vis_w < (uint16_t)rw) {{
+                rle_skip(&rle, &rcnt, &rval, (uint16_t)rw - (uint16_t)nes_cam_x - (uint16_t)vis_w);
+            }}
+        }}
+    }}
+    for (i = 0; i < 64; ++i) PPUDATA = 0x00;
+}}
+
+static uint8_t tile_flags_at(uint16_t px, uint16_t py) {{
+    int16_t tx = (int16_t)(px >> 3) - (int16_t)nes_cam_x + (int16_t)nes_pad_x;
+    int16_t ty = (int16_t)(py >> 3) - (int16_t)nes_cam_y + (int16_t)nes_pad_y;
+    uint16_t idx;
+    uint8_t code;
+    if (tx < 0 || tx >= 32 || ty < 2 || ty >= 30) {{
+        return COLL_SOLID;
+    }}
+    idx = ((uint16_t)ty << 5) + (uint16_t)tx;
+    code = (uint8_t)((room_coll[idx >> 2] >> ((idx & 3) << 1)) & 0x03);
+    if (code == 1) return COLL_SOLID;
+    if (code == 2) return COLL_HAZARD;
+    return 0;
+}}
+
+static void nes_center_camera(uint16_t px, uint16_t py) {{
+    uint8_t rw = RETRO_ROOM_W[current_room], rh = RETRO_ROOM_H[current_room];
+    uint8_t ptx = (uint8_t)(px >> 3), pty = (uint8_t)(py >> 3);
+    nes_pad_x = (rw < 32) ? (uint8_t)(((32 - rw) >> 1) & 0xFE) : 0;
+    nes_pad_y = (rh < 28) ? (uint8_t)(2 + (((28 - rh) >> 1) & 0xFE)) : 2;
+    if (rw > 32) {{
+        nes_cam_x = (ptx > 16) ? (uint8_t)(ptx - 16) : 0;
+        if (nes_cam_x > (uint8_t)(rw - 32)) nes_cam_x = (uint8_t)(rw - 32);
+    }} else {{
+        nes_cam_x = 0;
+    }}
+    if (rh > 28) {{
+        nes_cam_y = (pty > 14) ? (uint8_t)(pty - 14) : 0;
+        if (nes_cam_y > (uint8_t)(rh - 28)) nes_cam_y = (uint8_t)(rh - 28);
+    }} else {{
+        nes_cam_y = 0;
+    }}
+}}
+#else
 static void load_room_nt_and_coll(uint8_t room_id) {{
     const uint8_t *rle = RETRO_ROOM_NTS[room_id];
     uint16_t idx = 0;
@@ -691,7 +911,7 @@ static void load_room_nt_and_coll(uint8_t room_id) {{
     while (*rle != 0) {{
         uint8_t cnt = *rle++;
         uint8_t tile = *rle++;
-        uint8_t fl = RETRO_TILE_FLAGS[tile];
+        uint8_t fl = (tile < 128) ? RETRO_TILE_FLAGS[tile] : 0;
         uint8_t code = (fl & COLL_SOLID) ? 1 : ((fl & COLL_HAZARD) ? 2 : ((fl & COLL_ONE_WAY) ? 3 : 0));
         while (cnt--) {{
             PPUDATA = tile;
@@ -718,6 +938,7 @@ static uint8_t tile_flags_at(uint8_t px, uint8_t py) {{
     if (code == 3) return COLL_ONE_WAY;
     return 0;
 }}
+#endif
 
 static void format_score(char *buf, uint16_t v) {{
     buf[0] = 'S'; buf[1] = 'C'; buf[2] = ':';
@@ -1119,9 +1340,13 @@ static void rpg_restore_room_view(void) {{
     draw_hud_full();
     retro_oam_begin();
     for (i = 0; i < entity_count; ++i) {{
+        int16_t sx, sy;
         if (!entities[i].active) continue;
+        sx = (int16_t)entities[i].x - ((int16_t)nes_cam_x << 3) + ((int16_t)nes_pad_x << 3);
+        sy = (int16_t)entities[i].y - ((int16_t)nes_cam_y << 3) + ((int16_t)nes_pad_y << 3);
+        if (sx < 0 || sx >= 256 || sy < 16 || sy >= 240) continue;
         const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[i].def];
-        draw_actor_sprite(entities[i].x, entities[i].y, def->sprite_tile, def->pal_slot, def->is_16x16);
+        draw_actor_sprite((uint8_t)sx, (uint8_t)sy, def->sprite_tile, def->pal_slot, def->is_16x16);
     }}
     retro_oam_end();
     retro_wait_vblank();
@@ -1752,6 +1977,9 @@ static void load_room(uint8_t room_id) {{
     uint8_t i;
     uint8_t count;
     const RetroSpawn *spawns;
+#if RETRO_HAS_RPG
+    uint16_t px = 16, py = 16;
+#endif
     current_room = (room_id < RETRO_ROOM_COUNT) ? room_id : 0;
     screen_mode = 1;
     select_music(RETRO_ROOM_MUSIC[current_room]);
@@ -1768,28 +1996,38 @@ static void load_room(uint8_t room_id) {{
         entities[i].active = 1;
 #if RETRO_HAS_RPG
         entities[i].active = rpg_actor_visible(d);
-#endif
-        entities[i].def = d;
+        entities[i].x = (uint16_t)spawns[i].tx << 3;
+        entities[i].y = (uint16_t)spawns[i].ty << 3;
+        entities[i].base_y = entities[i].y;
+#else
         entities[i].x = spawns[i].x;
         entities[i].y = spawns[i].y;
         entities[i].base_y = spawns[i].y;
+#endif
+        entities[i].def = d;
         entities[i].vx = (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PATROL ||
                           RETRO_ACTOR_DEFS[d].behavior == BEHAV_BOUNCE) ? 1 : 0;
         entities[i].vy = (RETRO_ACTOR_DEFS[d].behavior == BEHAV_BOUNCE) ? 1 : 0;
         entities[i].grounded = 0;
         if (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PLATFORMER_PLAYER ||
             RETRO_ACTOR_DEFS[d].behavior == BEHAV_TOPDOWN_PLAYER) {{
+#if RETRO_HAS_RPG
+            px = entities[i].x;
+            py = entities[i].y;
+#else
             player_spawn_x = spawns[i].x;
             player_spawn_y = spawns[i].y;
-            coyote_timer = 0;
-            jump_buf_timer = 0;
-#if !RETRO_HAS_RPG
             if (current_room == 0 && player_hp == 0) {{
                 player_hp = RETRO_ACTOR_DEFS[d].hp;
             }}
 #endif
+            coyote_timer = 0;
+            jump_buf_timer = 0;
         }}
     }}
+#if RETRO_HAS_RPG
+    nes_center_camera(px, py);
+#endif
     retro_ppu_off();
     retro_load_palettes(RETRO_BG_PALETTES, RETRO_SPR_PALETTES);
     load_room_nt_and_coll(current_room);
@@ -1903,39 +2141,64 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             uint8_t bw = def->hitbox_w ? def->hitbox_w : 8;
             uint8_t bh = def->hitbox_h ? def->hitbox_h : 8;
             uint8_t spd = def->speed ? def->speed : 1;
-            if ((pad & RETRO_BTN_LEFT) && entities[i].x > spd) {{
-                uint8_t cand = (uint8_t)(entities[i].x - spd);
-                if (!(tile_flags_at((uint8_t)(cand + 1), (uint8_t)(entities[i].y + 1)) & COLL_SOLID) &&
-                    !(tile_flags_at((uint8_t)(cand + 1), (uint8_t)(entities[i].y + bh - 2)) & COLL_SOLID)) {{
+#if RETRO_HAS_RPG
+            uint16_t max_px = (uint16_t)RETRO_ROOM_W[current_room] << 3;
+            uint16_t max_py = (uint16_t)RETRO_ROOM_H[current_room] << 3;
+#else
+            uint16_t max_px = 256;
+            uint16_t max_py = 240;
+#endif
+            if ((pad & RETRO_BTN_LEFT) && entities[i].x >= spd) {{
+                uint16_t cand = entities[i].x - spd;
+                if (!(tile_flags_at(cand + 1, entities[i].y + 1) & COLL_SOLID) &&
+                    !(tile_flags_at(cand + 1, entities[i].y + bh - 2) & COLL_SOLID)) {{
                     entities[i].x = cand;
                     moved = 1;
                 }}
             }}
-            if ((pad & RETRO_BTN_RIGHT) && entities[i].x < (uint8_t)(248 - spd)) {{
-                uint8_t cand = (uint8_t)(entities[i].x + spd);
-                if (!(tile_flags_at((uint8_t)(cand + bw - 2), (uint8_t)(entities[i].y + 1)) & COLL_SOLID) &&
-                    !(tile_flags_at((uint8_t)(cand + bw - 2), (uint8_t)(entities[i].y + bh - 2)) & COLL_SOLID)) {{
+            if ((pad & RETRO_BTN_RIGHT) && entities[i].x + bw + spd <= max_px) {{
+                uint16_t cand = entities[i].x + spd;
+                if (!(tile_flags_at(cand + bw - 2, entities[i].y + 1) & COLL_SOLID) &&
+                    !(tile_flags_at(cand + bw - 2, entities[i].y + bh - 2) & COLL_SOLID)) {{
                     entities[i].x = cand;
                     moved = 1;
                 }}
             }}
-            if ((pad & RETRO_BTN_UP) && entities[i].y > (uint8_t)(16 + spd)) {{
-                uint8_t cand = (uint8_t)(entities[i].y - spd);
-                if (!(tile_flags_at((uint8_t)(entities[i].x + 1), (uint8_t)(cand + 1)) & COLL_SOLID) &&
-                    !(tile_flags_at((uint8_t)(entities[i].x + bw - 2), (uint8_t)(cand + 1)) & COLL_SOLID)) {{
+            if ((pad & RETRO_BTN_UP) && entities[i].y >= spd) {{
+                uint16_t cand = entities[i].y - spd;
+                if (!(tile_flags_at(entities[i].x + 1, cand + 1) & COLL_SOLID) &&
+                    !(tile_flags_at(entities[i].x + bw - 2, cand + 1) & COLL_SOLID)) {{
                     entities[i].y = cand;
                     moved = 1;
                 }}
             }}
-            if ((pad & RETRO_BTN_DOWN) && entities[i].y < (uint8_t)(232 - bh)) {{
-                uint8_t cand = (uint8_t)(entities[i].y + spd);
-                if (!(tile_flags_at((uint8_t)(entities[i].x + 1), (uint8_t)(cand + bh - 2)) & COLL_SOLID) &&
-                    !(tile_flags_at((uint8_t)(entities[i].x + bw - 2), (uint8_t)(cand + bh - 2)) & COLL_SOLID)) {{
+            if ((pad & RETRO_BTN_DOWN) && entities[i].y + bh + spd <= max_py) {{
+                uint16_t cand = entities[i].y + spd;
+                if (!(tile_flags_at(entities[i].x + 1, cand + bh - 2) & COLL_SOLID) &&
+                    !(tile_flags_at(entities[i].x + bw - 2, cand + bh - 2) & COLL_SOLID)) {{
                     entities[i].y = cand;
                     moved = 1;
                 }}
             }}
 #if RETRO_HAS_RPG
+            if (moved) {{
+                uint8_t rw = RETRO_ROOM_W[current_room], rh = RETRO_ROOM_H[current_room];
+                uint8_t ptx = (uint8_t)(entities[i].x >> 3), pty = (uint8_t)(entities[i].y >> 3);
+                uint8_t need_scroll = 0;
+                if (rw > 32 && ((ptx < (uint8_t)(nes_cam_x + 4) && nes_cam_x > 0) ||
+                                (ptx > (uint8_t)(nes_cam_x + 27) && (uint8_t)(nes_cam_x + 32) < rw))) {{
+                    need_scroll = 1;
+                }}
+                if (rh > 28 && ((pty < (uint8_t)(nes_cam_y + 4) && nes_cam_y > 0) ||
+                                (pty > (uint8_t)(nes_cam_y + 23) && (uint8_t)(nes_cam_y + 28) < rh))) {{
+                    need_scroll = 1;
+                }}
+                if (need_scroll) {{
+                    nes_center_camera(entities[i].x, entities[i].y);
+                    rpg_restore_room_view();
+                    return;
+                }}
+            }}
             if (rpg_warp_cd > 0) {{
                 --rpg_warp_cd;
             }}
@@ -2019,10 +2282,10 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
                     continue;
                 }}
                 odef = &RETRO_ACTOR_DEFS[entities[j].def];
-                if (entities[i].x < (uint8_t)(entities[j].x + odef->hitbox_w) &&
-                    (uint8_t)(entities[i].x + def->hitbox_w) > entities[j].x &&
-                    entities[i].y < (uint8_t)(entities[j].y + odef->hitbox_h) &&
-                    (uint8_t)(entities[i].y + def->hitbox_h) > entities[j].y) {{
+                if (entities[i].x < entities[j].x + odef->hitbox_w &&
+                    entities[i].x + def->hitbox_w > entities[j].x &&
+                    entities[i].y < entities[j].y + odef->hitbox_h &&
+                    entities[i].y + def->hitbox_h > entities[j].y) {{
                     uint8_t stomped = 0;
                     if (entities[i].vy > 0 && entities[i].y < entities[j].y) {{
 {rules_stomp_c}                    }}
@@ -2034,8 +2297,8 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
                         for (wi = 0; wi < RETRO_RPG_WARP_COUNT; ++wi) {{
                             if (RETRO_RPG_WARPS[wi].actor_def == entities[j].def) {{
                                 uint8_t tgt = RETRO_RPG_WARPS[wi].target_room;
-                                uint8_t dx = (uint8_t)(RETRO_RPG_WARPS[wi].dest_x << 3);
-                                uint8_t dy = (uint8_t)(RETRO_RPG_WARPS[wi].dest_y << 3);
+                                uint16_t dx = (uint16_t)RETRO_RPG_WARPS[wi].dest_x << 3;
+                                uint16_t dy = (uint16_t)RETRO_RPG_WARPS[wi].dest_y << 3;
                                 rpg_warp_cd = 20;
                                 rpg_steps = 0;
                                 load_room(tgt);
@@ -2043,6 +2306,8 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
                                     if (entities[i].active && RETRO_ACTOR_DEFS[entities[i].def].behavior == BEHAV_TOPDOWN_PLAYER) {{
                                         entities[i].x = dx;
                                         entities[i].y = dy;
+                                        nes_center_camera(dx, dy);
+                                        rpg_restore_room_view();
                                         break;
                                     }}
                                 }}
@@ -2079,7 +2344,17 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
         uint8_t tile = (def->anim_len > 1)
             ? def->anim_tiles[(uint8_t)((frame_count >> 3) % def->anim_len)]
             : def->sprite_tile;
+#if RETRO_HAS_RPG
+        {{
+            int16_t sx = (int16_t)entities[i].x - ((int16_t)nes_cam_x << 3) + ((int16_t)nes_pad_x << 3);
+            int16_t sy = (int16_t)entities[i].y - ((int16_t)nes_cam_y << 3) + ((int16_t)nes_pad_y << 3);
+            if (sx >= 0 && sx < 256 && sy >= 16 && sy < 240) {{
+                draw_actor_sprite((uint8_t)sx, (uint8_t)sy, tile, def->pal_slot, def->is_16x16);
+            }}
+        }}
+#else
         draw_actor_sprite(entities[i].x, entities[i].y, tile, def->pal_slot, def->is_16x16);
+#endif
     }}
     retro_oam_end();
 }}
@@ -2231,7 +2506,7 @@ pub fn build_nes_rom(
         }
     }
 
-    let status = Command::new(&toolchain.compiler_path)
+    let mut status = Command::new(&toolchain.compiler_path)
         .arg("-Oz")
         .arg("-I")
         .arg(work_dir)
@@ -2245,6 +2520,24 @@ pub fn build_nes_rom(
                 toolchain.compiler_path.display()
             )
         })?;
+
+    // If an RPG exceeds NROM-256's 32 KB PRG-ROM, automatically fall back to sibling MMC1 compiler.
+    if !status.success() {
+        if let Some(bin_dir) = toolchain.compiler_path.parent() {
+            let mmc1 = bin_dir.join("mos-nes-mmc1-clang");
+            if mmc1.is_file() {
+                status = Command::new(&mmc1)
+                    .arg("-Oz")
+                    .arg("-I")
+                    .arg(work_dir)
+                    .arg(&main_c)
+                    .arg("-o")
+                    .arg(output)
+                    .status()
+                    .with_context(|| format!("invoking {} (MMC1 fallback)", mmc1.display()))?;
+            }
+        }
+    }
 
     if !status.success() {
         bail!(

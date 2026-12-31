@@ -1497,8 +1497,8 @@ pub fn emit_rpg_c_tables(out: &mut String, game: &crate::apps::retro::nes_assets
                     .get(ridx)
                     .map(|r| (r.offset_x as usize, r.offset_y as usize))
                     .unwrap_or((0, 0));
-                let dx = (hook.warp_x.unwrap_or(2) + ox).min(30) as u8;
-                let dy = (hook.warp_y.unwrap_or(2) + oy).min(28) as u8;
+                let dx = (hook.warp_x.unwrap_or(2) + ox).min(63) as u8;
+                let dy = (hook.warp_y.unwrap_or(2) + oy).min(47) as u8;
                 warps.push((adef, ridx, dx, dy));
             }
         }
@@ -1590,9 +1590,9 @@ pub fn emit_rpg_c_tables(out: &mut String, game: &crate::apps::retro::nes_assets
     let mut dlg_ranges: Vec<(usize, u8)> = Vec::new();
     for d in &dlg_list {
         let start = all_lines.len();
-        let count = d.lines.len().min(8) as u8;
-        for ln in d.lines.iter().take(8) {
-            let clipped: String = ln.chars().take(64).collect();
+        let count = d.lines.len().min(6) as u8;
+        for ln in d.lines.iter().take(6) {
+            let clipped: String = ln.chars().take(48).collect();
             all_lines.push(c_esc_rpg(&clipped));
         }
         if count == 0 {
