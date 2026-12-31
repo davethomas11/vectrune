@@ -253,8 +253,9 @@ fn load_rune_document_from_path_inner(
             })?
             .filter_map(|entry| entry.ok().map(|entry| entry.path()))
             .filter(|entry| {
+                let ext = entry.extension().and_then(|ext| ext.to_str());
                 (entry.is_dir() && entry.file_name().is_none_or(|name| name != ".vectrune"))
-                    || (entry.extension().and_then(|ext| ext.to_str()) == Some("rune")
+                    || ((ext == Some("rune") || ext == Some("pixelz"))
                         && !is_test_source(entry)
                         && !entry.canonicalize().is_ok_and(|path| is_test_source(&path)))
             })
@@ -267,6 +268,21 @@ fn load_rune_document_from_path_inner(
             merge_loaded(&mut doc, imported, sources)?;
         }
         Ok(doc)
+    } else if canonical
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("pixelz"))
+    {
+        let bytes = fs::read(&canonical).map_err(|source| LoadError::Io {
+            path: canonical.display().to_string(),
+            source,
+        })?;
+        crate::pixelz::load_pixelz_bytes(&bytes, &canonical.display().to_string()).map_err(|msg| {
+            LoadError::Parse {
+                path: canonical.display().to_string(),
+                source: ParseError::General(msg),
+            }
+        })
     } else {
         let content = fs::read_to_string(&canonical).map_err(|source| LoadError::Io {
             path: canonical.display().to_string(),

@@ -4,23 +4,36 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
-fn run_npm(dir: &Path, args: &[&str]) -> std::io::Result<std::process::ExitStatus> {
+fn run_npm(dir: &Path, args: &[&str], minify: &str) -> std::io::Result<std::process::ExitStatus> {
     if cfg!(target_os = "windows") {
         Command::new("cmd")
             .arg("/C")
             .arg("npm")
             .args(args)
+            .env("RUNE_MINIFY", minify)
             .current_dir(dir)
             .status()
     } else {
-        Command::new("npm").args(args).current_dir(dir).status()
+        Command::new("npm")
+            .args(args)
+            .env("RUNE_MINIFY", minify)
+            .current_dir(dir)
+            .status()
     }
 }
 
 fn main() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let runtime_dir = Path::new(&manifest_dir).join("runtime").join("rune-web");
+    let minify_flag = std::env::var("RUNE_MINIFY").unwrap_or_else(|_| {
+        if std::env::var("PROFILE").as_deref() == Ok("release") {
+            "1".to_string()
+        } else {
+            "0".to_string()
+        }
+    });
 
+    println!("cargo:rerun-if-env-changed=RUNE_MINIFY");
     println!("cargo:rerun-if-changed=runtime/rune-web/src");
     println!("cargo:rerun-if-changed=runtime/shared");
     println!("cargo:rerun-if-changed=runtime/rune-web/vendor/staticmesh");
@@ -31,7 +44,7 @@ fn main() {
     if runtime_dir.exists() {
         // Run npm install if node_modules is missing
         if !runtime_dir.join("node_modules").exists() {
-            let status = run_npm(&runtime_dir, &["install"]);
+            let status = run_npm(&runtime_dir, &["install"], &minify_flag);
             if let Ok(status) = status {
                 if !status.success() {
                     println!("cargo:warning=Failed to run npm install in rune-web runtime");
@@ -40,7 +53,7 @@ fn main() {
         }
 
         // Run npm run build
-        let status = run_npm(&runtime_dir, &["run", "build"]);
+        let status = run_npm(&runtime_dir, &["run", "build"], &minify_flag);
         match status {
             Ok(status) => {
                 if !status.success() {
@@ -73,6 +86,9 @@ fn main() {
             "rune-pixel.js",
             "rune-logic-test.js",
             "rune-guppie-audio.js",
+            "rune-retro-rpg.js",
+            "rune-retro-preview.js",
+            "rune-retro-cabinet.css",
         ] {
             let src = runtime_dir.join("dist").join(file);
             println!("cargo:rerun-if-changed={}", src.display());

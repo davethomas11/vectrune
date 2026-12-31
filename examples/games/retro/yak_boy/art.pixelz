@@ -1,0 +1,192 @@
+PIXELZ 1
+# Yak Boy: The Next Frontier — Hybrid 8-bit NES & 16-bit SNES Art Sheet
+bits = 8, 16
+tile_size = 8x8
+
+# --- Palettes (Lush Green & Warm Earth-Brown Overworld + 16-bit SNES/Genesis + Game Boy) ---
+pal nature : k=#1a3319 g=#3ca34b l=#9be864
+pal nature/gb : k=#0f380f g=#306230 l=#9bbc0f
+pal nature/snes : k=#152e18 d=#266b32 g=#44b050 l=#98ee68 b=#7d4b26 t=#c88b4b y=#f2d16b w=#f5fbff
+pal nature/genesis : k=#142a16 d=#22602c g=#3ca448 l=#8ce460 b=#744422 t=#be8244 y=#e8c860 w=#eef6ff
+pal water_sky : k=#14203d b=#2874d8 c=#7ceeff
+pal water_sky/gb : k=#0f380f b=#306230 c=#8bac0f
+pal water_sky/snes : k=#101a34 d=#1c4a94 b=#3484ec c=#7ceeff w=#f4fcff s=#5b6b88 a=#98a8c4 y=#ffe066
+pal water_sky/genesis : k=#101830 d=#1a4488 b=#307ce0 c=#74e4f8 w=#ecf8ff s=#546480 a=#8c9eb8 y=#ffd858
+pal town_90s : k=#241712 r=#d9463e y=#f0c259
+pal town_90s/gb : k=#0f380f r=#306230 y=#9bbc0f
+pal town_90s/snes : k=#221510 d=#783622 r=#dc463e o=#e88a38 y=#f5cc62 b=#6b3f22 t=#c2844c w=#fff7e6 c=#38a8c4
+pal town_90s/genesis : k=#20130e d=#703220 r=#d44038 o=#de8234 y=#ecc458 b=#643a1e t=#b87c46 w=#f8f0dc c=#349cb8
+pal neon_crt : k=#100c24 m=#e84393 c=#4ef2ff
+pal neon_crt/gb : k=#0f380f m=#306230 c=#9bbc0f
+pal neon_crt/snes : k=#0e0a22 p=#382468 m=#f048a0 c=#54f4ff g=#58e878 y=#ffe46b w=#ffffff
+pal neon_crt/genesis : k=#0c081e p=#322060 m=#e84098 c=#4ce8f4 g=#50dc70 y=#ffd860 w=#ffffff
+
+# --- Background Tiles (NES Base + /16bit SNES Overrides) ---
+tile grass nature : 8g / gl6g / 8g / 5gl2g / 8g / 2gl5g / 8g / 6glg
+tile grass/16bit nature : 8g / gl2gd3g / 4gl3g / 3gy2glg / 8g / gd4glg / 2gl5g / 6gdg
+tile tall_grass nature encounter : kgk2gkgk / lgkglgkl / 8g / gk2gkgkg / glgklgkl / 8g / kgk2gkgk / 8g
+tile tall_grass/16bit nature encounter : dld2gdld / lgdglgdl / 2gd4gd / d2gdldgd / gldglgdl / d4gd2g / gdld2gdl / 2d2g2d2g
+tile tree nature solid : 2.4l2. / .2l2g2l. / 2l4g2l / 8g / .2g2k2g. / 2.k2gk2. / * / .6k.
+tile tree/16bit nature solid : 2.4l2. / .2l3gl. / 2l5gd / 6g2d / .d4gd. / 2.kbtk2. / * / .2k2b2k.
+tile water water_sky solid water : 8b / b2c3bcb / 8b / 3b2c3b / 8b / bc3b2cb / 8b / 4b2c2b
+tile water/16bit water_sky solid water : d6bd / bcwc2bcb / 2bd3bdb / 3bcwc2b / d6bd / bc3bcwb / 2bd3bdb / d3b2cbd
+tile road town_90s : 8k / 8r / 8y / y2r2y2ry / 8y / * / 8r / 8k
+tile road/16bit nature : 8b / 8t / 2ty4ty / t2y2t2yt / 8t / 4ty3t / 8b / 8d
+tile road_v town_90s : kr2yryrk / * / kr4yrk / * / kr2yryrk / * / kr4yrk / *
+tile sign_sword town_90s solid : 8k / k5y2k / k4y2rk / k3y2r2k / k2y2r3k / kr2k2r2k / k2r4yk / 8k
+tile sign_sword/16bit town_90s solid : 8k / k4bw2k / k3b2w2k / k2b2w3k / kb2w4k / ky2k4k / k2y5k / 8k
+tile sign_shield water_sky solid : 8k / k6ck / kc4bck / kc2cb2ck / kc2cb2ck / k2c2b2ck / k3c2k2k / 8k
+tile sign_shield/16bit water_sky solid : 8k / k6ak / ka4bak / ka2wb2ak / ka2yb2ak / k2a2b2ak / k3a2k2k / 8k
+tile sign_sack town_90s solid : 8k / k2r2y2rk / k3k2k2k / k2y4yk / ky2r2y2k / ky6k / k2y4yk / 8k
+tile sign_sack/16bit town_90s solid : 8k / k2b2t2bk / k3y2k2k / k2t4tk / kt2y2t2k / kt4btk / k2b4bk / 8k
+tile road_v/16bit nature : bt2ty2tb / * / bt4ttb / * / bt2ty2tb / * / bt4ttb / *
+tile road_x town_90s : kr4yrk / 8r / 8y / 2yr2yr2y / 8y / * / 8r / kr4yrk
+tile road_x/16bit nature : bt4ttb / 8t / * / 3t2y3t / * / 8t / * / bt4ttb
+tile roof town_90s solid : 8y / 8r / rkrkrkrk / 8r / krkrkrkr / 8r / rkrkrkrk / 8k
+tile roof/16bit town_90s solid : 2y4o2y / 8r / drdrdrdr / 3r2o3r / rdrdrdrd / 8r / 8d / 8k
+tile wall water_sky solid : 8c / c2b2c2bc / 8c / b2c2b2cb / 8c / c2b2c2bc / 8c / 8k
+tile wall/16bit water_sky solid : 8a / a6sa / * / 8d / 4a4s / 3s2a3s / 8s / 8k
+tile room_wall water_sky solid : 8b / 3bc3bc / 8b / 3bc3bc / 8b / 8c / 8k / *
+tile room_wall/16bit town_90s solid : 8d / tctctctc / 3* / 8y / 8b / 8k
+tile wall_window water_sky solid : 8k / k2ck3ck / kcbk2cbk / 8k / k2bk2bck / k2bk3bk / 8c / 8k
+tile wall_window/16bit water_sky solid : 8s / s2wsk2cs / s2csk2bs / 8s / s2bsk2bs / s2dsk2ds / 8a / 8k
+tile wall_poster neon_crt solid : 8k / k6ck / kcm2kmck / kc2mcmck / kcmk2mck / k6ck / 8k / *
+tile wall_poster/16bit neon_crt solid : 8p / p6yp / pyk2mkyp / pyk2ckyp / pykmckyp / p6yp / 8p / 8k
+tile wood_floor town_90s : 8y / yr4yry / 8y / 8k / 8y / 3yr4y / 8y / 8k
+tile wood_floor/16bit town_90s : 8t / tb4tbt / 8t / 8b / 8t / 3tbtb2t / 8t / 8b
+tile bed_top town_90s solid : 8k / k6yk / k2yk3yk / k6yk / k6rk / k2r2y2rk / k6rk / *
+tile bed_top/16bit town_90s solid : 8b / b6wb / b2w2y2wb / b6wb / b6rb / b2r2y2rb / bd4rdb / b6rb
+tile bed_bot town_90s solid : k6rk / kry2ryrk / k6rk / k2r2y2rk / k6rk / k6yk / 8k / *
+tile bed_bot/16bit town_90s solid : b6rb / bry2ryrb / bd4rdb / b2r2y2rb / b6db / b6tb / 8b / 8k
+tile desk_pc water_sky solid : 8k / k6ck / kc4bck / k6ck / k6bk / kbc2kcbk / k6bk / 8k
+tile desk_pc/16bit town_90s solid : 8b / b6wb / bw4cwb / b6tb / 8b / bty2kybt / 8b / 8k
+tile laundry neon_crt : 8. / 2.4m2. / .2m2c2m. / 2m4c2m / .2mk3m. / 2.4m2. / 8. / *
+tile laundry/16bit town_90s : 8. / 2.4r2. / .2r2ycr. / 2r4c2r / .2d2r2d. / 2.4b2. / 8. / *
+tile carpet neon_crt : 8k / km4kck / 8k / 3kc2kmk / 8k / km4kck / 8k / *
+tile carpet/16bit neon_crt : 8p / pm4pcp / 8p / 3py2pmp / 8p / pc4pyp / 8p / pk4pkp
+tile counter town_90s solid : 8y / yr3yr2y / 8r / r2k2r2kr / 8r / * / 8k / *
+tile counter/16bit town_90s solid : 8y / o6to / 8b / b2t2b2tb / 8b / b2k2b2kb / 8k / *
+tile drain_floor water_sky : 8k / k6bk / kb4kbk / 3* / k6bk / 8k
+tile drain_floor/16bit water_sky : 8k / k6sk / ks4dsk / 3* / k6sk / 8k
+tile drain_slime neon_crt encounter : 8k / k2m2km2k / kmc2mcmk / 2k4m2k / 8k / 2km2km2k / 2kc2mc2k / 8k
+tile drain_slime/16bit neon_crt encounter : 8k / k2g2k2gk / kgc2gcgk / 2k4g2k / 8k / 2k2gk2gk / 2ky2gygk / 8k
+tile mall_tile water_sky : 4c4b / 3* / 4b4c / 3*
+tile mall_tile/16bit water_sky : 4w4a / w2cw2asa / * / 4w4a / 4a4w / 2asaw2cw / * / 4a4w
+tile mall_static neon_crt encounter : km2kc3k / 8k / kc2km3k / 8k / 3kc2kmk / 8k / km2kc3k / 8k
+tile mall_static/16bit neon_crt encounter : pm2pc3p / 8p / py2pm3p / 8p / 3pcpy2p / 8p / pm2pc3p / 8p
+tile crt_void neon_crt solid : 8k / kc6k / 8k / 5km2k / 8k / 2kc5k / 8k / *
+tile crt_void/16bit neon_crt solid : 8k / kcw5k / 8k / 5kmpk / 8k / 2kp5k / 5ky2k / 8k
+tile crt_grid neon_crt : 8c / c7k / 6*
+tile crt_grid/16bit neon_crt : 8c / c7p / cp5kp / 4* / c7p
+tile crt_static neon_crt encounter : mkmkckmk / ckmkmkmc / 8k / mkckmkmk / ckmkmkmc / 8k / mkmkckmk / 8k
+tile crt_static/16bit neon_crt encounter : mpmpypmp / cpwpmpmc / 8p / mpypmpmp / cpmpwpmc / 8p / mpmpypmp / 8p
+tile mountain town_90s solid : 3.2y3. / 2.4y2. / 2.y2ry2. / .y4ry. / .6r. / r2k2r2kr / 2r2k2r2k / 8k
+tile mountain/16bit nature solid : 3.2w3. / 2.w2tw2. / 2.t2bt2. / .t2wb2t. / .b4tb. / b2k2b2kb / 2b2k2b2k / 8k
+tile pine nature solid : 3.2l3. / 2.4l2. / .2l2g2l. / 2.4l2. / .6g. / 2l4g2l / 3.2k3. / 2.4k2.
+tile pine/16bit nature solid : 3.2l3. / 2.2l2g2. / .2l2g2d. / 2.2l2g2. / .2l3gd. / 2l4g2d / 3.bt3. / 2.k2bk2.
+tile maple_tree town_90s solid : 2.4y2. / .2y2r2y. / y2r2y2ry / 2r4y2r / .6r. / 2.k2rk2. / 3.2k3. / 2.4k2.
+tile maple_tree/16bit town_90s solid : 2.4y2. / .2y2o2y. / y2o2r2oy / 2r2o2r2d / .r4dr. / 2.kbtk2. / 3.2b3. / 2.k2bk2.
+tile city_tower water_sky solid : 8c / c6bc / cbcbcbcb / c6bc / cbcbcbcb / c6bc / cb2k2cbc / 8k
+tile city_tower/16bit water_sky solid : 8a / a6sa / asysysys / a6sa / ascsyscs / a6sa / as2k2csa / 8k
+tile bridge town_90s : 8y / 8k / yryryryr / * / * / yryryryr / 8k / 8y
+tile bridge/16bit town_90s : 8y / 8b / tbtbtbtb / t2bt2btb / * / tbtbtbtb / 8b / 8y
+tile sand_beach town_90s : 8y / 2yk5y / 8y / 5yk2y / 8y / yk6y / 8y / 4yk3y
+tile sand_beach/16bit town_90s : 8y / 2yt4yw / 8y / 4yt3y / 8y / yw5yt / 8y / 3yt4y
+tile cn_needle water_sky solid : 3.2c3. / 3.2c3. / 2.4c2. / .2c2b2c. / 2.4c2. / 3.2b3. / 3.2b3. / 2.4b2.
+tile cn_needle/16bit water_sky solid : 3.2w3. / 3.2a3. / 2.a2wa2. / .a2c2sa. / 2.a2sa2. / 3.as3. / 3.as3. / 2.2a2s2.
+tile snow_ground water_sky : 8c / 2cb5c / 8c / 5cb2c / 8c / cb6c / 8c / 4cb3c
+tile snow_ground/16bit water_sky : 8w / 2wc5w / 8w / 5wa2w / 8w / wc6w / 8w / 4wa3w
+tile wheat_field town_90s encounter : ykykykyk / 8y / kykykyky / 8y / ykykykyk / 8r / ryr2yryr / 8y
+tile wheat_field/16bit town_90s encounter : yoyoyoyo / 8y / oyoyoyoy / 8o / yoyoyoyo / 8t / tyt2ytyt / 8y
+tile cobble water_sky : 8k / k2bk3bk / k2bk3bk / 8k / k3bk2bk / k3bk2bk / 8k / k2ck3ck
+tile cobble/16bit water_sky : 8k / k2sk3ak / k2sk3ak / 8k / k3ak2sk / k3ak2sk / 8k / k2ak3sk
+tile ice_floor water_sky : 8c / c2bc4c / 8c / 4cb2bc / 8c / 2cb5c / 8c / 5cb2c
+tile ice_floor/16bit water_sky : 8c / c2wc4c / 8c / 4ca2wc / 8c / 2cw5c / 8c / 5ca2c
+tile ice_crystal water_sky encounter : 3.2c3. / 2.c2bc2. / .c4bc. / 2c2b2c2b / .c4bc. / 2.c2bc2. / 3.2c3. / 8b
+tile ice_crystal/16bit water_sky encounter : 3.2w3. / 2.w2cw2. / .w2c2bw. / 2wc2bc2w / .w2c2bw. / 2.c2bc2. / 3.2b3. / 8d
+tile cave_arch water_sky solid : 8b / b6cb / bc4kcb / b2c2k2cb / bc4kcb / * / b2k4kb / 8k
+tile cave_arch/16bit water_sky solid : 8s / s6as / sa4ksa / s2a2k2as / sa4ksa / * / s2k4ks / 8k
+
+# --- Sprites & Party Portraits (8x8 + 16x16 NES & /16bit SNES) ---
+sprite yak/idle 16x16 town_90s : 2.2y8.2y2. / .4y6.4y. / .2yk8rk2y. / 2.k10rk2. / 2.k2ry4ry2rk2. / 2.k2rk4rk2rk2. / 2.k10rk2. / 3.2k6y2k3. / 3.k2y2k2ykyk3. / 2.k10rk2. / .k2ry6ry2rk. / .k2r2y4r2y2rk. / 2.k10rk2. / 3.k2rk2.k2rk3. / * / 2.4k4.4k2.
+sprite yak/walk2 16x16 town_90s : 16. / 2.2y8.2y2. / .4y6.4y. / .2yk8rk2y. / 2.k10rk2. / 2.k2ry4ry2rk2. / 2.k2rk4rk2rk2. / 2.k10rk2. / 3.2k6y2k3. / 2.k10rk2. / .k2ry6ry2rk. / .k2r2y4r2y2rk. / 2.k10rk2. / 2.k2rk4.k2rk2. / .4k6.4k. / 16.
+sprite yak/idle/16bit 16x16 town_90s : 2.2w8.2w2. / .w3y6.3yw. / .wyk8bkyw. / 2.k2b2t2b2t2bk2. / 2.k2bw4bw2bk2. / 2.k2bk4bk2bk2. / 2.k4b2t4bk2. / 3.2k6t2k3. / 3.k2tk2tkt2k3. / 2.k3r4y3rk2. / .k2rd2r2y2rdrk2. / .k3r2y2d2y2rk2. / 2.k2d6c2dk2. / 3.k2ck2.k2ck3. / 3.k2bk2.k2bk3. / 2.4k4.4k2.
+sprite yak/walk2/16bit 16x16 town_90s : 16. / 2.2w8.2w2. / .w3y6.3yw. / .wyk8bkyw. / 2.k2b2t2b2t2bk2. / 2.k2bw4bw2bk2. / 2.k2bk4bk2bk2. / 2.k4b2t4bk2. / 3.2k6t2k3. / 2.k3r4y3rk2. / .k2rd2r2y2rdrk2. / .k3r2y2d2y2rk2. / 2.k2d6c2dk2. / 2.k2ck4.k2ck2. / .4k6.4k. / 16.
+sprite portrait/yak 16x16 town_90s : .2y10.2y. / 4y8.4y / 3yk8rk3y / .2yk8rk2y. / 2.k10rk2. / 2.k2rk4rk2rk2. / 2.k2ry4ry2rk2. / 2.k10rk2. / 2.2k8y2k2. / 2.k3y2k3ykyk2. / 2.k10yk2. / 3.2k6y2k3. / 2.k10rk2. / .k2r2y4r2y2rk. / .k12rk. / 16k
+sprite portrait/yak/16bit 16x16 town_90s : .2w10.2w. / w3y8.3yw / w2yk8bk2yw / .wyk2b4t2bkyw. / 2.k10bk2. / 2.k2bk4bk2bk2. / 2.k2bw4bw2bk2. / 2.k10bk2. / 2.2k8t2k2. / 2.k3t2k3t3k2. / 2.k3t5ot2k2. / 3.2k6t2k3. / 2.k3r4y3rk2. / .k2rd2r2y2rd2rk. / .k3r2d2r2d3rk. / 16k
+sprite portrait/gordy 16x16 water_sky : 4.8c4. / 2.12c2. / .14c. / .4ck4ck4c. / 2.k10ck2. / 2.k2ck4ck2ck2. / 2.k10ck2. / 2.k2ck4ck2ck2. / 3.k2c4k2ck3. / 4.k6ck4. / 3.k8bk3. / 2.k2b6c2bk2. / .k3b6c3bk. / .k12bk. / * / 16k
+sprite portrait/gordy/16bit 16x16 town_90s : 4.8c4. / 2.12c2. / .6c4w4c. / .13yc. / 2.k10tk2. / 2.k2tk4tk2tk2. / 2.k2tw4tw2tk2. / 2.k10tk2. / 3.k2t4w2tk3. / 4.k6tk4. / 3.k8ck3. / 2.k2c6w2ck2. / .k3c6w3ck. / .k12ck. / .k2c8b2ck. / 16k
+sprite portrait/mina 16x16 neon_crt : 2.2m2.4m2.2m2. / .14m. / 16m / 3mk8ck3m / 2mk10ck2m / 2mk2ck4ck2ck2m / 2mk10ck2m / .2mk8ck2m. / .2mk2c4k2ck2m. / 2.2mk6ck2m2. / 3.k8mk3. / 2.k2m6c2mk2. / .k3m6c3mk. / .k12mk. / * / 16k
+sprite portrait/mina/16bit 16x16 neon_crt : 2.2m2.4m2.2m2. / .14m. / 2m2p8m2p2m / 3mk8wk3m / 2mk10wk2m / 2mk2wk4wk2wk2m / 2mk2wc4wc2wk2m / .2mk8wk2m. / .2mk2w4m2wk2m. / 2.2mk6wk2m2. / 3.k8pk3. / 2.k2p6c2pk2. / .k3pc4mc3pk. / .k12pk. / .k2p8m2pk. / 16k
+sprite portrait/dex 16x16 nature : 3.2g.4g.2g3. / 2.12g2. / .14g. / .2gk8lk2g. / 2.k10lk2. / 2.k2l6k2lk2. / 2.k2lk4lk2lk2. / 2.k10lk2. / 3.k2l4k2lk3. / 4.k6lk4. / 3.k8gk3. / 2.k2g6l2gk2. / .k3g6l3gk. / .k12gk. / * / 16k
+sprite portrait/dex/16bit 16x16 water_sky : 3.2y.4y.2y3. / 2.12y2. / .14y. / .2yk8ak2y. / 2.k10ak2. / 2.k10ck2. / 2.k2c2w2c2w2ck2. / 2.k10ak2. / 3.k2a4k2ak3. / 4.k6ak4. / 3.k8sk3. / 2.k2s6b2sk2. / .k3s2b2y2b3sk. / .k12sk. / .k2s8d2sk. / 16k
+sprite gordy 16x16 water_sky : 4.8c4. / 3.10c3. / 2.12c2. / 2.4ck2ck4c2. / 3.k8ck3. / 3.kck4ckck3. / 3.k8ck3. / 4.k2c2k2ck4. / 3.k8bk3. / 2.k2b6c2bk2. / * / 2.k10bk2. / 3.k2bk2.k2bk3. / * / 3.k2ck2.k2ck3. / 2.4k4.4k2.
+sprite gordy/16bit 16x16 town_90s : 3.8c5. / 2.11c3. / 2.5c4w2c3. / 2.10yc3. / 3.k8tk3. / 3.ktk4tktk3. / 3.ktw4twtk3. / 4.k2t2w2tk4. / 3.k8ck3. / 2.k2c6w2ck2. / 2.k2cw4rw2ck2. / 2.k10ck2. / 3.k2bk2.k2bk3. / * / 3.k2wk2.k2wk3. / 2.4k4.4k2.
+sprite mina 16x16 neon_crt : 2.2m2.4m2.2m2. / .14m. / * / .2mk8ck2m. / .2mkck4ckck2m. / .2mk8ck2m. / 2.2mk2c2k2ck2m2. / 3.k8mk3. / 2.k2m6c2mk2. / * / 2.k10mk2. / 3.k2m4c2mk3. / 3.k2mk2.k2mk3. / * / 3.k2ck2.k2ck3. / 2.4k4.4k2.
+sprite mina/16bit 16x16 neon_crt : 2.2m2.4m2.2m2. / .14m. / .mp9mp2m. / .2mk8wk2m. / .2mkwk4wkwk2m. / .2mkwc4wcwk2m. / 2.2mk2w2m2wk2m2. / 3.k8pk3. / 2.k2p6c2pk2. / 2.k2pcm2wmc2pk2. / 2.k10pk2. / 3.k2p4m2pk3. / 3.k2pk2.k2pk3. / * / 3.k2mk2.k2mk3. / 2.4k4.4k2.
+sprite dex 16x16 nature : 3.2g.4g.2g3. / 2.12g2. / 2.2gk6lk2g2. / 3.k8lk3. / 3.kl6klk3. / 3.klk4lklk3. / 3.k8lk3. / 4.k2l2k2lk4. / 2.2k8g2k2. / .k2l8g2lk. / .k2l2g4l2g2lk. / 2.2k8g2k2. / 3.k2gk2.k2gk3. / * / 3.k2lk2.k2lk3. / 2.4k4.4k2.
+sprite dex/16bit 16x16 water_sky : 3.2y.4y.2y3. / 2.12y2. / 2.2yk6ak2y2. / 3.k8ak3. / 3.k8ck3. / 3.kc2w2c2wck3. / 3.k8ak3. / 4.k2a2k2ak4. / 2.2k8s2k2. / .k2y2s4b2s2yk. / .k2y2sb2yb2s2yk. / 2.2k8s2k2. / 3.k2dk2.k2dk3. / * / 3.k2ak2.k2ak3. / 2.4k4.4k2.
+sprite mixtape 8x8 town_90s : 8. / 8y / y6ry / yrk2ykyr / y6ry / 8y / 8. / *
+sprite mixtape/16bit 8x8 neon_crt : 8. / 8w / w2m2w2mw / wmk2ckmw / w6mw / 8p / 8. / *
+sprite crt_tv 8x8 water_sky : .c4.c. / 8b / b6cb / bck2ckcb / b6cb / 8b / .b4.b. / 8.
+sprite crt_tv/16bit 8x8 water_sky : .a4.a. / 8s / s6cs / scw2cwcs / s6cs / 5s2ys / .k4.k. / 8.
+sprite warp_pad 8x8 neon_crt : 2.4c2. / .c4.c. / c2.2c2.c / c.c2mc.c / * / c2.2c2.c / .c4.c. / 2.4c2.
+sprite warp_pad/16bit 8x8 neon_crt : 2.4c2. / .c4wc. / cw4mwc / cwm2cmwc / * / cw4mwc / .c4wc. / 2.4c2.
+sprite pizza_box 8x8 town_90s : 8. / .6y. / 2y4r2y / yr3yr2y / 2y4r2y / .6y. / 8. / *
+sprite pizza_box/16bit 8x8 town_90s : 8. / .6w. / wo4yow / wyr2yryw / wo2yryow / .6w. / 8. / *
+sprite dust_bunny 8x8 water_sky : .c4.c. / .2c2.2c. / 8c / 2ck2ck2c / 8c / .cb2cbc. / .c4.c. / 8.
+sprite dust_bunny/16bit 16x16 water_sky : 2.2a8.2a2. / .2a2w6.2w2a. / .a3w6.3wa. / 2.2a8w2a2. / .2a10w2a. / .a2w2k4w2k2wa. / .a2wky4wyk2wa. / 2a12w2a / a2w2a6w2a2wa / a3w3k4w2a2wa / .2a10s2a. / .2as2w4s2wsa2. / 2.2s8a2s2. / 3.3s4.3s3. / 2.3d6.3d2. / 16.
+sprite pop_mimic 8x8 town_90s : 2.4y2. / .6r. / .rk2ykr. / .6r. / .6y. / .6r. / .r4.r. / 8.
+sprite pop_mimic/16bit 16x16 town_90s : 4.8w4. / 3.w8tw3. / 2.2r8o2r2. / 2.r2w6r2or2. / 2.r2k2w2r2k2wr2. / 2.r2k2y2r2k2yr2. / 2.12r2. / 2.r2y2w2y2w2yr2. / 2.r10or2. / 2.r2k6y2kr2. / 2.r2k2w2r2wk2r2. / 2.d10rd2. / 2.d10bd2. / 3.3d4.3d3. / 2.3k6.3k2. / 16.
+sprite mall_drone 8x8 water_sky : 3.2c3. / .6b. / 2bk2ck2b / 8b / .b.2b.b. / c2.2b2.c / 3.2c3. / 8.
+sprite mall_drone/16bit 16x16 water_sky : 6.4w6. / 4.2w4c2w4. / 2.2s8a2s2. / .2s2a6w2a2s. / .s2a2k2y2k2y2as. / 2s2a2k2c2k2c2a2s / s14as / .s2d8s2ds. / .2d2s6c2s2d. / 2.2d8s2d2. / 4.2d4.2d4. / 2.2c.2d2.2d.2c2. / .2c10.2c. / 2.2y8.2y2. / 16. / *
+sprite roomba_boss 16x16 town_90s : 4.8r4. / 2.3r6y3r2. / .3r8y3r. / .2r2k6y2k2r. / 3rk2y4rk2y3r / 16r / 2r12y2r / 16r / 2r2k8r2k2r / 2r2k8y2k2r / 16r / .14r. / 2.2rk6rk2r2. / 2.3k6.3k2. / .4k6.4k. / 16.
+sprite roomba_boss/16bit 16x16 town_90s : 4.2w4r2w4. / 2.w2r7orw2. / .w3r7o2rw. / .2r2k6w2k2r. / d2rk2w4rk2w2rd / d14rd / 2d12y2d / d14rd / 2d2k8o2k2d / 2d2k8r2k2d / 16d / .14d. / 2.2dk6dk2d2. / 2.3k6.3k2. / .4k6.4k. / 16.
+sprite late_fee_ghost 8x8 neon_crt : 2.4c2. / .6c. / 2ck2ck2c / 8c / 2cm2k2mc / 8c / c.2c.c.c / 8.
+sprite late_fee_ghost/16bit 16x16 neon_crt : 4.8w4. / 3.w8cw3. / 2.w10cw2. / .2w2c6w2c2w. / .w2c2k2m2k2m2cw. / .w2c2k2y2k2y2cw. / .w12cw. / .w2c2w4c2w2cw. / .2c2m6c2m2c. / .2c10p2c. / 2.2c8p2c2. / 2.p10cp2. / .2p2.2c2.2c2.2p. / .p3.p4.p3.p. / 16. / *
+sprite mall_cop 16x16 water_sky : 6.4c6. / 4.8b4. / 3.b8cb3. / 2.bc2bk2ck2bcb2. / 2.b10cb2. / 3.k8bk3. / 2.k2b6c2bk2. / .k3b6c3bk. / .k2bk6bk2bk. / .k2ck6bk2ck. / 2.2k.k4bk.2k2. / 5.k4bk5. / 4.k2b2.2bk4. / * / 3.k2ck2.k2ck3. / 2.4k4.4k2.
+sprite mall_cop/16bit 16x16 water_sky : 6.4y6. / 4.8d4. / 3.d3a2w3ad3. / 2.da2dk2yk2dad2. / 2.d10ad2. / 3.k8dk3. / 2.k2d2b2w2b2dk2. / .k3d2b2y2b3dk. / .k2dk6sk2dk. / .k2ck6sk2ck. / 2.2k.k4dk.2k2. / 5.k4dk5. / 4.k2d2.2dk4. / 4.k2s2.2sk4. / 3.k2ak2.k2ak3. / 2.4k4.4k2.
+sprite hoa_dozer 16x16 town_90s : 6.4k6. / 3.10y3. / 2.2yk6rk2y2. / 2.12y2. / .14y. / .14r. / 2y2r8y3ry / 2y13ry / * / 2y2r8y3ry / 2y13ry / .k12rk. / .2k.2k.2k.2k.2k. / .14k. / 2.2k2.4k2.2k2. / 16.
+sprite hoa_dozer/16bit 16x16 town_90s : 6.4k6. / 3.10y3. / 2.2yk6wk2y2. / 2.y2o6y2oy2. / .14y. / .14r. / 2y2r8o3ry / 2y13ry / 2d12r2d / 2d2r8y2r2d / 16d / .k12dk. / .2k.2k.2k.2k.2k. / .14k. / 2.2k2.4k2.2k2. / 16.
+sprite minivan 16x16 water_sky : 7.2c7. / 6.4c6. / 4.8c4. / 2.12c2. / .2c2k6c2k2c. / .c12bc. / 16b / 2b12c2b / 16b / * / b2k10b2kb / .2k.8k.2k. / .2k10.2k. / 2.k10.k2. / 16. / *
+sprite minivan/16bit 16x16 town_90s : 7.2w7. / 6.4c6. / 4.8c4. / 2.12c2. / .c2w8c2wc. / .14c. / 2c12b2c / cy12tyc / 2c12b2c / 16c / c2k10c2kc / .2k.8k.2k. / .2k10.2k. / 2.k10.k2. / 16. / *
+sprite static_wraith 8x8 neon_crt : .c.2m.c. / c6mc / 2mk2ck2m / c6mc / .6m. / .m.2c.m. / m2.2m2.m / 8.
+sprite static_wraith/16bit 16x16 neon_crt : 2.y3.4m3.y2. / .y.2c6m2.2y. / .2c2m7c2m2. / 2.2m2w6m2w2. / .2m2wk2yk2yk2wm. / .2m2wk2ck2ck2wm. / .p12mp. / 2.p2m7c2mp. / 2.2p8m2p2. / 3.2p6c2p3. / 2.2p2.4m2.2p2. / .2p3.2c2p3.2p. / y2.2p6.2p2.y / 16. / * / *
+sprite director_vance 16x16 water_sky : 4.8c4. / 3.10c3. / 3.ck6ckc3. / 3.10c3. / 4.k2c2k2ck4. / 3.k8bk3. / 2.k2b6c2bk2. / .k3b2c2b2c3bk. / .k2bk2c2b2ck2bk. / .k2bk6bk2bk. / 2.2k.k4bk.2k2. / 5.k4bk5. / 4.k2b2.2bk4. / * / 4.k2c2.2ck4. / 3.3k4.3k3.
+sprite director_vance/16bit 16x16 town_90s : 4.8w4. / 3.w8tw3. / 3.tk6tkt3. / 3.10t3. / 4.k6tk4. / 3.k8ck3. / 2.k2c2w2r2w2ck2. / .k3c2w2r2w3ck. / .k2ck2w2r2wk2ck. / .k2ck6ck2ck. / 2.2k.k4ck.2k2. / 5.k4ck5. / 4.k2c2.2ck4. / * / 4.k2b2.2bk4. / 3.3k4.3k3.
+sprite the_rebooter 16x16 neon_crt : 2c4.4c4.2c / .2c2.6m2.2c. / 2.c10mc2. / 2.2mck4ckc2m2. / .3m8c3m. / .14m. / c3m8c3mc / * / .14m. / .3m2k4m2k3m. / 2.12m2. / 3.10m3. / 2.2c2.4m2.2c2. / .2c3.4m3.2c. / 2c4.4k4.2c / 16.
+sprite the_rebooter/16bit 16x16 neon_crt : 2y4.4c4.2y / .2c2.p4mp2.2c. / 2.cp8mpc2. / 2.mwck4wkcwm2. / .p2m8c2mp. / .p12mp. / cp2mc6yc2mpc / * / .p12mp. / .3p2k4m2k3p. / 2.12p2. / 3.10p3. / 2.2y2.4p2.2y2. / .2c3.4p3.2c. / 2y4.4k4.2y / 16.
+sprite cobra_chicken 8x8 water_sky : 4.2k2. / 4.kck. / 4.2k2. / .4c2k. / c6kc / .6c. / 2.k2.k2. / 8.
+sprite cobra_chicken/16bit 16x16 town_90s : 9.4k3. / 8.2k2wk3. / 8.k2rk2k2. / 9.2k2ok2. / 10.2k4. / 9.2k5. / 8.2k6. / 2.6t2k6. / .w8b2k4. / 2w6t2b2k4. / .2w6t2b2k3. / 2.2b6t2b4. / 3.6b7. / 5.k3.k6. / 4.2o2.2o6. / 16.
+sprite treasure_chest 8x8 town_90s : 8. / .6y. / y6ry / y2r2y2ry / 8k / y6ry / .6y. / 8.
+sprite treasure_chest/16bit 8x8 town_90s : 8. / .6y. / y6oy / y2b2y2by / 8k / y6by / .6t. / 8.
+sprite zamboni_bot 16x16 water_sky : 5.6c5. / 4.c6bc4. / 4.c2k2c2kc4. / 2.12c2. / .c12bc. / .c2b8c2bc. / 16b / b2c10b2cb / 16b / 2b12c2b / 16b / b2k10b2kb / .2k.8k.2k. / .2k10.2k. / 2.k10.k2. / 16.
+sprite zamboni_bot/16bit 16x16 water_sky : 5.6w5. / 4.w6cw4. / 4.w2k2y2kw4. / 2.12a2. / .a12sa. / .a2s8c2sa. / 16s / s2w10s2ws / 16b / 2b12w2b / 16d / d2k10d2kd / .2k.8k.2k. / .2k10.2k. / 2.k10.k2. / 16.
+sprite moose_bouncer 16x16 town_90s : y.y10.y.y / 3y10.3y / .3yk6rk3y. / 2.k10rk2. / 2.k2ry4ry2rk2. / 2.k2rk4rk2rk2. / 2.k10rk2. / 3.2k6y2k3. / 3.k8yk3. / 2.k10rk2. / .k2r2y4r2y2rk. / 2.k10rk2. / 3.k2rk2.k2rk3. / * / 2.4k4.4k2. / 16.
+sprite moose_bouncer/16bit 16x16 town_90s : t.t10.t.t / 3t10.3t / .3tk6bk3t. / 2.k10bk2. / 2.k2bw4bw2bk2. / 2.k2bk4bk2bk2. / 2.k10bk2. / 3.2k6t2k3. / 3.k8tk3. / 2.k3c4y3ck2. / .k2cd2c2y2cdck2. / 2.k10ck2. / 3.k2bk2.k2bk3. / * / 2.4k4.4k2. / 16.
+sprite yeti_dj 16x16 water_sky : 4.8c4. / 2.2b8c2b2. / .2bc8cb2b. / .2b2ck4ck2c2b. / 2.2b8c2b2. / 3.2b6c2b3. / 2.12c2. / .c12bc. / .c2b8c2bc. / 2c12b2c / 2c2b8c2b2c / 2.12c2. / 3.c3b2.3bc3. / 3.4c2.4c3. / 2.4b4.4b2. / 16.
+sprite yeti_dj/16bit 16x16 neon_crt : 4.8w4. / 2.2m8w2m2. / .2mw8wm2m. / .2m2wk4wk2w2m. / 2.2m8w2m2. / 3.2c6w2c3. / 2.12w2. / .w12cw. / .w2c8m2cw. / 2w12c2w / 2w2m8y2m2w / 2.12c2. / 3.w3c2.3cw3. / 3.4w2.4w3. / 2.4p4.4p2. / 16.
+sprite garbage_can 8x8 water_sky : 2.4c2. / .6b. / .cb2cbc. / .cb2cbc. / .cb2cbc. / .cb2cbc. / .6b. / 8.
+sprite garbage_can/16bit 8x8 water_sky : 2.4a2. / .6s. / .sa2asa. / .sa2asa. / .sa2asa. / .sd2dsd. / .6k. / 8.
+sprite walkman 8x8 town_90s : .2k2.2k. / .k4.k. / .6y. / .yk2yky. / .y4ry. / .yk2yky. / .6y. / 8.
+sprite walkman/16bit 8x8 water_sky : .2s2.2s. / .s4.s. / .6y. / .yk2cky. / .y4by. / .yk2bky. / .6y. / 8.
+sprite stereo 8x8 neon_crt : 2.4c2. / 8c / ck2mk2kc / c2m2c2mc / ck2ck2kc / 8c / .6k. / 8.
+sprite stereo/16bit 8x8 water_sky : 2.4a2. / 8s / sk2ak2ks / s2c2y2cs / sk2ak2ks / 8s / .6k. / 8.
+
+# --- Animations ---
+anim yak_walk 7 : yak/idle, yak/walk2
+
+# --- FF4-Style High-Detail 16-Bit Battle Sprites (24x24 Enemies & 32x32 Bosses) ---
+sprite dust_bunny/battle16 24x24 water_sky : 6.3k6.3k6. / 5.ksask4.ksask5. / 5.k3ak4.k3ak5. / 4.ks3ask2.ks3ask4. / * / 4.ks3as4ks3ask4. / 4.ks4aw3as3ask4. / 4.k2s7w2a3sk4. / 5.k9w2a2sk4. / 4.ka9w3a2sk3. / * / 3.k3a3k4w3k2a2sk2. / 3.ks2ak2yw3ak2ya3sk2. / 3.ks2ak2y4ak2ya3sk2. / 3.k2s11a4sk2. / 3.k3s9a5sk2. / 4.k3skw4kwk4sk3. / * / 5.k13sk4. / 5.k5d3s5dk4. / * / 5.k5d3k5dk4. / 6.5k3.5k5. / 24.
+sprite pop_mimic/battle16 24x24 town_90s : 24. / 8.8k8. / 6.2k8y2k6. / 5.k2w8y2wk5. / 4.kd12wdk4. / * / 4.kdr5o6rdk4. / 4.kdryky2o2rykyrdk4. / * / 4.kdr5o6rdk4. / 4.kdk2wk2wk2wk2wdk4. / * / 4.kd12kdk4. / 4.kdk2wk2wk2wk2wdk4. / 4.kdr5o6rdk4. / * / 4.kd12ydk4. / * / 4.kdr5o6rdk4. / 4.kd12rdk4. / 4.kd4b4d4bdk4. / 5.k4b4k4bk5. / 6.4k4.4k6. / 24.
+sprite mall_drone/battle16 24x24 water_sky : 10.4k10. / 9.ka2wak9. / * / 9.k4ak9. / * / 8.2kd3sd2k7. / 6.2k3w2a4s2k5. / 5.ka5w3a3sdk4. / 4.kd2a3w4a4sdk3. / 4.ks12k2sk3. / 3.kdsk4c3y3ck2sdk2. / 2.2kdsk4c3y3ck2sdk2. / .k4s12k4sk. / .k4sd15sk. / .k4s2d9sd4sk. / .k4s5d3s4d4sk. / .k4s2k9dk4sk. / 2.k2ck2.2k5d2k.k2ck2. / 2.k2ck3.k4dk3.k2ck2. / * / 3.2k5.k2yk5.2k3. / 10.k2yk10. / 11.2k11. / 24.
+sprite late_fee_ghost/battle16 24x24 neon_crt : 24. / 11.3k10. / 8.3k3p3k7. / 7.kpcw5cpk6. / 6.kp5w4cpk5. / 5.kp7w4cpk4. / * / 4.kpc7w5cpk3. / 4.kpc4k2w4k2cpk3. / 4.kpck2yk2ck2yk2cpk3. / 4.k2pk2yk2ck2ykc2pk3. / 4.k2p11c2pk3. / 5.k2p9c2pk4. / 4.kp3c6k3cpk4. / 4.kp3ck4mk3cpk4. / 4.kp3c6k3cpk4. / 4.kp12cpk4. / * / 4.k14pk4. / 4.k2m2p2m2p2m2p2mk4. / 4.k2m2k2m2k2m2k2mk4. / * / 5.2k2.2k2.2k2.2k5. / 24.
+sprite static_wraith/battle16 24x24 neon_crt : 24. / 4.3k10.3k4. / 3.k3yk8.k3yk3. / 3.k3yk2.5k.k3yk3. / 3.k3y3k2pm2p2k3yk3. / 3.k3ykp5c2mp3yk3. / 3.k2y2p7c2m2pyk3. / 4.2kpm7c3mpk4. / 4.kpm4k2c4k2mpk3. / 4.kpmk2wk2ck2wk2mpk3. / 4.kpmk2wk2mk2wk2mpk3. / 2.3k2p11m2p2k2. / .k4c2p9mp4ck. / .k4c3p7m2p4ck. / .k4c6pm5p4ck. / .k4c2k9pk4ck. / .k4c2kp6mp2k4ck. / * / 2.4k.kp2m2y2mpk.4k2. / 7.kp2m2y2mpk7. / 7.k3p2y3pk7. / 8.3k2y3k8. / 11.2k11. / 24.
+sprite cobra_chicken/battle16 24x24 town_90s : 24. / * / 15.3k6. / 14.5k5. / 13.4kwr4k. / 12.5k2w4ok / 3.7k3.6k4ok / 2.k5t2bk2.10k. / .k7t2bk.5k6. / .kb5t3b7k6. / .k9b2t2b3k6. / 2.k7bw3t2b2k6. / 3.k7w4t2bk6. / 2.kt7w5t2bk5. / 2.kb2t3w6t3bk5. / 2.k2b9t4bk5. / 3.k2b7t4bk6. / 4.k11bk7. / 5.k2b2o3b2ok8. / 6.2k2o3k2ok8. / 7.k2ok.k2ok8. / 6.k4ok4ok7. / * / 7.4k.4k8.
+sprite roomba_boss/battle16 32x32 town_90s : 32. / * / * / * / 12.9k11. / 9.3k5o4r3k8. / 8.ko5w5o4rk7. / 7.k6w5k2o4rk6. / 6.ko5w2k3c2k2o4rk5. / 5.k2o4w2kc2w2c2k2o4rk4. / 4.kr4o2wk2c2w3ck2o5rk3. / 3.kdr6o2k5c2k2o5rdk2. / 3.kd2r6o2k3c2k2o6rdk2. / 2.kd4r6o5k2o8rdk. / 2.kd24yrdk. / 2.kd2y20w2yrdk. / 2.kd24y2dk. / .2k2d23r2dk. / k5y20r5yk / ky3wy20ry3wyk / ky3wyd18kry3wyk / ky3wyd2k2yk2yk2yk2yk2y2kdy3wyk / k5yd2k2yk2yk2yk2yk2y2kd5yk / .5kd2k2yk2yk2yk2yk2y2k2d4k. / 6.3k2yk2yk2yk2yk2y2kdk5. / 5.22k5. / 4.k7b8d7bk4. / 4.k7bk7d7bk4. / 4.k7b8k7bk4. / 4.k7bk6.k7bk4. / 5.7k8.7k5. / 32.
+sprite mall_cop/battle16 32x32 water_sky : 13.6k13. / 12.k6yk12. / 12.ky4wyk12. / 9.4k6y4k9. / 8.k14dk8. / 8.kd12bdk2.5k. / 8.kd12bdk.k5ck / 8.kd12kdk.kc3wck / 8.kdk10ckdk.kc3wck / * / 8.kd12bdk.k5ck / 4.5k14d8k. / 3.k23d4k. / .3kd2s18b2s4k. / k4a2s7b4y7b2s4k. / ka2ca2s7by2wy7b2s4k. / * / ka2ca2s7b4y7b2s4k. / ka2ca2s18b2s4k. / * / ka2ca22s4k. / * / ka2ca23d2k2. / k4a3k6d4k6d4k4. / .4k2.kd4adk2.kd4adk7. / 7.kd4adk2.kd4adk7. / * / * / * / 7.k6dk2.k6dk7. / 8.6k4.6k8. / 32.
+sprite hoa_dozer/battle16 32x32 town_90s : 32. / * / 8.14k10. / 7.k14dk9. / 7.kd12ydk9. / 7.kdy10cydk9. / 7.kdyc4w5cydk9. / * / 7.kdy10cydk9. / 7.kd12ydk9. / 7.kd12ydk2.5k2. / 4.4k14d3k5bk. / 3.k21db3wbk. / 3.kd20ob3w2yk / 3.kdo18yob3w2yk / 3.kdoy14r3yob3w2yk / 3.kdoy14r3yob3wbk. / * / 3.kdo18yob3wbk. / 3.kd20ob3wbk. / * / 3.kd20ob3w2yk / 3.k21db3w2yk / 2.23kb3w2yk / 2.23kb3wbk. / 2.3k3yk3yk3yk3yk3ykb3wbk. / 2.3k3yk3yk3yk3yk3yk5bk. / 2.3k3yk3yk3yk3yk3y6k2. / 2.24k6. / * / 3.22k7. / 32.
+sprite yeti_dj/battle16 32x32 neon_crt : 32. / 8.16k8. / 7.k16mk7. / * / 8.3kc9wc2k8. / 6.4kc11wc3k6. / 5.k3mc13w3mk5. / * / 5.k3mc12kw3mk5. / 5.k3mck10ykw3mk5. / * / 5.k3mc12kc3mk5. / 5.k3m7cw6c3mk5. / 6.4kc11wc3k6. / 7.kc15wck6. / 6.kc17wck5. / 5.kc19wck4. / 4.k2c19w2ck3. / 4.kc21wck3. / * / 3.k2c21w2ck2. / 3.k24pk3. / 3.kp22kpk3. / 3.kp4k3c9k3m3kpk3. / 3.kp3k5ck4y2k5m2kpk3. / 3.kp2k7c4yk7mkpk3. / 3.kp3k5ck4y2k5m2kpk3. / 3.kp4k3c9k3m3kpk3. / 3.k24pk3. / 4.24k4. / 32. / *
+sprite zamboni_bot/battle16 32x32 water_sky : 32. / * / 9.14k9. / 8.k14sk8. / 8.ks12wsk8. / 8.ksw10kwsk8. / 8.kswk8ckwsk8. / * / 8.ksw10kwsk8. / 8.ks12wsk8. / 3.6k14s6k3. / 2.k26dk2. / 2.kd24bdk2. / 2.kdb22abdk2. / 2.kdba16w3a4yk2. / 2.kdba16w3ay2wyk2. / 2.kdb20ay2wyk2. / 2.kdb20a4yk2. / 2.kd24bdk2. / 2.kd2b20c2bdk2. / * / 2.kd24bdk2. / * / 2.k26dk2. / 3.3k3a5k3a5k3a4k3. / 3.2k5a3k5a3k5a3k3. / 3.2k2ac2a3k2ac2a3k2ac2a3k3. / 3.2k5a3k5a3k5a3k3. / 3.3k3a5k3a5k3a4k3. / 4.24k4. / 32. / *
+sprite director_vance/battle16 32x32 town_90s : 32. / 11.10k11. / 10.k10wk10. / * / * / 10.k10wtk9. / 10.ktk2c2k2ck2tk9. / * / 10.k11tk9. / 10.k11tk.5k3. / 11.k9tk.k5yk2. / 7.6k7t4ky3wyk2. / 6.k17by3wyk2. / 6.kb5c6w5cy3wyk2. / 6.kb5c2w2r2w5cy3wyk2. / * / * / 6.kb5c2w2r2w5c5yk2. / 6.kb5c2w2r2w5cb4k3. / 6.kb5c2w2r2w5cbk6. / * / 6.kb16cbk6. / * / 6.k18bk6. / 7.18k7. / 9.14k9. / * / * / * / * / 10.5k2.5k10. / 32.
+sprite the_rebooter/battle16 32x32 neon_crt : 12.8k12. / 11.k8yk11. / 11.k2y4w2yk11. / .8k2.k2y4w2yk2.8k. / k8ck.k8yk.k8ck / kc6wc3k9p2kc6wck / kc6wck4p5m4pc6wck / kc6wc3p2m5c2m3p6wck / k7c2p2m9c2m2p6ck / .7k2pm11cm2p6k. / 6.k2pm4c5k4cm2pk5. / 6.kp2m3c2k3y2k3c2mpk5. / 5.k2p2m2c2k5y2k2c2m2pk4. / 5.k2pm3ck2y2w3yk3cm2pk4. / * / 5.kp2m3ck7yk3c2mpk4. / 5.k2p2m2c2k5y2k2c2m2pk4. / 5.k2p2m3c2k3y2k3c2m2pk4. / 5.k2p2m4c5k4c2m2pk4. / 6.kp3m11c3mpk5. / .6k2p3m9c3m2p5k. / k7m2p4m5c4m2p6mk / k7m2p13m2p6mk / k8m3p9m3p7mk / k8mk4p5m4p8mk / k8m3k9p2k8mk / .8k3.k6c2k2.8k. / 12.k6ck12. / 12.k2c2y2ck12. / * / 13.2k2y2k13. / 15.2k15.

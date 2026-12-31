@@ -131,6 +131,7 @@ fn is_sprite_override(path: &[String]) -> Option<&str> {
     }
     let last = path.last()?.as_str();
     if last.eq_ignore_ascii_case("16bit")
+        || last.eq_ignore_ascii_case("battle16")
         || last.eq_ignore_ascii_case("8bit")
         || last.eq_ignore_ascii_case("handheld")
         || Chipset::parse(last).is_ok()
@@ -168,7 +169,9 @@ pub fn compile_and_validate_assets(
     for section in &doc.sections {
         if let Some(target_tag) = is_sprite_override(&section.path) {
             let key = section.path[1..].join("/");
-            let max_colors = if target_tag.eq_ignore_ascii_case("16bit") {
+            let max_colors = if target_tag.eq_ignore_ascii_case("16bit")
+                || target_tag.eq_ignore_ascii_case("battle16")
+            {
                 15
             } else if let Ok(c) = Chipset::parse(target_tag) {
                 c.budget().max_colors_per_palette

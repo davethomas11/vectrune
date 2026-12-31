@@ -314,12 +314,24 @@ pub fn run(args: &ArgMatches) -> Result<()> {
 
 fn cmd_check(args: &ArgMatches) -> Result<()> {
     let source = args.get_one::<PathBuf>("source").expect("source required");
-    let doc = crate::rune_parser::load_rune_document_from_path(source)
-        .with_context(|| format!("reading {}", source.display()))?;
-    let project = parse_and_validate(&doc)?;
+    let result = (|| -> Result<_> {
+        let doc = crate::rune_parser::load_rune_document_from_path(source)
+            .with_context(|| format!("reading {}", source.display()))?;
+        parse_and_validate(&doc)
+    })();
+
+    let project = match result {
+        Ok(project) => project,
+        Err(err) => {
+            eprintln!("{err:#}");
+            eprintln!();
+            eprintln!("\x1b[1;31mFAIL\x1b[0m: {}", source.display());
+            std::process::exit(1);
+        }
+    };
 
     let supported: Vec<&str> = project.supported.iter().map(|c| c.id()).collect();
-    println!("Retro check OK: {}", project.name);
+    println!("Retro check: {}", project.name);
     println!("  Supported chipsets : {}", supported.join(", "));
     println!(
         "  Strictest budget   : {}x{}, <= {} colors/palette, <= {} OAM sprites, {} B Work RAM",
@@ -397,6 +409,8 @@ fn cmd_check(args: &ArgMatches) -> Result<()> {
         }
         println!("  Scoped overrides   : {}", overrides.join(", "));
     }
+    println!();
+    println!("\x1b[1;32mOK\x1b[0m");
     Ok(())
 }
 

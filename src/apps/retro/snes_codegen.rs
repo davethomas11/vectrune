@@ -191,6 +191,7 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
+    crate::apps::retro::rpg::emit_rpg_c_tables(&mut hdr, &ir);
     hdr.push_str("#endif /* VECTRUNE_SNES_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing SNES game_data.h")?;
 

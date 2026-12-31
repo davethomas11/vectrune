@@ -10,7 +10,7 @@ use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
 #[path = "vectormetal_graphics.rs"]
 pub mod graphics;
 
-pub(crate) fn compile_web_module(source: &str) -> Result<String> {
+pub fn compile_web_module(source: &str) -> Result<String> {
     ensure!(
         graphics::is_graphics(source),
         "web target requires a VectorMetal graphics program with @Window"

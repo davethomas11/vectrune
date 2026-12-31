@@ -6,7 +6,7 @@ use axum::{Extension, Router};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use tokio::net::TcpListener;
 
-pub(crate) fn frontend_path<'a>(doc: &'a RuneDocument, bind_host: &str) -> Result<&'a str> {
+pub fn frontend_path<'a>(doc: &'a RuneDocument, bind_host: &str) -> Result<&'a str> {
     ensure!(
         bind_host == "0.0.0.0",
         "--lan-invites requires --bind 0.0.0.0"
@@ -26,7 +26,7 @@ pub(crate) fn frontend_path<'a>(doc: &'a RuneDocument, bind_host: &str) -> Resul
     })
 }
 
-pub(crate) fn configure(
+pub fn configure(
     listener: &TcpListener,
     router: Router,
     config: Option<(&str, &str)>,

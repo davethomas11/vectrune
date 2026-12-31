@@ -21,11 +21,15 @@ pub mod cli;
 pub mod core;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod crud_web_fe;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod environment;
 pub mod equality;
 #[cfg(not(all(target_arch = "wasm32", feature = "browser-compiler")))]
 pub mod execution;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod lambda_main;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod lan_invites;
 #[cfg(not(all(target_arch = "wasm32", feature = "browser-compiler")))]
 pub mod memory;
 pub mod object_syntax;
@@ -34,6 +38,7 @@ pub mod packages;
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(not(all(target_arch = "wasm32", feature = "browser-compiler")))]
 pub mod partitions;
+pub mod pixelz;
 pub mod rune_ast;
 pub mod rune_parser;
 #[cfg(not(target_arch = "wasm32"))]

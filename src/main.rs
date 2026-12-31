@@ -1,36 +1,11 @@
 // src/main.rs
 #![cfg(not(target_arch = "wasm32"))]
-mod apps;
-mod arithmetic;
-mod background_jobs;
-mod builtins;
-mod cache;
-mod cli;
-mod core;
-mod crud_web_fe;
-mod environment;
-mod equality;
-mod execution;
-mod lambda_main;
-mod lan_invites;
-mod memory;
-#[allow(dead_code)]
-mod native;
-mod object_syntax;
-mod packages;
-mod partitions;
-mod rune_ast;
-mod rune_parser;
-mod service_supervisor;
-mod source_syntax;
-mod storage;
-mod util;
-mod vectrune;
+use rune_runtime::{apps, background_jobs, cli, environment, lambda_main, lan_invites, storage};
 
-use crate::core::{extract_data_sources, extract_schemas, get_app_type};
-use crate::rune_ast::{RuneDocument, Value};
-use crate::rune_parser::{load_rune_document_from_path, load_rune_document_from_str_with_base};
-use crate::util::{api_doc, json_to_xml, log, set_log_level, LogLevel};
+use rune_runtime::core::{extract_data_sources, extract_schemas, get_app_type};
+use rune_runtime::rune_ast::{RuneDocument, Value};
+use rune_runtime::rune_parser::{load_rune_document_from_path, load_rune_document_from_str_with_base};
+use rune_runtime::util::{api_doc, json_to_xml, log, set_log_level, LogLevel};
 use axum::serve;
 use clap::{Arg, Command};
 use std::convert::TryFrom;
@@ -515,13 +490,13 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
     if let Some(("record", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);
-        crate::util::set_log_stderr();
+        rune_runtime::util::set_log_stderr();
         return cli::record::run(args);
     }
 
     if let Some(("media", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);
-        crate::util::set_log_stderr();
+        rune_runtime::util::set_log_stderr();
         return cli::media::run(args);
     }
 
@@ -531,13 +506,13 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
     if let Some(("ascii", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);
-        crate::util::set_log_stderr();
+        rune_runtime::util::set_log_stderr();
         return cli::ascii::run(args);
     }
 
     if let Some(("audio", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);
-        crate::util::set_log_stderr();
+        rune_runtime::util::set_log_stderr();
         return cli::audio::run(args);
     }
 
@@ -548,7 +523,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
     if let Some(("mcp", args)) = matches.subcommand() {
         // MCP over stdio requires stdout to contain only JSON-RPC messages.
         set_log_level(LogLevel::Error, true);
-        crate::util::set_log_stderr();
+        rune_runtime::util::set_log_stderr();
         return cli::mcp::run(args).await;
     }
 
@@ -562,7 +537,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
     if let Some(("tvos", args)) = matches.subcommand() {
         set_log_level(LogLevel::Error, true);
-        crate::util::set_log_stderr();
+        rune_runtime::util::set_log_stderr();
         return cli::tvos::run(args);
     }
 
@@ -574,7 +549,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
     if let Some((name @ ("doctor" | "check" | "test" | "fmt"), args)) = matches.subcommand() {
         // Runtime logs must not corrupt machine-readable command output.
         set_log_level(LogLevel::Error, true);
-        crate::util::set_log_stderr();
+        rune_runtime::util::set_log_stderr();
         let success = cli::developer::run(name, args).await?;
         if !success {
             process::exit(1);
@@ -648,7 +623,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
     }
 
     if let Some(("repl", _)) = matches.subcommand() {
-        crate::cli::handle_repl().await?;
+        rune_runtime::cli::handle_repl().await?;
         return Ok(());
     }
 
@@ -875,7 +850,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
         // Calculation mode
         if let Some(expr) = calc_expr {
-            if let Err(e) = crate::cli::handle_calculate(&doc, expr) {
+            if let Err(e) = rune_runtime::cli::handle_calculate(&doc, expr) {
                 log(LogLevel::Error, &format!("{}", e));
                 process::exit(1);
             }
@@ -884,7 +859,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
         // Transform mode
         if let Some(spec) = transform_spec {
-            match crate::cli::handle_transform(&doc, spec) {
+            match rune_runtime::cli::handle_transform(&doc, spec) {
                 Ok(new_doc) => {
                     doc.update_from(&new_doc);
                 }
@@ -897,7 +872,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
         // Merge mode
         if let Some(spec) = merge_spec {
-            match crate::cli::handle_merge(&doc, spec) {
+            match rune_runtime::cli::handle_merge(&doc, spec) {
                 Ok(merged_doc) => {
                     doc = merged_doc;
                 }
@@ -950,7 +925,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 output_format == Some("web"),
             )?;
             if output_format == Some("html") {
-                crate::util::set_log_stderr();
+                rune_runtime::util::set_log_stderr();
                 println!("{html}");
             } else {
                 cli::web::serve(doc, None, Some(html), host_override, port_override, None).await?;
@@ -966,9 +941,9 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 script_paths.len() == 1 && script_paths[0] != "-" && !matches.get_flag("watch"),
                 "Retro web preview requires one source file and does not support --watch"
             );
-            let html = crate::apps::retro::web_preview::compile_retro_web_html(&doc, None)?;
+            let html = rune_runtime::apps::retro::web_preview::compile_retro_web_html(&doc, None)?;
             if output_format == Some("html") {
-                crate::util::set_log_stderr();
+                rune_runtime::util::set_log_stderr();
                 println!("{html}");
             } else {
                 cli::web::serve(doc, None, Some(html), host_override, port_override, None).await?;
@@ -1201,7 +1176,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             .is_some_and(|t| t.eq_ignore_ascii_case("pixel"))
         {
             if output_format == Some("html") {
-                crate::util::set_log_stderr();
+                rune_runtime::util::set_log_stderr();
                 println!("{}", apps::pixel::export_html(&doc, shared_runtime).await?);
                 break;
             }
@@ -1227,7 +1202,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             .is_some_and(|t| t.eq_ignore_ascii_case("pixel-3d"))
         {
             if output_format == Some("html") {
-                crate::util::set_log_stderr();
+                rune_runtime::util::set_log_stderr();
                 println!(
                     "{}",
                     if game_bundles {
@@ -1262,12 +1237,12 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
             .is_some_and(|t| t.eq_ignore_ascii_case("sprite2d"))
         {
             if output_format == Some("html") {
-                crate::util::set_log_stderr();
+                rune_runtime::util::set_log_stderr();
                 if let Some(dir) = matches
                     .get_one::<String>("partials-dir")
                     .or_else(|| matches.get_one::<String>("chunks-dir"))
                 {
-                    crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
+                    rune_runtime::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
                 }
                 println!(
                     "{}",
@@ -1288,7 +1263,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 .as_deref()
                 .is_some_and(|kind| kind.eq_ignore_ascii_case("ascii-animator"))
             {
-                crate::util::set_log_stderr();
+                rune_runtime::util::set_log_stderr();
                 println!(
                     "{}",
                     apps::ascii_animator::export_html(&doc, shared_runtime)?
@@ -1320,7 +1295,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                         )?;
                     }
                     if let Some(dir) = partials_dir {
-                        crate::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
+                        rune_runtime::partitions::export_partials(&doc, std::path::Path::new(dir), None)?;
                     }
                     let html = apps::rune_web::export_static_html(
                         &doc,
@@ -1368,7 +1343,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                             .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
                     }
                 };
-                let state = crate::core::AppState {
+                let state = rune_runtime::core::AppState {
                     doc: std::sync::Arc::new(doc.clone()),
                     schemas: std::sync::Arc::new(extract_schemas(&doc)),
                     data_sources: std::sync::Arc::new(extract_data_sources(&doc)),
@@ -1381,7 +1356,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
         if app_type
             .as_ref()
-            .map(|t| crate::apps::app_type_supported(t))
+            .map(|t| rune_runtime::apps::app_type_supported(t))
             .unwrap_or(false)
             && output_format == None
         {
@@ -1426,7 +1401,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
 
             let schemas = std::sync::Arc::new(extract_schemas(&doc));
             let data_sources = std::sync::Arc::new(extract_data_sources(&doc));
-            let job_state = crate::core::AppState {
+            let job_state = rune_runtime::core::AppState {
                 doc: std::sync::Arc::new(doc.clone()),
                 schemas: schemas.clone(),
                 data_sources: data_sources.clone(),
@@ -1464,7 +1439,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 v.eq_ignore_ascii_case("rune-db") || v.eq_ignore_ascii_case("vect-event")
             }) {
                 storage::server::validate(
-                    &crate::core::AppState {
+                    &rune_runtime::core::AppState {
                         doc: std::sync::Arc::new(doc.clone()),
                         schemas: schemas.clone(),
                         data_sources: data_sources.clone(),
@@ -1633,7 +1608,7 @@ async fn run_cli_async(command: Command) -> anyhow::Result<()> {
                 }
                 Some("yaml") => {
                     let yaml_output =
-                        crate::util::yaml::to_string(&doc.to_json()).unwrap_or_else(|err| {
+                        rune_runtime::util::yaml::to_string(&doc.to_json()).unwrap_or_else(|err| {
                             eprintln!("Error converting to YAML: {}", err);
                             process::exit(1);
                         });
@@ -1653,17 +1628,17 @@ fn parse_content(
     path: &str,
     content: &str,
     input_format: Option<&str>,
-) -> anyhow::Result<crate::rune_ast::RuneDocument> {
+) -> anyhow::Result<rune_runtime::rune_ast::RuneDocument> {
     match input_format {
         Some("json") => {
             let json_value: serde_json::Value = serde_json::from_str(content)?;
-            Ok(crate::rune_ast::RuneDocument::from_json(&json_value))
+            Ok(rune_runtime::rune_ast::RuneDocument::from_json(&json_value))
         }
         Some("xml") => {
-            crate::rune_ast::RuneDocument::from_xml(content).map_err(|e| anyhow::anyhow!(e))
+            rune_runtime::rune_ast::RuneDocument::from_xml(content).map_err(|e| anyhow::anyhow!(e))
         }
         Some("yaml") => {
-            crate::rune_ast::RuneDocument::from_yaml(content).map_err(|e| anyhow::anyhow!(e))
+            rune_runtime::rune_ast::RuneDocument::from_yaml(content).map_err(|e| anyhow::anyhow!(e))
         }
         _ => {
             let base_dir = std::env::current_dir()?;
@@ -1970,7 +1945,7 @@ fn apply_cli_params(doc: &mut RuneDocument, params: &serde_json::Map<String, ser
 #[cfg(test)]
 mod cli_params_tests {
     use super::*;
-    use crate::rune_ast::Section;
+    use rune_runtime::rune_ast::Section;
     use std::collections::HashMap;
 
     #[test]

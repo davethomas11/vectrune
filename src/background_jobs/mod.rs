@@ -151,7 +151,7 @@ pub async fn run(prepared: Vec<Prepared>, watcher: Option<&Receiver<()>>) -> Res
     run_with_router(prepared, watcher, |_, router| Ok(router)).await
 }
 
-pub(crate) async fn run_with_router(
+pub async fn run_with_router(
     prepared: Vec<Prepared>,
     watcher: Option<&Receiver<()>>,
     configure: impl Fn(&TcpListener, axum::Router) -> Result<axum::Router>,

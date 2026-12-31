@@ -43,6 +43,7 @@ pub struct NesActorDef {
     pub name: String,
     pub sprite_name: String,
     pub sprite_tile: u8,
+    pub is_16x16: bool,
     pub anim_tiles: [u8; 4],
     pub anim_frame_names: Vec<String>,
     pub anim_len: u8,
@@ -77,6 +78,8 @@ pub struct NesRoomData {
     pub attributes: [u8; 64],
     pub collision: [u8; 960],
     pub spawns: Vec<NesSpawn>,
+    pub offset_x: u8,
+    pub offset_y: u8,
     pub hud_index: i8,
     pub music_index: i8,
 }
@@ -159,6 +162,7 @@ pub struct NesMusicTrack {
 pub struct NesCompiledGame {
     pub name: String,
     pub chr_rom: [u8; 8192],
+    pub tile_flags: [u8; 256],
     pub bg_palettes: [u8; 16],
     pub spr_palettes: [u8; 16],
     pub actors: Vec<NesActorDef>,
@@ -174,6 +178,8 @@ pub struct NesCompiledGame {
     pub gameover_menu: Option<u8>,
     pub victory_menu: Option<u8>,
     pub sprite_tile_map: std::collections::BTreeMap<String, (u8, u8)>,
+    pub sprite_16x16_map: std::collections::BTreeSet<String>,
+    pub rpg: Option<crate::apps::retro::rpg::RetroRpgData>,
 }
 
 /// Quantize a 24-bit `#RRGGBB` color to the nearest safe NTSC NES 2C02 palette byte.
@@ -469,6 +475,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
     // Encode `@Tile/<name>` into BG tiles starting at index 1 (avoiding 0x20..=0x5F font range).
     let mut tile_ids: HashMap<String, u8> = HashMap::new();
     let mut tile_flags: HashMap<String, u8> = HashMap::new();
+    let mut tile_flags_by_id = [COLL_EMPTY; 256];
     let mut tile_pal_slot: HashMap<String, u8> = HashMap::new();
     let mut next_bg_tile: u8 = 1;
     for (tile_name, tile) in &project.assets.tiles {
@@ -500,6 +507,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             flags |= COLL_LADDER;
         }
         tile_flags.insert(tile_name.clone(), flags);
+        tile_flags_by_id[id as usize] = flags;
         let pal_slot = palette_slots.get(&tile.palette).copied().unwrap_or(0);
         tile_pal_slot.insert(tile_name.clone(), pal_slot);
     }
@@ -514,6 +522,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                 && s.path.len() >= 3
                 && s.path.last().is_some_and(|last| {
                     last.eq_ignore_ascii_case("16bit")
+                        || last.eq_ignore_ascii_case("battle16")
                         || last.eq_ignore_ascii_case("8bit")
                         || last.eq_ignore_ascii_case("handheld")
                         || crate::apps::retro::chipset::Chipset::parse(last).is_ok()
@@ -525,6 +534,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
     let base_doc = RuneDocument::new(base_sections);
     let pixel_assets = crate::apps::pixel::assets(&base_doc)?;
     let mut sprite_tile_ids: HashMap<String, u8> = HashMap::new();
+    let mut sprite_is_16x16: HashMap<String, bool> = HashMap::new();
     let mut sprite_pal_slots: HashMap<String, u8> = HashMap::new();
     for section in &doc.sections {
         if section.path.first().map(String::as_str) == Some("Sprite") && section.path.len() >= 2 {
@@ -533,20 +543,80 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             sprite_pal_slots.insert(sname, palette_slots.get(pal).copied().unwrap_or(0));
         }
     }
+    // Prioritize sprites directly referenced by @Actor, @Party, and @Enemy so they get full 16x16 CHR slots first.
+    let mut actor_sprite_priority: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for section in &doc.sections {
+        let head = section.path.first().map(String::as_str);
+        if matches!(head, Some("Actor") | Some("Party") | Some("Enemy")) && section.path.len() == 2 {
+            if let Some(sp) = section_str(section, "sprite") {
+                actor_sprite_priority.insert(sp.to_string());
+            }
+            if let Some(anim) = section_str(section, "animation") {
+                if let Some(frames) = project.assets.animations.get(anim) {
+                    for f in frames.iter().take(4) {
+                        actor_sprite_priority.insert(f.clone());
+                    }
+                }
+            }
+        }
+    }
     let mut next_spr_tile: u8 = 1;
     if let Some(spr_map) = pixel_assets.get("sprites").and_then(Json::as_object) {
-        for (sname, data) in spr_map {
+        let mut ordered_sprites: Vec<(&String, &Json)> = spr_map.iter().collect();
+        ordered_sprites.sort_by_key(|(sname, _)| (!actor_sprite_priority.contains(*sname), (*sname).as_str()));
+        for (sname, data) in ordered_sprites {
+            if next_spr_tile >= 255 {
+                break;
+            }
+            let w = data.get("width").and_then(Json::as_u64).unwrap_or(8) as usize;
+            let h = data.get("height").and_then(Json::as_u64).unwrap_or(8) as usize;
             let pixels_u8: Vec<u8> = data
                 .get("pixels")
                 .and_then(Json::as_array)
                 .map(|arr| arr.iter().map(|v| v.as_u64().unwrap_or(0) as u8).collect())
                 .unwrap_or_default();
-            let id = next_spr_tile;
-            next_spr_tile = next_spr_tile.saturating_add(1);
-            let encoded = encode_nes_tile_2bpp(&pixels_u8[..64.min(pixels_u8.len())]);
-            let offset = 4096 + (id as usize) * 16;
-            chr_rom[offset..offset + 16].copy_from_slice(&encoded);
-            sprite_tile_ids.insert(sname.clone(), id);
+            if w == 16 && h == 16 && pixels_u8.len() >= 256 && next_spr_tile <= 251 && actor_sprite_priority.contains(sname) {
+                let id = next_spr_tile;
+                next_spr_tile = next_spr_tile.saturating_add(4);
+                let quadrants = [(0usize, 0usize), (8, 0), (0, 8), (8, 8)];
+                for (qi, (qx, qy)) in quadrants.iter().enumerate() {
+                    let mut tile8 = [0u8; 64];
+                    for y in 0..8 {
+                        for x in 0..8 {
+                            tile8[y * 8 + x] = pixels_u8[(qy + y) * 16 + (qx + x)];
+                        }
+                    }
+                    let encoded = encode_nes_tile_2bpp(&tile8);
+                    let offset = 4096 + ((id as usize) + qi) * 16;
+                    chr_rom[offset..offset + 16].copy_from_slice(&encoded);
+                }
+                sprite_tile_ids.insert(sname.clone(), id);
+                sprite_is_16x16.insert(sname.clone(), true);
+            } else {
+                let id = next_spr_tile;
+                next_spr_tile = next_spr_tile.saturating_add(1);
+                let tile8: [u8; 64] = if (w > 8 || h > 8) && w > 0 && h > 0 && pixels_u8.len() >= w * h {
+                    let mut ds = [0u8; 64];
+                    for y in 0..8 {
+                        let sy = (y * h) / 8;
+                        for x in 0..8 {
+                            let sx = (x * w) / 8;
+                            ds[y * 8 + x] = pixels_u8[sy * w + sx];
+                        }
+                    }
+                    ds
+                } else {
+                    let mut raw = [0u8; 64];
+                    let n = 64.min(pixels_u8.len());
+                    raw[..n].copy_from_slice(&pixels_u8[..n]);
+                    raw
+                };
+                let encoded = encode_nes_tile_2bpp(&tile8);
+                let offset = 4096 + (id as usize) * 16;
+                chr_rom[offset..offset + 16].copy_from_slice(&encoded);
+                sprite_tile_ids.insert(sname.clone(), id);
+                sprite_is_16x16.insert(sname.clone(), false);
+            }
         }
     }
 
@@ -680,6 +750,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         let aname = section.path[1].clone();
         let sprite = section_str(section, "sprite").unwrap_or_default();
         let sprite_tile = sprite_tile_ids.get(sprite).copied().unwrap_or(1);
+        let is_16x16 = sprite_is_16x16.get(sprite).copied().unwrap_or(false);
         let palette_slot = sprite_pal_slots.get(sprite).copied().unwrap_or(0);
         let behavior = behavior_to_id(section_str(section, "behavior").unwrap_or("custom"));
 
@@ -692,7 +763,12 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                     anim_frame_names = frames.clone();
                     anim_len = frames.len().min(4) as u8;
                     for (fi, fname) in frames.iter().take(4).enumerate() {
-                        anim_tiles[fi] = sprite_tile_ids.get(fname).copied().unwrap_or(sprite_tile);
+                        let f_16 = sprite_is_16x16.get(fname).copied().unwrap_or(false);
+                        anim_tiles[fi] = if f_16 == is_16x16 {
+                            sprite_tile_ids.get(fname).copied().unwrap_or(sprite_tile)
+                        } else {
+                            sprite_tile
+                        };
                     }
                 }
             }
@@ -723,6 +799,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             name: aname,
             sprite_name: sprite.to_string(),
             sprite_tile,
+            is_16x16,
             anim_tiles,
             anim_frame_names,
             anim_len,
@@ -769,16 +846,35 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         let mut collision = [COLL_EMPTY; 960];
         let mut spawns = Vec::new();
 
-        // Bottom-align rooms shorter than 28 rows so platformer floors sit cleanly in the viewport.
+        // Center smaller RPG rooms inside the 32x28 playfield (below the 2-row HUD);
+        // bottom-align platformer rooms so floors sit cleanly at the bottom of the viewport.
         let rows_count = grid.len().min(28);
-        let y_offset = 28usize.saturating_sub(rows_count);
+        let max_cols = grid
+            .iter()
+            .take(28)
+            .map(|rv| json_value(rv).as_str().unwrap_or("").chars().count())
+            .max()
+            .unwrap_or(0)
+            .min(32);
+        let (x_offset, y_offset) = if project.rpg.is_some() {
+            let xo = (32usize.saturating_sub(max_cols) / 2) & !1;
+            let yo = 2 + ((28usize.saturating_sub(rows_count) / 2) & !1);
+            (xo, yo.min(30usize.saturating_sub(rows_count)))
+        } else {
+            (0usize, 28usize.saturating_sub(rows_count))
+        };
 
+        let mut spawn_cells: Vec<(usize, usize)> = Vec::new();
         for (r_idx, row_val) in grid.iter().take(28).enumerate() {
             let row_json = json_value(row_val);
             let row = row_json.as_str().unwrap_or("");
             let ty = y_offset + r_idx;
-            for (tx, ch) in row.chars().take(32).enumerate() {
-                if ch == '.' || ch == ' ' {
+            if ty >= 30 {
+                continue;
+            }
+            for (c_idx, ch) in row.chars().take(32).enumerate() {
+                let tx = x_offset + c_idx;
+                if tx >= 32 || ch == '.' || ch == ' ' {
                     continue;
                 }
                 let sym = ch.to_string();
@@ -799,6 +895,26 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                         x: (tx * 8) as u8,
                         y: (ty * 8) as u8,
                     });
+                    spawn_cells.push((tx, ty));
+                }
+            }
+        }
+        // Backfill non-solid floor tiles under spawned actors so moving/collecting doesn't leave blank spots.
+        for (tx, ty) in spawn_cells {
+            let cell = ty * 32 + tx;
+            if nametable[cell] != 0 {
+                continue;
+            }
+            for (dx, dy) in [(-1i32, 0), (1, 0), (0, -1), (0, 1)] {
+                let nx = tx as i32 + dx;
+                let ny = ty as i32 + dy;
+                if nx >= 0 && nx < 32 && ny >= 0 && ny < 30 {
+                    let ni = ny as usize * 32 + nx as usize;
+                    if nametable[ni] > 0 && (collision[ni] & COLL_SOLID) == 0 {
+                        nametable[cell] = nametable[ni];
+                        collision[cell] = collision[ni];
+                        break;
+                    }
                 }
             }
         }
@@ -817,6 +933,8 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             attributes,
             collision,
             spawns,
+            offset_x: x_offset as u8,
+            offset_y: y_offset as u8,
             hud_index,
             music_index,
         });
@@ -1045,10 +1163,15 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             (name.clone(), (tid, pal))
         })
         .collect();
+    let sprite_16x16_map = sprite_is_16x16
+        .into_iter()
+        .filter_map(|(k, v)| if v { Some(k) } else { None })
+        .collect();
 
     Ok(NesCompiledGame {
         name: project.name,
         chr_rom,
+        tile_flags: tile_flags_by_id,
         bg_palettes,
         spr_palettes,
         actors,
@@ -1064,6 +1187,8 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         gameover_menu,
         victory_menu,
         sprite_tile_map,
+        sprite_16x16_map,
+        rpg: project.rpg,
     })
 }
 

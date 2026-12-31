@@ -2,7 +2,7 @@
 # Yak Boy: The Next Frontier — 90s Top-Down Retro RPG (Act I)
 # Licensed under examples/games/LICENSE.txt.
 
-import "art.rune"
+import "art.pixelz"
 import "music.rune"
 import "rpg.rune"
 import "world.rune"
@@ -56,6 +56,7 @@ hud_mode = window
 
 @Target/16bit
 parallax = false
+sprite_multiplex = true
 
 @Target/genesis
 resolution = 320x224
@@ -75,7 +76,28 @@ camera = follow_player
 @WebCabinet
 a = "Action"
 b = "Back"
-select = "Jobs"
+select = "Pause"
+start = "Menu"
+power_button = true
+cartridge = true
+cartridge_shelf = true
+cartridge_unbox = true
+cartridge_glitch = 70
+cartridge_art = "assets/yak_boy_cart.jpg"
+cartridge_art_wide = "assets/yak_boy_cart_wide.jpg"
+side_art_left = "assets/yak_boy_side_left.jpg"
+side_art_right = "assets/yak_boy_side_right.jpg"
+
+@BoxArt
+tagline = "4 LOST FLOPPIES. 12 MIXTAPE JOBS. ZERO CHILL."
+blurb = "Mega-Clean Corp sanitized Yak Boy's gloriously messy 1996 South Vancouver room and swiped the 4 Lost Floppies of YakBoy 1-4! Rally Gordy, Mina & Dex across Greater Vancouver, Canada, and the CRT Sky-World!"
+players = "1 PLAYER • BATTERY BACKUP"
+rating = "K-A"
+features:
+    "Active ATB battles + 12 Mixtape Jobs!"
+    "South Van, Greater Van, Canada & Toronto Metro!"
+    "Job-geared 90s shops, Cobra Geese & Yeti DJ!"
+    "Swap 8-bit NES, Game Boy & 16-bit SNES live!"
 
 @Scene/main
 start = title

@@ -667,10 +667,40 @@ mod tests {
         .unwrap();
         let project = parse_and_validate(&doc).unwrap();
         let rpg = project.rpg.as_ref().expect("expected RetroRpgData");
-        assert_eq!(rpg.jobs.len(), 10);
+        assert_eq!(rpg.jobs.len(), 12);
         assert_eq!(rpg.party.len(), 4);
-        assert_eq!(project.rooms.len(), 9);
+        assert_eq!(project.rooms.len(), 18);
+        assert!(project.rooms.contains_key("south_vancouver"));
+        assert!(project.rooms.contains_key("greater_vancouver"));
+        assert!(project.rooms.contains_key("canada_overworld"));
+        assert!(project.rooms.contains_key("kamloops"));
+        assert!(project.rooms.contains_key("shuswap_lake"));
+        assert!(project.rooms.contains_key("greater_toronto"));
+        assert!(project.rooms.contains_key("toronto_ice_vault"));
+        assert!(project.rooms.contains_key("rockies_cavern"));
         assert!(rpg.encounters.contains_key("roomba_boss_fight"));
+        assert!(rpg.adventures.len() == 4);
+        assert!(rpg.scene_arts.contains_key("join_gordy"));
+        assert!(rpg.scene_arts.contains_key("boss_roomba"));
+
+        // Verify native NES & SNES C/ROM codegen compiles the full RPG project and emits RPG ROM tables!
+        let nes_ir = crate::apps::retro::nes_assets::compile_nes_game(&doc).unwrap();
+        let tmp_nes = tempfile::tempdir().unwrap();
+        crate::apps::retro::nes_codegen::emit_nes_c_project(&nes_ir, tmp_nes.path()).unwrap();
+        let nes_hdr = std::fs::read_to_string(tmp_nes.path().join("game_data.h")).unwrap();
+        assert!(nes_hdr.contains("#define RETRO_HAS_RPG 1"));
+        assert!(nes_hdr.contains("RETRO_RPG_PARTY"));
+        assert!(nes_hdr.contains("RETRO_RPG_JOBS"));
+        assert!(nes_hdr.contains("RETRO_RPG_ENEMIES"));
+        assert!(nes_hdr.contains("RETRO_RPG_WARPS"));
+        assert!(nes_hdr.contains("RETRO_RPG_DIALOGS"));
+
+        let tmp_snes = tempfile::tempdir().unwrap();
+        crate::apps::retro::snes_codegen::emit_snes_c_project(&doc, tmp_snes.path()).unwrap();
+        let snes_hdr = std::fs::read_to_string(tmp_snes.path().join("game_data.h")).unwrap();
+        assert!(snes_hdr.contains("#define RETRO_HAS_RPG 1"));
+        assert!(snes_hdr.contains("RETRO_RPG_WARPS"));
+        assert!(snes_hdr.contains("RETRO_RPG_ENEMIES"));
         assert!(rpg.encounters.contains_key("mall_cop_fight"));
         assert!(rpg.encounters.contains_key("hoa_dozer_fight"));
         assert!(rpg.encounters.contains_key("vance_final_fight"));
@@ -693,6 +723,15 @@ mod tests {
         assert!(html.contains("rpgRenderCutscene"));
         assert!(html.contains("\"messy_room\""));
         assert!(html.contains("\"trouble_descends\""));
+        assert!(html.contains("id=\"btn-power\""));
+        assert!(html.contains("id=\"cart-bay\""));
+        assert!(html.contains("drag-hand-ghost"));
+        assert!(html.contains("Cartridges"));
+        assert!(html.contains("data:image/jpeg;base64,"));
+        assert!(
+            html.contains("selectMusic(RETRO_GAME.menu.music,!0)")
+                || html.contains("selectMusic(RETRO_GAME.menu.music, true)")
+        );
         assert!(html.contains("\"THE NEXT FRONTIER\""));
         assert!(html.contains("\"LOAD\""));
         assert!(html.contains("YAK BOY"));
