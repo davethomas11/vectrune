@@ -5,7 +5,8 @@
 
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::{
-    gbdk_codegen, genesis_codegen, nes_codegen, parse_and_validate, snes_codegen, tier1_codegen,
+    gbdk_codegen, genesis_codegen, nes_codegen, parse_and_validate, pce_codegen, snes_codegen,
+    tier1_codegen,
     tier3_codegen, toolchain, web_emu, web_preview,
 };
 use crate::rune_ast::{RuneDocument, Value};
@@ -221,7 +222,8 @@ fn compile_rom_for_chipset(
         }
         Chipset::Snes => snes_codegen::build_snes_rom(doc, tc, out_rom, None),
         Chipset::Genesis => genesis_codegen::build_genesis_rom(doc, tc, out_rom, None),
-        Chipset::C64 | Chipset::Pce | Chipset::Atari7800 | Chipset::Atari800 => {
+        Chipset::Pce => pce_codegen::build_pce_rom(doc, tc, out_rom, None),
+        Chipset::C64 | Chipset::Atari7800 | Chipset::Atari800 => {
             tier1_codegen::build_tier1_rom(doc, chipset, tc, out_rom, None)
         }
         Chipset::Gba | Chipset::Neogeo | Chipset::Amiga => {

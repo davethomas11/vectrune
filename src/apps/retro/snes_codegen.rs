@@ -1,10 +1,10 @@
 //! Phase 4: Super Nintendo (SNES) 15-bit BGR555 palette encoder, 4bpp planar
-//! tile encoder, and PVSnesLib C codegen.
+//! tile encoder, BRR square-wave sample generator, and PVSnesLib C codegen.
 
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::nes_assets::{
-    compile_nes_game, NesCompiledGame, NesRuleAction, BEHAV_COLLECTIBLE, BEHAV_PATROL,
-    BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
+    compile_nes_game, NesCompiledGame, NesRuleAction, BEHAV_PLATFORMER_PLAYER,
+    BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
 };
 use crate::apps::retro::parse_and_validate;
 use crate::apps::retro::toolchain::DetectedToolchain;
@@ -25,6 +25,17 @@ pub fn rgb_to_snes_color(rgb: u32) -> u16 {
     let b = ((rgb & 0xFF) >> 3) as u16;
     (b << 10) | (g << 5) | r
 }
+
+const NES_PALETTE_RGB: [u32; 64] = [
+    0x666666, 0x002A88, 0x1412A7, 0x3B00A4, 0x5C007E, 0x6E0040, 0x6C0600, 0x561D00,
+    0x333500, 0x0B4800, 0x005200, 0x004F08, 0x00404D, 0x000000, 0x000000, 0x000000,
+    0xADADAD, 0x155FD9, 0x4240FF, 0x7527FE, 0xA01ACC, 0xB71E7B, 0xB53120, 0x994E00,
+    0x6B6D00, 0x388700, 0x0C9300, 0x008F32, 0x007C8D, 0x000000, 0x000000, 0x000000,
+    0xFFFEFF, 0x64B0FF, 0x9290FF, 0xC676FF, 0xF36AFF, 0xFE6ECC, 0xFE8170, 0xEA9E22,
+    0xBCBE00, 0x88D800, 0x5CE430, 0x45E082, 0x48CDDE, 0x4F4F4F, 0x000000, 0x000000,
+    0xFFFEFF, 0xC0DFFF, 0xD3D2FF, 0xE8C8FF, 0xFBC2FF, 0xFEC4EA, 0xFECCC5, 0xF7D8A5,
+    0xE4E594, 0xCFEF96, 0xBDF4AB, 0xB3F3CC, 0xB5EBF2, 0xB8B8B8, 0x000000, 0x000000,
+];
 
 /// Encode 64 4-bit pixel indices (8x8 row-major, values `0..=15`) into a 32-byte
 /// SNES Mode 1 4bpp planar tile:
@@ -74,6 +85,26 @@ fn nes_2bpp_to_snes_4bpp(tile_2bpp: &[u8]) -> [u8; 32] {
     encode_snes_tile_4bpp(&pixels)
 }
 
+/// Generate a raw SNES SPC700 BRR square-wave sample (9 bytes per 16-sample block).
+fn generate_brr_square(period_samples: usize, num_blocks: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(num_blocks * 9);
+    let half = (period_samples / 2).max(1);
+    let mut sample_idx = 0usize;
+    for b in 0..num_blocks {
+        // Shift=12 (0xC0), filter=0, loop=0, end=1 on final block.
+        let header: u8 = if b + 1 == num_blocks { 0xC1 } else { 0xC0 };
+        out.push(header);
+        for _ in 0..8 {
+            let s0: u8 = if (sample_idx % period_samples) < half { 0x06 } else { 0x0A };
+            sample_idx += 1;
+            let s1: u8 = if (sample_idx % period_samples) < half { 0x06 } else { 0x0A };
+            sample_idx += 1;
+            out.push((s0 << 4) | s1);
+        }
+    }
+    out
+}
+
 fn c_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
@@ -105,89 +136,238 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
         "{} does not list `snes` in @App supported",
         project.name
     );
-    // Compile via shared retro IR (uses SNES-safe 8x8 tile & room representation).
-    let ir: NesCompiledGame = compile_nes_game(doc)?;
+    let mut ir: NesCompiledGame = compile_nes_game(doc)?;
 
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     fs::write(dir.join("retro_hal_snes.c"), RETRO_HAL_SNES_C)
         .context("writing retro_hal_snes.c")?;
 
-    let mut bg_tiles_bytes = Vec::with_capacity(32 * 32);
-    for t in 0..32usize {
+    // 128 BG tiles (tiles 0..31 room art + 0x20..0x5F ASCII font)
+    let bg_tile_count: usize = 128;
+    let mut max_spr_tile: usize = 32;
+    for a in &ir.actors {
+        let end = (a.sprite_tile as usize) + if a.is_16x16 { 4 } else { 1 };
+        if end > max_spr_tile {
+            max_spr_tile = end;
+        }
+    }
+    for &(tid, _) in ir.sprite_tile_map.values() {
+        let end = (tid as usize) + 4;
+        if end > max_spr_tile {
+            max_spr_tile = end;
+        }
+    }
+    let spr_tile_count = max_spr_tile.min(128);
+
+    let mut bg_tiles_bytes = Vec::with_capacity(bg_tile_count * 32);
+    for t in 0..bg_tile_count {
         bg_tiles_bytes.extend_from_slice(&nes_2bpp_to_snes_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
     }
-    let mut spr_tiles_bytes = Vec::with_capacity(32 * 32);
-    for t in 0..32usize {
+    let mut spr_tiles_bytes = Vec::with_capacity(spr_tile_count * 32);
+    for t in 0..spr_tile_count {
         let base = 4096 + t * 16;
         spr_tiles_bytes.extend_from_slice(&nes_2bpp_to_snes_4bpp(&ir.chr_rom[base..base + 16]));
     }
 
-    let pal0: [u16; 16] = [
-        rgb_to_snes_color(0x0F0F1B),
-        rgb_to_snes_color(0x3B5DC9),
-        rgb_to_snes_color(0x73EFF7),
-        rgb_to_snes_color(0xF4F4F4),
-        rgb_to_snes_color(0xFFCD75),
-        rgb_to_snes_color(0xB13E53),
-        0, 0, 0, 0, 0, 0, 0, 0, 0,
-        rgb_to_snes_color(0xFFFFFF),
-    ];
+    let mut bg_pal = [0u16; 16];
+    let mut spr_pal = [0u16; 16];
+    for i in 0..4 {
+        bg_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(ir.bg_palettes[i] & 0x3F) as usize]);
+        spr_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(ir.spr_palettes[i] & 0x3F) as usize]);
+    }
+    bg_pal[15] = rgb_to_snes_color(0xFFFFFF);
+    spr_pal[15] = rgb_to_snes_color(0xFFFFFF);
 
-    let mut hdr = String::with_capacity(32 * 1024);
+    let brr0 = generate_brr_square(16, 28);
+    let brr1 = generate_brr_square(14, 28);
+    let brr2 = generate_brr_square(12, 28);
+    let brr3 = generate_brr_square(10, 28);
+
+    let mut hdr = String::with_capacity(64 * 1024);
     let _ = writeln!(hdr, "/* Auto-generated by Vectrune Retro (SNES / PVSnesLib) for {} */", ir.name);
     hdr.push_str("#ifndef VECTRUNE_SNES_GAME_DATA_H\n#define VECTRUNE_SNES_GAME_DATA_H\n\n#include <snes.h>\n\n");
 
-    hdr.push_str("static const u16 RETRO_SNES_PAL0[16] = {");
-    for c in pal0 {
+    hdr.push_str("static const u16 RETRO_SNES_BG_PAL[16] = {");
+    for c in bg_pal {
+        let _ = write!(hdr, " 0x{c:04X},");
+    }
+    hdr.push_str(" };\nstatic const u16 RETRO_SNES_SPR_PAL[16] = {");
+    for c in spr_pal {
         let _ = write!(hdr, " 0x{c:04X},");
     }
     hdr.push_str(" };\n\n");
 
-    hdr.push_str("static const u8 RETRO_SNES_BG_TILES[32 * 32] = {");
+    let _ = writeln!(hdr, "static const u8 RETRO_SNES_BG_TILES[{} * 32] = {{", bg_tile_count);
     write_u8_array(&mut hdr, &bg_tiles_bytes);
-    hdr.push_str("};\n\nstatic const u8 RETRO_SNES_SPR_TILES[32 * 32] = {");
+    let _ = writeln!(hdr, "}};\nstatic const u8 RETRO_SNES_SPR_TILES[{} * 32] = {{", spr_tile_count);
     write_u8_array(&mut hdr, &spr_tiles_bytes);
     hdr.push_str("};\n\n");
 
-    hdr.push_str("typedef struct { u8 sprite_tile; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; } RetroActorDef;\n");
+    for (idx, brr) in [&brr0, &brr1, &brr2, &brr3].iter().enumerate() {
+        let _ = writeln!(hdr, "static const u8 RETRO_SNES_BRR_{idx}[{}] = {{", brr.len());
+        write_u8_array(&mut hdr, brr);
+        hdr.push_str("};\n");
+    }
+    hdr.push('\n');
+
+    hdr.push_str("static const u8 RETRO_TILE_FLAGS[128] = {");
+    write_u8_array(&mut hdr, &ir.tile_flags[..128]);
+    hdr.push_str("};\n\n");
+
+    hdr.push_str("typedef struct { u8 sprite_tile; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; u8 is_16x16; } RetroActorDef;\n");
     let actor_count = ir.actors.len().max(1);
     let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
     for a in &ir.actors {
+        let stile = if (a.sprite_tile as usize) < spr_tile_count { a.sprite_tile } else { 1 };
+        let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
         let _ = writeln!(
             hdr,
-            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
-            a.sprite_tile, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp, a.name
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            stile,
+            a.palette_slot,
+            a.behavior,
+            a.hitbox_w,
+            a.hitbox_h,
+            a.speed,
+            a.gravity,
+            a.jump,
+            a.hp,
+            is16,
+            a.name
         );
     }
     if ir.actors.is_empty() {
-        hdr.push_str("    { 1, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
+        hdr.push_str("    { 1, 0, 0, 8, 8, 2, 1, 5, 3, 0 },\n");
     }
     hdr.push_str("};\n\n");
 
-    let room0 = &ir.rooms[0];
-    hdr.push_str("static const u8 RETRO_ROOM_0_NT[960] = {");
-    write_u8_array(&mut hdr, &room0.nametable);
-    hdr.push_str("};\nstatic const u8 RETRO_ROOM_0_COLL[960] = {");
-    write_u8_array(&mut hdr, &room0.collision);
-    hdr.push_str("};\n");
-    hdr.push_str("typedef struct { u8 actor_def; u8 x; u8 y; } RetroSpawn;\n");
-    let _ = writeln!(hdr, "#define RETRO_ROOM_0_SPAWN_COUNT {}", room0.spawns.len());
-    let spawn_len = room0.spawns.len().max(1);
-    let _ = writeln!(hdr, "static const RetroSpawn RETRO_ROOM_0_SPAWNS[{spawn_len}] = {{");
-    for sp in &room0.spawns {
-        let _ = writeln!(hdr, "    {{ {}, {}, {} }},", sp.actor_index, sp.x, sp.y);
+    // RLE-compressed rooms
+    let room_count = ir.rooms.len().max(1);
+    let _ = writeln!(hdr, "#define RETRO_ROOM_COUNT {room_count}");
+    hdr.push_str("typedef struct { u8 actor_def; u8 tx; u8 ty; } RetroSpawn;\n");
+    for (ri, rm) in ir.rooms.iter_mut().enumerate() {
+        let mut rle = Vec::with_capacity(256);
+        let mut i = 0usize;
+        while i < rm.full_tiles.len() {
+            let raw = rm.full_tiles[i];
+            let val = if raw < 128 { raw } else { 0 };
+            let mut run = 1u8;
+            while i + (run as usize) < rm.full_tiles.len() && run < 255 {
+                let nxt = rm.full_tiles[i + (run as usize)];
+                if (if nxt < 128 { nxt } else { 0 }) != val {
+                    break;
+                }
+                run += 1;
+            }
+            rle.push(run);
+            rle.push(val);
+            i += run as usize;
+        }
+        rle.push(0);
+        let _ = writeln!(hdr, "static const u8 RETRO_ROOM_{ri}_MAP[{}] = {{", rle.len());
+        write_u8_array(&mut hdr, &rle);
+        hdr.push_str("};\n");
+
+        let sp_len = rm.full_spawns.len().max(1);
+        let _ = writeln!(hdr, "#define RETRO_ROOM_{ri}_SPAWN_COUNT {}", rm.full_spawns.len());
+        let _ = writeln!(hdr, "static const RetroSpawn RETRO_ROOM_{ri}_SPAWNS[{sp_len}] = {{");
+        if rm.full_spawns.is_empty() {
+            hdr.push_str("    { 0, 2, 2 },\n");
+        } else {
+            for &(aid, stx, sty) in &rm.full_spawns {
+                let _ = writeln!(hdr, "    {{ {aid}, {stx}, {sty} }},");
+            }
+        }
+        hdr.push_str("};\n");
+        rm.offset_x = 0;
+        rm.offset_y = 0;
     }
-    if room0.spawns.is_empty() {
-        hdr.push_str("    { 0, 0, 0 },\n");
+    hdr.push_str("static const u8 RETRO_ROOM_W[RETRO_ROOM_COUNT] = { ");
+    for rm in &ir.rooms {
+        let _ = write!(hdr, "{}, ", rm.full_w);
+    }
+    hdr.push_str("};\nstatic const u8 RETRO_ROOM_H[RETRO_ROOM_COUNT] = { ");
+    for rm in &ir.rooms {
+        let _ = write!(hdr, "{}, ", rm.full_h);
+    }
+    hdr.push_str("};\nstatic const u8 * const RETRO_ROOM_MAPS[RETRO_ROOM_COUNT] = { ");
+    for ri in 0..room_count {
+        let _ = write!(hdr, "RETRO_ROOM_{ri}_MAP, ");
+    }
+    hdr.push_str("};\nstatic const RetroSpawn * const RETRO_ROOM_SPAWNS[RETRO_ROOM_COUNT] = { ");
+    for ri in 0..room_count {
+        let _ = write!(hdr, "RETRO_ROOM_{ri}_SPAWNS, ");
+    }
+    hdr.push_str("};\nstatic const u8 RETRO_ROOM_SPAWN_COUNTS[RETRO_ROOM_COUNT] = { ");
+    for ri in 0..room_count {
+        let _ = write!(hdr, "RETRO_ROOM_{ri}_SPAWN_COUNT, ");
+    }
+    hdr.push_str("};\nstatic const s8 RETRO_ROOM_MUSIC[RETRO_ROOM_COUNT] = { ");
+    for rm in &ir.rooms {
+        let _ = write!(hdr, "{}, ", rm.music_index);
     }
     hdr.push_str("};\n\n");
 
-    let (title, subtitle) = if let Some(m) = ir.menus.first() {
-        (c_escape(&m.title), c_escape(&m.subtitle))
+    // Music tracks (lead note streams: [pitch_bucket_1_to_4_or_0_rest, frames])
+    let song_count = ir.music.len();
+    let (title, subtitle, title_music) = if let Some(m) = ir.menus.first() {
+        (c_escape(&m.title), c_escape(&m.subtitle), m.music_index)
     } else {
-        (c_escape(&ir.name), "PRESS START".to_string())
+        (c_escape(&ir.name), "PRESS START".to_string(), -1)
     };
+    let _ = writeln!(hdr, "#define RETRO_MUSIC_COUNT {song_count}");
+    let _ = writeln!(hdr, "#define RETRO_TITLE_MUSIC_INDEX {title_music}");
+    for (si, song) in ir.music.iter().enumerate() {
+        let lead_bytes = (song.lead.len() * 2).max(2);
+        let _ = writeln!(hdr, "static const u8 RETRO_SONG_{si}_LEAD[{lead_bytes}] = {{");
+        if song.lead.is_empty() {
+            hdr.push_str("\n    0, 30,\n");
+        } else {
+            let mut stream = Vec::with_capacity(song.lead.len() * 2);
+            for n in &song.lead {
+                let bucket: u8 = if n.freq_hz == 0 {
+                    0
+                } else if n.freq_hz < 300 {
+                    1
+                } else if n.freq_hz < 420 {
+                    2
+                } else if n.freq_hz < 560 {
+                    3
+                } else {
+                    4
+                };
+                stream.push(bucket);
+                stream.push(n.frames.max(2));
+            }
+            write_u8_array(&mut hdr, &stream);
+        }
+        hdr.push_str("};\n");
+    }
+    let arr_len = song_count.max(1);
+    let _ = writeln!(hdr, "static const u8 * const RETRO_MUSIC_LEAD[{arr_len}] = {{");
+    for si in 0..song_count {
+        let _ = write!(hdr, " RETRO_SONG_{si}_LEAD,");
+    }
+    if song_count == 0 {
+        hdr.push_str(" 0,");
+    }
+    let _ = writeln!(hdr, " }};\nstatic const u16 RETRO_MUSIC_LEAD_LEN[{arr_len}] = {{");
+    for song in &ir.music {
+        let _ = write!(hdr, " {},", song.lead.len() * 2);
+    }
+    if song_count == 0 {
+        hdr.push_str(" 0,");
+    }
+    let _ = writeln!(hdr, " }};\nstatic const u8 RETRO_MUSIC_LOOPS[{arr_len}] = {{");
+    for song in &ir.music {
+        let _ = write!(hdr, " {},", if song.loop_track { 1 } else { 0 });
+    }
+    if song_count == 0 {
+        hdr.push_str(" 0,");
+    }
+    hdr.push_str(" };\n\n");
+
     let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
@@ -207,7 +387,7 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
                 NesRuleAction::DamagePlayer(n) => {
                     let _ = writeln!(
                         body,
-                        "                if (invuln == 0) {{ player_hp = (player_hp > {n}) ? (u8)(player_hp - {n}) : 0; invuln = 45; }}"
+                        "                if (invuln == 0) {{ player_hp = (player_hp > {n}) ? (u8)(player_hp - {n}) : 0; invuln = 45; retro_snes_beep(); }}"
                     );
                 }
                 NesRuleAction::DestroyOther => {
@@ -217,18 +397,29 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
                     body.push_str("                entities[i].vy = -5;\n");
                 }
                 NesRuleAction::HealPlayer(n) => {
-                    let _ = writeln!(body, "                if (player_hp < 9) player_hp += {n};");
+                    let _ = writeln!(body, "                if (player_hp < 99) player_hp += {n};");
                 }
                 NesRuleAction::Respawn => {
                     body.push_str("                entities[i].x = spawn_x; entities[i].y = spawn_y; entities[i].vy = 0;\n");
                 }
-                NesRuleAction::PlaySfx(_) | NesRuleAction::GotoRoom(_) | NesRuleAction::NextLevel => {}
+                NesRuleAction::PlaySfx(_) => {
+                    body.push_str("                retro_snes_beep();\n");
+                }
+                NesRuleAction::GotoRoom(_) | NesRuleAction::NextLevel => {}
             }
         }
         if rule.target_is_hazard {
-            let _ = writeln!(rules_hazard_c, "            if (entities[i].def == {}) {{\n{}            }}", rule.subject_actor, body);
+            let _ = writeln!(
+                rules_hazard_c,
+                "            if (entities[i].def == {}) {{\n{}            }}",
+                rule.subject_actor, body
+            );
         } else {
-            let _ = writeln!(rules_actor_c, "            if (entities[i].def == {} && entities[j].def == {}) {{\n{}            }}", rule.subject_actor, rule.target_id, body);
+            let _ = writeln!(
+                rules_actor_c,
+                "            if (entities[i].def == {} && entities[j].def == {}) {{\n{}            }}",
+                rule.subject_actor, rule.target_id, body
+            );
         }
     }
 
@@ -243,59 +434,274 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
 #define COLL_HAZARD  0x{coll_hazard:02X}
 #define BEHAV_PLATFORMER_PLAYER {behav_plat}
 #define BEHAV_TOPDOWN_PLAYER    {behav_top}
-#define BEHAV_COLLECTIBLE       {behav_col}
-#define BEHAV_PATROL            {behav_pat}
 
 typedef struct {{ u8 active; u8 def; s16 x; s16 y; s8 vx; s8 vy; u8 grounded; }} Entity;
 static Entity entities[MAX_ENTITIES];
-static u8 in_menu = RETRO_START_IS_MENU;
-static u8 player_hp = 3;
-static s16 spawn_x = 16, spawn_y = 160;
+static u8 room_tiles[1024];
+static u8 room_w = 20;
+static u8 room_h = 18;
+static u8 current_room = 0;
+static u8 room_off_x = 0;
+static u8 room_off_y = 0;
+static u8 game_mode = RETRO_START_IS_MENU ? 0 : 2; /* 0=title, 1=cutscene, 2=room */
+static u8 cutscene_idx = 0;
+static u8 player_hp = 58;
+static u8 player_lv = 1;
+static u16 player_gold = 30;
+static s16 spawn_x = 16, spawn_y = 16;
 static u8 invuln = 0;
 static u16 score = 0, prev_pad = 0;
+static s8 active_music = -2;
 
-static u8 tile_flags_at(s16 px, s16 py) {{
-    s16 tx = px >> 3, ty = py >> 3;
-    if (tx < 0 || tx >= 32 || ty < 0 || ty >= 28) return COLL_SOLID;
-    return RETRO_ROOM_0_COLL[(ty << 5) + tx];
+static void select_music(s8 idx) {{
+    if (idx == active_music) return;
+    active_music = idx;
+    if (idx >= 0 && idx < RETRO_MUSIC_COUNT) {{
+        u8 ui = (u8)idx;
+        retro_snes_music_start(
+            RETRO_MUSIC_LEAD[ui],
+            RETRO_MUSIC_LEAD_LEN[ui],
+            RETRO_MUSIC_LOOPS[ui]
+        );
+    }} else {{
+        retro_snes_music_start(0, 0, 0);
+    }}
 }}
 
-static void load_room_0(void) {{
-    u8 i;
-    in_menu = 0;
-    for (i = 0; i < MAX_ENTITIES; ++i) entities[i].active = 0;
-    for (i = 0; i < RETRO_ROOM_0_SPAWN_COUNT && i < MAX_ENTITIES; ++i) {{
-        u8 d = RETRO_ROOM_0_SPAWNS[i].actor_def;
-        entities[i].active = 1; entities[i].def = d;
-        entities[i].x = RETRO_ROOM_0_SPAWNS[i].x; entities[i].y = RETRO_ROOM_0_SPAWNS[i].y;
-        entities[i].vx = (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PATROL) ? 1 : 0;
-        entities[i].vy = 0; entities[i].grounded = 0;
-        if (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PLATFORMER_PLAYER || RETRO_ACTOR_DEFS[d].behavior == BEHAV_TOPDOWN_PLAYER) {{
-            spawn_x = entities[i].x; spawn_y = entities[i].y; player_hp = RETRO_ACTOR_DEFS[d].hp;
+static void rle_unpack(const u8 *src, u8 *dst, u16 max_out) {{
+    u16 out = 0;
+    while (out < max_out) {{
+        u8 run = *src++;
+        if (run == 0) break;
+        {{
+            u8 val = *src++;
+            while (run-- && out < max_out) {{
+                dst[out++] = val;
+            }}
         }}
+    }}
+    while (out < max_out) dst[out++] = 0;
+}}
+
+static u8 tile_flags_at(s16 px, s16 py) {{
+    s16 tx = px >> 3;
+    s16 ty = py >> 3;
+    u8 t;
+    if (tx < 0 || tx >= room_w || ty < 0 || ty >= room_h) return COLL_SOLID;
+    t = room_tiles[(u16)ty * (u16)room_w + (u16)tx];
+    return (t < 128) ? RETRO_TILE_FLAGS[t] : 0;
+}}
+
+static void draw_sprite_entry(s16 sx, s16 sy, u8 tile, u8 pal, u8 is16) {{
+    if (is16) {{
+        retro_snes_oam_sprite(sx, sy, tile, pal);
+        retro_snes_oam_sprite(sx + 8, sy, (u16)(tile + 1), pal);
+        retro_snes_oam_sprite(sx, sy + 8, (u16)(tile + 2), pal);
+        retro_snes_oam_sprite(sx + 8, sy + 8, (u16)(tile + 3), pal);
+    }} else {{
+        retro_snes_oam_sprite(sx, sy, tile, pal);
+    }}
+}}
+
+static void draw_hud(void) {{
+    retro_snes_print(1, 1, "HP:");
+    retro_snes_print_u16(4, 1, player_hp, 3);
+    retro_snes_print(9, 1, "LV:");
+    retro_snes_print_u16(12, 1, player_lv, 2);
+    retro_snes_print(16, 1, "G:");
+    retro_snes_print_u16(18, 1, player_gold, 4);
+    retro_snes_print(24, 1, "SC:");
+    retro_snes_print_u16(27, 1, score, 4);
+}}
+
+static void draw_title_screen(void) {{
+    const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
+    retro_snes_clear_screen();
+    retro_snes_print(2, 3, "============================");
+    retro_snes_print(11, 6, RETRO_MENU_TITLE);
+    retro_snes_print(6, 13, RETRO_MENU_SUBTITLE);
+    retro_snes_print(10, 17, "> START");
+    retro_snes_print(12, 19, "LOAD");
+    retro_snes_print(4, 22, "D-PAD MOVE   A/START GO");
+    retro_snes_print(2, 24, "============================");
+
+    retro_snes_oam_begin();
+    draw_sprite_entry(120, 76, pdef->sprite_tile, 0, pdef->is_16x16);
+    retro_snes_oam_end();
+
+    if (RETRO_TITLE_MUSIC_INDEX >= 0) {{
+        select_music((s8)RETRO_TITLE_MUSIC_INDEX);
+    }} else if (RETRO_MUSIC_COUNT > 0) {{
+        select_music(0);
+    }}
+}}
+
+static void draw_wrapped(u16 col, u16 row, u16 width, const char *txt) {{
+    char line[32];
+    u16 i;
+    if (!txt) return;
+    while (*txt && row < 26) {{
+        while (*txt == ' ') txt++;
+        if (!*txt) break;
+        i = 0;
+        while (txt[i] && i < width && i < 30) {{
+            line[i] = txt[i];
+            i++;
+        }}
+        if (txt[i] && txt[i] != ' ') {{
+            u16 sp = i;
+            while (sp > 0 && line[sp - 1] != ' ') sp--;
+            if (sp > 0) i = sp;
+        }}
+        line[i] = '\0';
+        retro_snes_print(col, row, line);
+        txt += i;
+        row++;
+    }}
+}}
+
+static void draw_cutscene_frame(void) {{
+#if RETRO_RPG_OPENING_COUNT > 0
+    const RetroRpgScenePanel *f = &RETRO_RPG_OPENING[cutscene_idx];
+    const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
+    retro_snes_clear_screen();
+    retro_snes_print(2, 2, "SCENE");
+    retro_snes_print_u16(8, 2, (u16)(cutscene_idx + 1), 1);
+    retro_snes_print(9, 2, "/");
+    retro_snes_print_u16(10, 2, RETRO_RPG_OPENING_COUNT, 1);
+    retro_snes_print(21, 2, "[A] NEXT");
+    retro_snes_print(2, 3, "============================");
+    retro_snes_print(6, 6, f->banner);
+    retro_snes_print(2, 13, "============================");
+    draw_wrapped(2, 15, 28, f->line1);
+    draw_wrapped(2, 20, 28, f->line2);
+
+    retro_snes_oam_begin();
+    draw_sprite_entry(120, 72, pdef->sprite_tile, 0, pdef->is_16x16);
+    retro_snes_oam_end();
+#endif
+}}
+
+static void load_room(u8 idx, s16 ov_x, s16 ov_y) {{
+    u8 i, r, c;
+    u16 total;
+    const RetroSpawn *spawns;
+    u8 sp_cnt;
+    if (idx >= RETRO_ROOM_COUNT) idx = 0;
+    current_room = idx;
+    game_mode = 2;
+
+    room_w = RETRO_ROOM_W[idx];
+    room_h = RETRO_ROOM_H[idx];
+    if (room_w == 0 || room_w > 32) room_w = 20;
+    if (room_h == 0 || room_h > 24) room_h = 18;
+    total = (u16)room_w * (u16)room_h;
+    if (total > 1024) total = 1024;
+    rle_unpack(RETRO_ROOM_MAPS[idx], room_tiles, total);
+
+    room_off_x = (room_w < 32) ? (u8)((32 - room_w) >> 1) : 0;
+    room_off_y = (room_h < 24) ? (u8)(3 + ((24 - room_h) >> 1)) : 3;
+
+    retro_snes_clear_screen();
+    draw_hud();
+    for (r = 0; r < room_h && (room_off_y + r) < 28; ++r) {{
+        for (c = 0; c < room_w && (room_off_x + c) < 32; ++c) {{
+            u8 t = room_tiles[(u16)r * (u16)room_w + (u16)c];
+            retro_snes_set_tile((u16)(room_off_x + c), (u16)(room_off_y + r), (u16)t);
+        }}
+    }}
+
+    for (i = 0; i < MAX_ENTITIES; ++i) entities[i].active = 0;
+    spawns = RETRO_ROOM_SPAWNS[idx];
+    sp_cnt = RETRO_ROOM_SPAWN_COUNTS[idx];
+    for (i = 0; i < sp_cnt && i < MAX_ENTITIES; ++i) {{
+        u8 d = spawns[i].actor_def;
+        entities[i].active = 1;
+        entities[i].def = d;
+        entities[i].x = (s16)spawns[i].tx << 3;
+        entities[i].y = (s16)spawns[i].ty << 3;
+        entities[i].vx = 0;
+        entities[i].vy = 0;
+        entities[i].grounded = 0;
+        if (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PLATFORMER_PLAYER ||
+            RETRO_ACTOR_DEFS[d].behavior == BEHAV_TOPDOWN_PLAYER) {{
+            if (ov_x >= 0 && ov_y >= 0) {{
+                entities[i].x = ov_x;
+                entities[i].y = ov_y;
+            }}
+            spawn_x = entities[i].x;
+            spawn_y = entities[i].y;
+        }}
+    }}
+
+    if (RETRO_ROOM_MUSIC[idx] >= 0) {{
+        select_music(RETRO_ROOM_MUSIC[idx]);
+    }} else if (RETRO_MUSIC_COUNT > 0) {{
+        select_music(0);
     }}
 }}
 
 int main(void) {{
     retro_snes_init();
-    dmaCopyCGram((u8 *)RETRO_SNES_PAL0, 0, 32);
-    dmaCopyCGram((u8 *)RETRO_SNES_PAL0, 128, 32);
+    retro_snes_audio_init(
+        RETRO_SNES_BRR_0, (u16)sizeof(RETRO_SNES_BRR_0),
+        RETRO_SNES_BRR_1, (u16)sizeof(RETRO_SNES_BRR_1),
+        RETRO_SNES_BRR_2, (u16)sizeof(RETRO_SNES_BRR_2),
+        RETRO_SNES_BRR_3, (u16)sizeof(RETRO_SNES_BRR_3)
+    );
+    dmaCopyCGram((u8 *)RETRO_SNES_BG_PAL, 0, 32);
     dmaCopyVram((u8 *)RETRO_SNES_BG_TILES, 0x2000, sizeof(RETRO_SNES_BG_TILES));
-    dmaCopyVram((u8 *)RETRO_SNES_SPR_TILES, 0x4000, sizeof(RETRO_SNES_SPR_TILES));
-    oamInitGfxSet((u8 *)RETRO_SNES_SPR_TILES, sizeof(RETRO_SNES_SPR_TILES), (u8 *)RETRO_SNES_PAL0, 32, 0, 0x4000, OBJ_SIZE8_L16);
-    setScreenOn();
+    oamInitGfxSet(
+        (u8 *)RETRO_SNES_SPR_TILES,
+        sizeof(RETRO_SNES_SPR_TILES),
+        (u8 *)RETRO_SNES_SPR_PAL,
+        32,
+        0,
+        0x4000,
+        OBJ_SIZE8_L16
+    );
 
-    if (!in_menu) {{
-        load_room_0();
+    if (game_mode == 0) {{
+        draw_title_screen();
+    }} else {{
+        load_room(0, -1, -1);
     }}
+    dmaCopyVram((u8 *)retro_snes_bg_map, 0x0000, 2048);
+    retro_snes_bg_dirty = 0;
+    setScreenOn();
 
     while (1) {{
         u16 pad = retro_snes_read_pad1();
-        u16 pressed = pad & (u16)(~prev_pad);
+        u16 pressed = (u16)(pad & (u16)(~prev_pad));
         prev_pad = pad;
 
-        if (in_menu) {{
-            if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) load_room_0();
+        retro_snes_music_tick();
+
+        if (game_mode == 0) {{
+            if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
+                retro_snes_beep();
+#if RETRO_RPG_OPENING_COUNT > 0
+                game_mode = 1;
+                cutscene_idx = 0;
+                draw_cutscene_frame();
+#else
+                load_room(0, -1, -1);
+#endif
+            }}
+        }} else if (game_mode == 1) {{
+#if RETRO_RPG_OPENING_COUNT > 0
+            if (pressed & (RETRO_BTN_A | RETRO_BTN_START)) {{
+                retro_snes_beep();
+                cutscene_idx++;
+                if (cutscene_idx >= RETRO_RPG_OPENING_COUNT) {{
+                    load_room(0, -1, -1);
+                }} else {{
+                    draw_cutscene_frame();
+                }}
+            }}
+#else
+            load_room(0, -1, -1);
+#endif
         }} else {{
             u8 i, j;
             if (invuln > 0) --invuln;
@@ -315,10 +721,21 @@ int main(void) {{
                         entities[i].y += entities[i].vy; entities[i].grounded = 0;
                     }}
                 }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
-                    if (pad & RETRO_BTN_LEFT) entities[i].x -= def->speed;
-                    if (pad & RETRO_BTN_RIGHT) entities[i].x += def->speed;
-                    if (pad & RETRO_BTN_UP) entities[i].y -= def->speed;
-                    if (pad & RETRO_BTN_DOWN) entities[i].y += def->speed;
+                    s16 nx = entities[i].x;
+                    s16 ny = entities[i].y;
+                    u8 spd = def->speed ? def->speed : 1;
+                    if (pad & RETRO_BTN_LEFT) nx -= spd;
+                    if (pad & RETRO_BTN_RIGHT) nx += spd;
+                    if (!(tile_flags_at(nx + 4, entities[i].y + 8) & COLL_SOLID) &&
+                        !(tile_flags_at(nx + 12, entities[i].y + 8) & COLL_SOLID)) {{
+                        entities[i].x = nx;
+                    }}
+                    if (pad & RETRO_BTN_UP) ny -= spd;
+                    if (pad & RETRO_BTN_DOWN) ny += spd;
+                    if (!(tile_flags_at(entities[i].x + 4, ny + 8) & COLL_SOLID) &&
+                        !(tile_flags_at(entities[i].x + 12, ny + 8) & COLL_SOLID)) {{
+                        entities[i].y = ny;
+                    }}
                 }}
                 if (tile_flags_at(entities[i].x + 3, entities[i].y + 4) & COLL_HAZARD) {{
 {rules_hazard_c}                }}
@@ -331,15 +748,20 @@ int main(void) {{
 {rules_actor_c}                    }}
                 }}
             }}
+
             retro_snes_oam_begin();
             for (i = 0; i < MAX_ENTITIES; ++i) {{
+                const RetroActorDef *def;
+                s16 sx, sy;
                 if (!entities[i].active) continue;
-                const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[i].def];
-                retro_snes_oam_sprite((u16)entities[i].x, (u16)entities[i].y, def->sprite_tile, def->pal_slot);
+                def = &RETRO_ACTOR_DEFS[entities[i].def];
+                sx = (s16)(entities[i].x + ((s16)room_off_x << 3));
+                sy = (s16)(entities[i].y + ((s16)room_off_y << 3));
+                draw_sprite_entry(sx, sy, def->sprite_tile, 0, def->is_16x16);
             }}
             retro_snes_oam_end();
         }}
-        WaitForVBlank();
+        retro_snes_flush_vblank();
     }}
     return 0;
 }}
@@ -349,8 +771,6 @@ int main(void) {{
         coll_hazard = COLL_HAZARD,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
-        behav_col = BEHAV_COLLECTIBLE,
-        behav_pat = BEHAV_PATROL,
         rules_hazard_c = rules_hazard_c,
         rules_actor_c = rules_actor_c,
     );
@@ -361,7 +781,12 @@ int main(void) {{
         dir.join("Makefile"),
         "ifeq ($(strip $(PVSNESLIB_HOME)),)\n$(error Please set PVSNESLIB_HOME)\nendif\n\
          ROMNAME := retro_game\n\
-         include $(PVSNESLIB_HOME)/devkitsnes/snes_rules\n",
+         CFILES := main.c\n\
+         include $(PVSNESLIB_HOME)/devkitsnes/snes_rules\n\
+         ifdef VECTRUNE_LIBDIRSOBJSW\n\
+         LIBDIRSOBJSW := $(VECTRUNE_LIBDIRSOBJSW)\n\
+         endif\n\
+         all: $(ROMNAME).sfc\n",
     )
     .context("writing SNES Makefile")?;
 
@@ -390,11 +815,45 @@ pub fn build_snes_rom(
         .as_ref()
         .context("PVSNESLIB_HOME directory is required to build SNES ROMs")?;
 
-    let status = Command::new("make")
-        .current_dir(work_dir)
-        .env("PVSNESLIB_HOME", home)
+    let make_bin = crate::apps::retro::toolchain::find_make(Some(home));
+    let raw_home = home.to_string_lossy().replace('\\', "/");
+    // PVSnesLib's snes_rules runs under MSYS/Git bash, which expects `/c/...` instead of `C:/...`.
+    let home_env = if cfg!(windows) && raw_home.len() >= 2 && raw_home.as_bytes()[1] == b':' {
+        let drive = (raw_home.as_bytes()[0] as char).to_ascii_lowercase();
+        format!("/{drive}{}", &raw_home[2..])
+    } else {
+        raw_home
+    };
+    let mut cmd = Command::new(&make_bin);
+    let lib_objs_win = home
+        .join("pvsneslib")
+        .join("lib")
+        .join("LoROM_SlowROM")
+        .to_string_lossy()
+        .replace('\\', "/");
+    cmd.current_dir(work_dir)
+        .env("PVSNESLIB_HOME", &home_env)
+        .env("VECTRUNE_LIBDIRSOBJSW", &lib_objs_win);
+    #[cfg(windows)]
+    {
+        let mut extra = Vec::new();
+        for cand in [
+            r"C:\Program Files\Git\usr\bin",
+            r"C:\Program Files (x86)\Git\usr\bin",
+            r"C:\msys64\usr\bin",
+        ] {
+            if Path::new(cand).is_dir() {
+                extra.push(cand.to_string());
+            }
+        }
+        if !extra.is_empty() {
+            let cur = std::env::var("PATH").unwrap_or_default();
+            cmd.env("PATH", format!("{};{}", extra.join(";"), cur));
+        }
+    }
+    let status = cmd
         .status()
-        .context("invoking make with PVSnesLib")?;
+        .with_context(|| format!("invoking {} with PVSnesLib", make_bin.display()))?;
     if !status.success() {
         bail!("PVSnesLib build failed with exit status {:?}", status.code());
     }
@@ -431,12 +890,11 @@ mod tests {
     #[test]
     fn snes_4bpp_planar_tile_encoding() {
         let mut pixels = [0u8; 64];
-        // Pixel (0,0) = 0b1011 (11) -> bit 7 set in p0, p1, p3; cleared in p2.
         pixels[0] = 0b1011;
         let tile = encode_snes_tile_4bpp(&pixels);
-        assert_eq!(tile[0], 0x80);  // row 0 plane 0
-        assert_eq!(tile[1], 0x80);  // row 0 plane 1
-        assert_eq!(tile[16], 0x00); // row 0 plane 2
-        assert_eq!(tile[17], 0x80); // row 0 plane 3
+        assert_eq!(tile[0], 0x80);
+        assert_eq!(tile[1], 0x80);
+        assert_eq!(tile[16], 0x00);
+        assert_eq!(tile[17], 0x80);
     }
 }

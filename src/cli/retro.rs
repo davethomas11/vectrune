@@ -8,6 +8,7 @@ use crate::apps::retro::{
     nes_assets,
     nes_codegen,
     parse_and_validate,
+    pce_codegen,
     snes_codegen,
     test_runner,
     tier1_codegen,
@@ -570,10 +571,10 @@ fn cmd_build(args: &ArgMatches) -> Result<()> {
             }
             Chipset::Genesis => genesis_codegen::build_genesis_rom(&doc, &detected, &tmp_rom, emit_c_dir)?,
             Chipset::Snes => snes_codegen::build_snes_rom(&doc, &detected, &tmp_rom, emit_c_dir)?,
+            Chipset::Pce => pce_codegen::build_pce_rom(&doc, &detected, &tmp_rom, emit_c_dir)?,
             Chipset::Atari2600
         | Chipset::C64
         | Chipset::ZxSpectrum
-        | Chipset::Pce
         | Chipset::Atari7800
         | Chipset::Atari800 => {
                 tier1_codegen::build_tier1_rom(&doc, chipset, &detected, &tmp_rom, emit_c_dir)?;
@@ -719,10 +720,41 @@ fn cmd_build(args: &ArgMatches) -> Result<()> {
             println!("Play it with:\n  vectrune retro run {}", output.display());
             Ok(())
         }
+        Chipset::Pce => {
+            if let Some(dir) = emit_c_dir {
+                progress.step("Generating PC Engine C project");
+                let main_c = pce_codegen::emit_pce_c_project(&doc, dir)?;
+                progress.finish();
+                println!(
+                    "Emitted PC Engine C project for {} into {} (entry: {})",
+                    project.name,
+                    dir.display(),
+                    main_c.display()
+                );
+                if args.get_one::<PathBuf>("output").is_none() {
+                    return Ok(());
+                }
+            }
+            let Some(detected) = toolchain::detect(chipset) else {
+                progress.finish();
+                bail!("{}", toolchain::missing_instructions(chipset));
+            };
+            progress.step(format!("Compiling pce ROM with {}", detected.name));
+            pce_codegen::build_pce_rom(&doc, &detected, output, emit_c_dir)?;
+            progress.finish();
+            println!(
+                "Built pce ROM {} [{}] using {} ({})",
+                output.display(),
+                format_rom_size(output),
+                detected.name,
+                detected.compiler_path.display()
+            );
+            println!("Play it with:\n  vectrune retro run {}", output.display());
+            Ok(())
+        }
         Chipset::Atari2600
         | Chipset::C64
         | Chipset::ZxSpectrum
-        | Chipset::Pce
         | Chipset::Atari7800
         | Chipset::Atari800 => {
             if let Some(dir) = emit_c_dir {

@@ -11,10 +11,10 @@ Modular 3-level starter game:
 
 | Tier | Chipsets (`--chipset`) | Output | Toolchain |
 |---|---|---|---|
-| **Core** | `nes`, `genesis`, `snes` | `.nes`, `.bin`, `.sfc` | `llvm-mos` (`install nes`), `SGDK`, `PVSnesLib` |
+| **Core** | `nes`, `genesis`, `snes` | `.nes`, `.bin`, `.sfc` | `llvm-mos` (`install nes`), `SGDK` (`install genesis`), `PVSnesLib` (`install snes`) |
 | **Tier 1** | `c64`, `pce`, `atari7800`, `atari800` | `.prg`, `.pce`, `.a78`, `.xex` | `llvm-mos` (shared with NES) |
 | **Tier 2** | `gb`, `gbc`, `sms`, `gg` | `.gb`, `.gbc`, `.sms`, `.gg` | `GBDK-2020` (`install gb`) |
-| **Tier 3** | `gba`, `neogeo`, `amiga` | `.gba`, `.neo`, `.adf` | `devkitARM`, `NGDevKit`, `Amiga GCC` |
+| **Tier 3** | `gba`, `neogeo`, `amiga` | `.gba`, `.neo`, `.adf` | `arm-none-eabi-gcc` / `devkitARM`, `NGDevKit`, `Amiga GCC` |
 
 ## Commands
 
@@ -48,6 +48,8 @@ vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset n
 vectrune retro toolchain list                       # alias: status
 vectrune retro toolchain install nes                # llvm-mos (NES, C64, PCE, Atari 7800/800)
 vectrune retro toolchain install gb                 # GBDK-2020 (GB, GBC, SMS, GG)
+vectrune retro toolchain install snes               # PVSnesLib (SNES)
+vectrune retro toolchain install genesis            # SGDK (Sega Genesis / Mega Drive)
 vectrune retro toolchain install nes --version <TAG> --sha256 <64-CHAR-HEX>
 
 vectrune retro emulators list                       # alias: status

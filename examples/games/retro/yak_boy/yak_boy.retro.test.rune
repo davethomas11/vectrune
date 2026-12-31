@@ -4,7 +4,7 @@
 
 @RetroTest/yak_boy_smoke
 game = "yak_boy.rune"
-targets = [gb, gbc, sms, gg, nes, web]
+targets = [gb, gbc, sms, gg, nes, pce, genesis, snes, gba, web]
 timeout = 45
 
 @Step/title

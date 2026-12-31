@@ -1,5 +1,5 @@
 //! Tier 3 (ARM7 & 68000 family) codegen & ROM build driver:
-//! - Game Boy Advance (`gba` -> `.gba`, `devkitARM` / `arm-none-eabi-gcc`)
+//! - Game Boy Advance (`gba` -> `.gba`, standalone `arm-none-eabi-gcc` with custom crt0 & linker script)
 //! - Neo Geo (`neogeo` -> `.neo`, `NGDevKit` / `m68k-elf-gcc`)
 //! - Commodore Amiga (`amiga` -> `.adf`, `Amiga GCC` / `m68k-elf-gcc`)
 
@@ -16,6 +16,17 @@ use std::fmt::Write as FmtWrite;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+const NES_PALETTE_RGB: [u32; 64] = [
+    0x666666, 0x002A88, 0x1412A7, 0x3B00A4, 0x5C007E, 0x6E0040, 0x6C0600, 0x561D00,
+    0x333500, 0x0B4800, 0x005200, 0x004F08, 0x00404D, 0x000000, 0x000000, 0x000000,
+    0xADADAD, 0x155FD9, 0x4240FF, 0x7527FE, 0xA01ACC, 0xB71E7B, 0xB53120, 0x994E00,
+    0x6B6D00, 0x388700, 0x0C9300, 0x008F32, 0x007C8D, 0x000000, 0x000000, 0x000000,
+    0xFFFEFF, 0x64B0FF, 0x9290FF, 0xC676FF, 0xF36AFF, 0xFE6ECC, 0xFE8170, 0xEA9E22,
+    0xBCBE00, 0x88D800, 0x5CE430, 0x45E082, 0x48CDDE, 0x4F4F4F, 0x000000, 0x000000,
+    0xFFFEFF, 0xC0DFFF, 0xD3D2FF, 0xE8C8FF, 0xFBC2FF, 0xFEC4EA, 0xFECCC5, 0xF7D8A5,
+    0xE4E594, 0xCFEF96, 0xBDF4AB, 0xB3F3CC, 0xB5EBF2, 0xB8B8B8, 0x000000, 0x000000,
+];
 
 /// Encode 64 4-bit pixel indices into a 32-byte GBA 4bpp tile (low nibble = left pixel, high nibble = right pixel).
 pub fn encode_gba_tile_4bpp(pixels_8x8: &[u8]) -> [u8; 32] {
@@ -53,7 +64,103 @@ fn write_u8_array(out: &mut String, bytes: &[u8]) {
     out.push('\n');
 }
 
-/// Emit a complete Tier 3 C project (`game_data.h`, `main.c`, `Makefile`) for `gba`, `neogeo`, or `amiga`.
+fn c_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c if c.is_ascii_graphic() || c == ' ' => out.push(c),
+            _ => out.push(' '),
+        }
+    }
+    out
+}
+
+fn freq_to_gb_period(hz: u16) -> u16 {
+    if hz < 64 {
+        return 0;
+    }
+    let div = 131072u32 / (hz as u32);
+    if div >= 2048 {
+        0
+    } else {
+        (2048 - div) as u16
+    }
+}
+
+const GBA_LINKER_SCRIPT: &str = r#"MEMORY {
+    ROM   (rx)  : ORIGIN = 0x08000000, LENGTH = 32M
+    IWRAM (rwx) : ORIGIN = 0x03000000, LENGTH = 32K
+}
+ENTRY(_header)
+SECTIONS {
+    .text : {
+        KEEP(*(.gba_header))
+        *(.text .text.*)
+        *(.rodata .rodata.*)
+        . = ALIGN(4);
+    } > ROM
+
+    __data_load = LOADADDR(.data);
+    .data : {
+        __data_start = .;
+        *(.data .data.*)
+        . = ALIGN(4);
+        __data_end = .;
+    } > IWRAM AT> ROM
+
+    .bss (NOLOAD) : {
+        __bss_start = .;
+        *(.bss .bss.* COMMON)
+        . = ALIGN(4);
+        __bss_end = .;
+    } > IWRAM
+}
+"#;
+
+const GBA_CRT0_S: &str = r#"    .section .gba_header, "ax"
+    .arm
+    .global _header
+_header:
+    b _start
+    /* 156-byte logo area + 32-byte title/code/checksum area (patched by Vectrune) */
+    .space 188, 0
+
+    .text
+    .arm
+    .global _start
+_start:
+    ldr sp, =0x03007F00
+
+    /* Copy .data from ROM to IWRAM */
+    ldr r0, =__data_load
+    ldr r1, =__data_start
+    ldr r2, =__data_end
+1:
+    cmp r1, r2
+    bge 2f
+    ldr r3, [r0], #4
+    str r3, [r1], #4
+    b 1b
+2:
+    /* Zero .bss */
+    ldr r1, =__bss_start
+    ldr r2, =__bss_end
+    mov r3, #0
+3:
+    cmp r1, r2
+    bge 4f
+    str r3, [r1], #4
+    b 3b
+4:
+    ldr r0, =main
+    bx r0
+5:
+    b 5b
+"#;
+
+/// Emit a complete Tier 3 C project (`game_data.h`, `main.c`, `Makefile`, plus `crt0.s`/`gba.ld` for GBA).
 pub fn emit_tier3_c_project(
     doc: &RuneDocument,
     chipset: Chipset,
@@ -66,26 +173,46 @@ pub fn emit_tier3_c_project(
         project.name,
         chipset.id()
     );
-    let ir = compile_nes_game(doc)?;
+    let mut ir = compile_nes_game(doc)?;
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
 
-    let mut bg_tiles = Vec::with_capacity(32 * 32);
-    let mut spr_tiles = Vec::with_capacity(32 * 32);
-    for t in 0..32usize {
+    let bg_tile_count: usize = 128;
+    let mut max_spr_tile: usize = 32;
+    for a in &ir.actors {
+        let end = (a.sprite_tile as usize) + if a.is_16x16 { 4 } else { 1 };
+        if end > max_spr_tile {
+            max_spr_tile = end;
+        }
+    }
+    for &(tid, _) in ir.sprite_tile_map.values() {
+        let end = (tid as usize) + 4;
+        if end > max_spr_tile {
+            max_spr_tile = end;
+        }
+    }
+    let spr_tile_count = max_spr_tile.min(128);
+
+    let mut bg_tiles = Vec::with_capacity(bg_tile_count * 32);
+    for t in 0..bg_tile_count {
         bg_tiles.extend_from_slice(&nes_2bpp_to_gba_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
+    }
+    let mut spr_tiles = Vec::with_capacity(spr_tile_count * 32);
+    for t in 0..spr_tile_count {
         spr_tiles.extend_from_slice(&nes_2bpp_to_gba_4bpp(
             &ir.chr_rom[4096 + t * 16..4096 + (t + 1) * 16],
         ));
     }
 
-    let pal0 = [
-        rgb_to_snes_color(0x0F0F1B),
-        rgb_to_snes_color(0x3B5DC9),
-        rgb_to_snes_color(0x73EFF7),
-        rgb_to_snes_color(0xF4F4F4),
-    ];
+    let mut bg_pal = [0u16; 16];
+    let mut spr_pal = [0u16; 16];
+    for i in 0..4 {
+        bg_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(ir.bg_palettes[i] & 0x3F) as usize]);
+        spr_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(ir.spr_palettes[i] & 0x3F) as usize]);
+    }
+    bg_pal[15] = rgb_to_snes_color(0xFFFFFF);
+    spr_pal[15] = rgb_to_snes_color(0xFFFFFF);
 
-    let mut hdr = String::with_capacity(24 * 1024);
+    let mut hdr = String::with_capacity(64 * 1024);
     let _ = writeln!(
         hdr,
         "/* Auto-generated by Vectrune Retro ({}) for {} */",
@@ -93,92 +220,586 @@ pub fn emit_tier3_c_project(
         ir.name
     );
     hdr.push_str("#ifndef VECTRUNE_TIER3_GAME_DATA_H\n#define VECTRUNE_TIER3_GAME_DATA_H\n\n#include <stdint.h>\n\n");
-    let _ = writeln!(
-        hdr,
-        "static const uint16_t RETRO_PAL0[4] = {{ 0x{:04X}, 0x{:04X}, 0x{:04X}, 0x{:04X} }};",
-        pal0[0], pal0[1], pal0[2], pal0[3]
-    );
-    hdr.push_str("static const uint8_t RETRO_BG_TILES[32 * 32] = {");
+    hdr.push_str("static const uint16_t RETRO_BG_PAL[16] = {");
+    for c in bg_pal {
+        let _ = write!(hdr, " 0x{c:04X},");
+    }
+    hdr.push_str(" };\nstatic const uint16_t RETRO_SPR_PAL[16] = {");
+    for c in spr_pal {
+        let _ = write!(hdr, " 0x{c:04X},");
+    }
+    hdr.push_str(" };\n");
+    let _ = writeln!(hdr, "static const uint8_t RETRO_BG_TILES[{} * 32] __attribute__((aligned(4))) = {{", bg_tile_count);
     write_u8_array(&mut hdr, &bg_tiles);
-    hdr.push_str("};\nstatic const uint8_t RETRO_SPR_TILES[32 * 32] = {");
+    let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_SPR_TILES[{} * 32] __attribute__((aligned(4))) = {{", spr_tile_count);
     write_u8_array(&mut hdr, &spr_tiles);
-    hdr.push_str("};\nstatic const uint8_t RETRO_ROOM_0_NT[960] = {");
-    write_u8_array(&mut hdr, &ir.rooms[0].nametable);
-    hdr.push_str("};\nstatic const uint8_t RETRO_ROOM_0_COLL[960] = {");
-    write_u8_array(&mut hdr, &ir.rooms[0].collision);
-    hdr.push_str("};\n#endif /* VECTRUNE_TIER3_GAME_DATA_H */\n");
+    hdr.push_str("};\nstatic const uint8_t RETRO_TILE_FLAGS[128] = {");
+    write_u8_array(&mut hdr, &ir.tile_flags[..128]);
+    hdr.push_str("};\n\n");
+
+    hdr.push_str("typedef struct { uint8_t sprite_tile; uint8_t is_16x16; uint8_t pal_slot; uint8_t behavior; uint8_t hitbox_w; uint8_t hitbox_h; uint8_t speed; uint8_t gravity; uint8_t jump; uint8_t hp; } RetroActorDef;\n");
+    let actor_count = ir.actors.len().max(1);
+    let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
+    hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
+    for a in &ir.actors {
+        let stile = if (a.sprite_tile as usize) < spr_tile_count { a.sprite_tile } else { 1 };
+        let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
+        let _ = writeln!(
+            hdr,
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }},",
+            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp
+        );
+    }
+    if ir.actors.is_empty() {
+        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
+    }
+    hdr.push_str("};\n\n");
+
+    // RLE rooms
+    let room_count = ir.rooms.len().max(1);
+    let _ = writeln!(hdr, "#define RETRO_ROOM_COUNT {room_count}");
+    hdr.push_str("typedef struct { uint8_t actor_def; uint8_t tx; uint8_t ty; } RetroSpawn;\n");
+    for (ri, rm) in ir.rooms.iter_mut().enumerate() {
+        let mut rle = Vec::with_capacity(256);
+        let mut i = 0usize;
+        while i < rm.full_tiles.len() {
+            let raw = rm.full_tiles[i];
+            let val = if raw < 128 { raw } else { 0 };
+            let mut run = 1u8;
+            while i + (run as usize) < rm.full_tiles.len() && run < 255 {
+                let nxt = rm.full_tiles[i + (run as usize)];
+                if (if nxt < 128 { nxt } else { 0 }) != val {
+                    break;
+                }
+                run += 1;
+            }
+            rle.push(run);
+            rle.push(val);
+            i += run as usize;
+        }
+        rle.push(0);
+        let _ = writeln!(hdr, "static const uint8_t RETRO_ROOM_{ri}_MAP[{}] = {{", rle.len());
+        write_u8_array(&mut hdr, &rle);
+        hdr.push_str("};\n");
+        let sp_len = rm.full_spawns.len().max(1);
+        let _ = writeln!(hdr, "#define RETRO_ROOM_{ri}_SPAWN_COUNT {}", rm.full_spawns.len());
+        let _ = writeln!(hdr, "static const RetroSpawn RETRO_ROOM_{ri}_SPAWNS[{sp_len}] = {{");
+        if rm.full_spawns.is_empty() {
+            hdr.push_str("    { 0, 2, 2 },\n");
+        } else {
+            for &(aid, stx, sty) in &rm.full_spawns {
+                let _ = writeln!(hdr, "    {{ {aid}, {stx}, {sty} }},");
+            }
+        }
+        hdr.push_str("};\n");
+        rm.offset_x = 0;
+        rm.offset_y = 0;
+    }
+    hdr.push_str("static const uint8_t RETRO_ROOM_W[RETRO_ROOM_COUNT] = { ");
+    for rm in &ir.rooms { let _ = write!(hdr, "{}, ", rm.full_w); }
+    hdr.push_str("};\nstatic const uint8_t RETRO_ROOM_H[RETRO_ROOM_COUNT] = { ");
+    for rm in &ir.rooms { let _ = write!(hdr, "{}, ", rm.full_h); }
+    hdr.push_str("};\nstatic const uint8_t * const RETRO_ROOM_MAPS[RETRO_ROOM_COUNT] = { ");
+    for ri in 0..room_count { let _ = write!(hdr, "RETRO_ROOM_{ri}_MAP, "); }
+    hdr.push_str("};\nstatic const RetroSpawn * const RETRO_ROOM_SPAWNS[RETRO_ROOM_COUNT] = { ");
+    for ri in 0..room_count { let _ = write!(hdr, "RETRO_ROOM_{ri}_SPAWNS, "); }
+    hdr.push_str("};\nstatic const uint8_t RETRO_ROOM_SPAWN_COUNTS[RETRO_ROOM_COUNT] = { ");
+    for ri in 0..room_count { let _ = write!(hdr, "RETRO_ROOM_{ri}_SPAWN_COUNT, "); }
+    hdr.push_str("};\nstatic const int8_t RETRO_ROOM_MUSIC[RETRO_ROOM_COUNT] = { ");
+    for rm in &ir.rooms { let _ = write!(hdr, "{}, ", rm.music_index); }
+    hdr.push_str("};\n\n");
+
+    // 2-channel DMG/GBA PSG music tables (direct 11-bit GB periods!)
+    let mut period_lut: Vec<u16> = vec![0];
+    for track in &ir.music {
+        for n in track.lead.iter().chain(track.bass.iter()) {
+            let p = freq_to_gb_period(n.freq_hz);
+            if p > 0 && !period_lut.contains(&p) && period_lut.len() < 255 {
+                period_lut.push(p);
+            }
+        }
+    }
+    let lut_idx = |hz: u16| -> u8 {
+        let p = freq_to_gb_period(hz);
+        if p == 0 { return 0; }
+        period_lut.iter().enumerate().skip(1)
+            .min_by_key(|(_, &v)| (v as i32 - p as i32).abs())
+            .map(|(i, _)| i as u8).unwrap_or(0)
+    };
+    let music_count = ir.music.len();
+    let (title, subtitle, title_music) = if let Some(m) = ir.menus.first() {
+        (c_escape(&m.title), c_escape(&m.subtitle), m.music_index)
+    } else {
+        (c_escape(&ir.name), "PRESS START".to_string(), -1)
+    };
+    let _ = writeln!(hdr, "#define RETRO_MUSIC_COUNT {music_count}");
+    let _ = writeln!(hdr, "#define RETRO_TITLE_MUSIC_INDEX {title_music}");
+    let _ = write!(hdr, "static const uint16_t RETRO_GB_PERIOD_LUT[{}] = {{", period_lut.len());
+    for p in &period_lut { let _ = write!(hdr, " {p},"); }
+    hdr.push_str(" };\n");
+    for (idx, track) in ir.music.iter().enumerate() {
+        let _ = write!(hdr, "static const uint8_t RETRO_MUSIC_{idx}_LEAD[] = {{");
+        if track.lead.is_empty() { hdr.push_str(" 0, 8"); } else {
+            for n in &track.lead { let _ = write!(hdr, " {}, {},", lut_idx(n.freq_hz), n.frames.max(1)); }
+        }
+        let _ = write!(hdr, " }};\nstatic const uint8_t RETRO_MUSIC_{idx}_BASS[] = {{");
+        if track.bass.is_empty() { hdr.push_str(" 0, 8"); } else {
+            for n in &track.bass { let _ = write!(hdr, " {}, {},", lut_idx(n.freq_hz), n.frames.max(1)); }
+        }
+        hdr.push_str(" };\n");
+    }
+    let mtbl = music_count.max(1);
+    let _ = writeln!(hdr, "static const uint8_t * const RETRO_MUSIC_LEAD[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str(" 0,"); } else { for i in 0..music_count { let _ = write!(hdr, " RETRO_MUSIC_{i}_LEAD,"); } }
+    let _ = writeln!(hdr, " }};\nstatic const uint16_t RETRO_MUSIC_LEAD_LEN[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str(" 0,"); } else { for t in &ir.music { let _ = write!(hdr, " {},", t.lead.len() * 2); } }
+    let _ = writeln!(hdr, " }};\nstatic const uint8_t * const RETRO_MUSIC_BASS[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str(" 0,"); } else { for i in 0..music_count { let _ = write!(hdr, " RETRO_MUSIC_{i}_BASS,"); } }
+    let _ = writeln!(hdr, " }};\nstatic const uint16_t RETRO_MUSIC_BASS_LEN[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str(" 0,"); } else { for t in &ir.music { let _ = write!(hdr, " {},", t.bass.len() * 2); } }
+    let _ = writeln!(hdr, " }};\nstatic const uint8_t RETRO_MUSIC_LOOPS[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str(" 0,"); } else { for t in &ir.music { let _ = write!(hdr, " {},", if t.loop_track { 1 } else { 0 }); } }
+    hdr.push_str(" };\n\n");
+
+    let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
+    let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
+    let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
+    crate::apps::retro::rpg::emit_rpg_c_tables(&mut hdr, &ir);
+    hdr.push_str("#endif /* VECTRUNE_TIER3_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing Tier 3 game_data.h")?;
 
     let (main_c, makefile) = match chipset {
-        Chipset::Gba => (
-            format!(
-                r#"/* Auto-generated by Vectrune Retro — Game Boy Advance ({name}) */
+        Chipset::Gba => {
+            fs::write(dir.join("gba.ld"), GBA_LINKER_SCRIPT).context("writing gba.ld")?;
+            fs::write(dir.join("crt0.s"), GBA_CRT0_S).context("writing crt0.s")?;
+            (
+                format!(
+                    r#"/* Auto-generated by Vectrune Retro — Game Boy Advance ({name}) */
 #include <stdint.h>
 #include "game_data.h"
 
-#define REG_DISPCNT  (*(volatile uint16_t *)0x04000000)
-#define REG_BG0CNT   (*(volatile uint16_t *)0x04000008)
-#define REG_VCOUNT   (*(volatile uint16_t *)0x04000006)
-#define REG_KEYINPUT (*(volatile uint16_t *)0x04000130)
-#define MEM_BG_PAL   ((volatile uint16_t *)0x05000000)
-#define MEM_OBJ_PAL  ((volatile uint16_t *)0x05000200)
-#define MEM_VRAM     ((volatile uint16_t *)0x06000000)
-#define MEM_OAM      ((volatile uint16_t *)0x07000000)
+#define REG_DISPCNT    (*(volatile uint16_t *)0x04000000)
+#define REG_VCOUNT     (*(volatile uint16_t *)0x04000006)
+#define REG_BG0CNT     (*(volatile uint16_t *)0x04000008)
+#define REG_SOUND1CNT_L (*(volatile uint16_t *)0x04000060)
+#define REG_SOUND1CNT_H (*(volatile uint16_t *)0x04000062)
+#define REG_SOUND1CNT_X (*(volatile uint16_t *)0x04000064)
+#define REG_SOUND2CNT_L (*(volatile uint16_t *)0x04000068)
+#define REG_SOUND2CNT_H (*(volatile uint16_t *)0x0400006C)
+#define REG_SOUNDCNT_L (*(volatile uint16_t *)0x04000080)
+#define REG_SOUNDCNT_H (*(volatile uint16_t *)0x04000082)
+#define REG_SOUNDCNT_X (*(volatile uint16_t *)0x04000084)
+#define REG_KEYINPUT   (*(volatile uint16_t *)0x04000130)
 
+#define MEM_BG_PAL     ((volatile uint16_t *)0x05000000)
+#define MEM_OBJ_PAL    ((volatile uint16_t *)0x05000200)
+#define MEM_VRAM       ((volatile uint16_t *)0x06000000)
+#define MEM_BG0_MAP    ((volatile uint16_t *)0x0600F000)
+#define MEM_OBJ_TILES  ((volatile uint16_t *)0x06010000)
+#define MEM_OAM        ((volatile uint16_t *)0x07000000)
+
+#define KEY_A      0x0001
+#define KEY_B      0x0002
+#define KEY_SELECT 0x0004
+#define KEY_START  0x0008
+#define KEY_RIGHT  0x0010
+#define KEY_LEFT   0x0020
+#define KEY_UP     0x0040
+#define KEY_DOWN   0x0080
+
+#define MAX_ENTITIES 24
 #define COLL_SOLID   0x{coll_solid:02X}
 #define COLL_HAZARD  0x{coll_hazard:02X}
 #define BEHAV_PLATFORMER_PLAYER {behav_plat}
 #define BEHAV_TOPDOWN_PLAYER    {behav_top}
+
+typedef struct {{ uint8_t active; uint8_t def; int16_t x; int16_t y; int8_t vx; int8_t vy; uint8_t grounded; }} Entity;
+static Entity entities[MAX_ENTITIES];
+static uint8_t room_tiles[1024];
+static uint8_t room_w = 20;
+static uint8_t room_h = 18;
+static uint8_t room_off_x = 0;
+static uint8_t room_off_y = 0;
+static uint8_t game_mode = RETRO_START_IS_MENU ? 0 : 2;
+static uint8_t cutscene_idx = 0;
+static uint8_t player_hp = 58;
+static uint8_t player_lv = 1;
+static uint16_t player_gold = 30;
+static uint16_t score = 0;
+static uint16_t prev_keys = 0;
+static uint8_t oam_slot = 0;
+
+/* 2-channel DMG/GBA PSG sequencer */
+static const uint8_t *m_lead = 0;
+static uint16_t m_lead_len = 0, m_lead_pos = 0;
+static uint8_t m_lead_wait = 0;
+static const uint8_t *m_bass = 0;
+static uint16_t m_bass_len = 0, m_bass_pos = 0;
+static uint8_t m_bass_wait = 0;
+static uint8_t m_loop = 1, m_on = 0;
+static int8_t active_music = -2;
 
 static void gba_wait_vblank(void) {{
     while (REG_VCOUNT >= 160) {{}}
     while (REG_VCOUNT < 160) {{}}
 }}
 
+static void gba_audio_init(void) {{
+    REG_SOUNDCNT_X = 0x0080;
+    REG_SOUNDCNT_L = 0xFF77;
+    REG_SOUNDCNT_H = 0x0002;
+    REG_SOUND1CNT_L = 0x0000;
+}}
+
+static void select_music(int8_t idx) {{
+    if (idx == active_music) return;
+    active_music = idx;
+    if (idx >= 0 && idx < RETRO_MUSIC_COUNT) {{
+        uint8_t ui = (uint8_t)idx;
+        m_lead = RETRO_MUSIC_LEAD[ui];
+        m_lead_len = RETRO_MUSIC_LEAD_LEN[ui];
+        m_lead_pos = 0;
+        m_lead_wait = 1;
+        m_bass = RETRO_MUSIC_BASS[ui];
+        m_bass_len = RETRO_MUSIC_BASS_LEN[ui];
+        m_bass_pos = 0;
+        m_bass_wait = 1;
+        m_loop = RETRO_MUSIC_LOOPS[ui];
+        m_on = 1;
+    }} else {{
+        m_on = 0;
+        REG_SOUND1CNT_H = 0x0000;
+        REG_SOUND2CNT_L = 0x0000;
+    }}
+}}
+
+static void music_tick(void) {{
+    if (!m_on) return;
+    if (m_lead && m_lead_len > 0) {{
+        if (m_lead_wait > 0) m_lead_wait--;
+        if (m_lead_wait == 0) {{
+            if (m_lead_pos + 1 >= m_lead_len) {{
+                if (m_loop) m_lead_pos = 0;
+                else {{ m_on = 0; return; }}
+            }}
+            uint8_t idx = m_lead[m_lead_pos];
+            uint8_t dur = m_lead[m_lead_pos + 1];
+            m_lead_pos += 2;
+            m_lead_wait = dur ? dur : 8;
+            if (idx > 0) {{
+                REG_SOUND1CNT_H = 0xA080;
+                REG_SOUND1CNT_X = (uint16_t)(0x8000 | RETRO_GB_PERIOD_LUT[idx]);
+            }} else {{
+                REG_SOUND1CNT_H = 0x0000;
+            }}
+        }}
+    }}
+    if (m_bass && m_bass_len > 0) {{
+        if (m_bass_wait > 0) m_bass_wait--;
+        if (m_bass_wait == 0) {{
+            if (m_bass_pos + 1 >= m_bass_len) {{
+                if (m_loop) m_bass_pos = 0;
+                else return;
+            }}
+            uint8_t idx = m_bass[m_bass_pos];
+            uint8_t dur = m_bass[m_bass_pos + 1];
+            m_bass_pos += 2;
+            m_bass_wait = dur ? dur : 8;
+            if (idx > 0) {{
+                REG_SOUND2CNT_L = 0x7080;
+                REG_SOUND2CNT_H = (uint16_t)(0x8000 | RETRO_GB_PERIOD_LUT[idx]);
+            }} else {{
+                REG_SOUND2CNT_L = 0x0000;
+            }}
+        }}
+    }}
+}}
+
+static void clear_screen(void) {{
+    uint32_t i;
+    for (i = 0; i < 1024; ++i) MEM_BG0_MAP[i] = 0;
+}}
+
+static void print_at(uint16_t col, uint16_t row, const char *txt) {{
+    uint16_t c = col;
+    if (!txt || row >= 20) return;
+    while (*txt && c < 30) {{
+        uint8_t ch = (uint8_t)(*txt++);
+        if (ch >= 'a' && ch <= 'z') ch = (uint8_t)(ch - 32);
+        if (ch < 0x20 || ch > 0x5F) ch = 0x20;
+        MEM_BG0_MAP[(row << 5) + c] = ch;
+        c++;
+    }}
+}}
+
+static void print_u16(uint16_t col, uint16_t row, uint16_t val, uint8_t digits) {{
+    char buf[8];
+    int8_t i;
+    if (digits > 6) digits = 6;
+    buf[digits] = '\0';
+    for (i = (int8_t)digits - 1; i >= 0; --i) {{
+        buf[i] = (char)('0' + (val % 10));
+        val = (uint16_t)(val / 10);
+    }}
+    print_at(col, row, buf);
+}}
+
+static void oam_begin(void) {{ oam_slot = 0; }}
+
+static void oam_sprite(int16_t x, int16_t y, uint16_t tile) {{
+    if (oam_slot >= 64 || x < -8 || x >= 240 || y < -8 || y >= 160) return;
+    uint32_t base = (uint32_t)oam_slot * 4;
+    MEM_OAM[base + 0] = (uint16_t)(y & 0x00FF);
+    MEM_OAM[base + 1] = (uint16_t)(x & 0x01FF);
+    MEM_OAM[base + 2] = tile;
+    oam_slot++;
+}}
+
+static void oam_end(void) {{
+    while (oam_slot < 48) {{
+        MEM_OAM[(uint32_t)oam_slot * 4] = 0x0200; /* hide */
+        oam_slot++;
+    }}
+}}
+
+static void draw_sprite_entry(int16_t sx, int16_t sy, uint8_t tile, uint8_t is16) {{
+    if (is16) {{
+        oam_sprite(sx, sy, tile);
+        oam_sprite(sx + 8, sy, (uint16_t)(tile + 1));
+        oam_sprite(sx, sy + 8, (uint16_t)(tile + 2));
+        oam_sprite(sx + 8, sy + 8, (uint16_t)(tile + 3));
+    }} else {{
+        oam_sprite(sx, sy, tile);
+    }}
+}}
+
+static void rle_unpack(const uint8_t *src, uint8_t *dst, uint16_t max_out) {{
+    uint16_t out = 0;
+    while (out < max_out) {{
+        uint8_t run = *src++;
+        if (run == 0) break;
+        uint8_t val = *src++;
+        while (run-- && out < max_out) dst[out++] = val;
+    }}
+    while (out < max_out) dst[out++] = 0;
+}}
+
+static uint8_t tile_flags_at(int16_t px, int16_t py) {{
+    int16_t tx = px >> 3;
+    int16_t ty = py >> 3;
+    if (tx < 0 || tx >= room_w || ty < 0 || ty >= room_h) return COLL_SOLID;
+    uint8_t t = room_tiles[(uint16_t)ty * (uint16_t)room_w + (uint16_t)tx];
+    return (t < 128) ? RETRO_TILE_FLAGS[t] : 0;
+}}
+
+static void draw_hud(void) {{
+    print_at(0, 0, "HP:");
+    print_u16(3, 0, player_hp, 3);
+    print_at(7, 0, "LV:");
+    print_u16(10, 0, player_lv, 2);
+    print_at(13, 0, "G:");
+    print_u16(15, 0, player_gold, 4);
+    print_at(21, 0, "SC:");
+    print_u16(24, 0, score, 4);
+}}
+
+static void draw_title_screen(void) {{
+    const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
+    clear_screen();
+    print_at(1, 1, "============================");
+    print_at(11, 3, RETRO_MENU_TITLE);
+    print_at(6, 9, RETRO_MENU_SUBTITLE);
+    print_at(10, 12, "> START");
+    print_at(12, 14, "LOAD");
+    print_at(3, 16, "D-PAD MOVE   A/START GO");
+    print_at(1, 18, "============================");
+    oam_begin();
+    draw_sprite_entry(112, 44, pdef->sprite_tile, pdef->is_16x16);
+    oam_end();
+    if (RETRO_TITLE_MUSIC_INDEX >= 0) select_music((int8_t)RETRO_TITLE_MUSIC_INDEX);
+    else if (RETRO_MUSIC_COUNT > 0) select_music(0);
+}}
+
+static void draw_wrapped(uint16_t col, uint16_t row, uint16_t width, const char *txt) {{
+    char line[32];
+    uint16_t i;
+    if (!txt) return;
+    while (*txt && row < 19) {{
+        while (*txt == ' ') txt++;
+        if (!*txt) break;
+        i = 0;
+        while (txt[i] && i < width && i < 28) {{ line[i] = txt[i]; i++; }}
+        if (txt[i] && txt[i] != ' ') {{
+            uint16_t sp = i;
+            while (sp > 0 && line[sp - 1] != ' ') sp--;
+            if (sp > 0) i = sp;
+        }}
+        line[i] = '\0';
+        print_at(col, row, line);
+        txt += i;
+        row++;
+    }}
+}}
+
+static void draw_cutscene_frame(void) {{
+#if RETRO_RPG_OPENING_COUNT > 0
+    const RetroRpgScenePanel *f = &RETRO_RPG_OPENING[cutscene_idx];
+    const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
+    clear_screen();
+    print_at(1, 0, "SCENE");
+    print_u16(7, 0, (uint16_t)(cutscene_idx + 1), 1);
+    print_at(8, 0, "/");
+    print_u16(9, 0, RETRO_RPG_OPENING_COUNT, 1);
+    print_at(20, 0, "[A] NEXT");
+    print_at(1, 1, "============================");
+    print_at(6, 3, f->banner);
+    print_at(1, 8, "============================");
+    draw_wrapped(1, 10, 28, f->line1);
+    draw_wrapped(1, 15, 28, f->line2);
+    oam_begin();
+    draw_sprite_entry(112, 40, pdef->sprite_tile, pdef->is_16x16);
+    oam_end();
+#endif
+}}
+
+static void load_room(uint8_t idx) {{
+    uint8_t i, r, c;
+    uint16_t total;
+    if (idx >= RETRO_ROOM_COUNT) idx = 0;
+    game_mode = 2;
+    room_w = RETRO_ROOM_W[idx];
+    room_h = RETRO_ROOM_H[idx];
+    if (room_w == 0 || room_w > 30) room_w = 20;
+    if (room_h == 0 || room_h > 19) room_h = 18;
+    total = (uint16_t)room_w * (uint16_t)room_h;
+    if (total > 1024) total = 1024;
+    rle_unpack(RETRO_ROOM_MAPS[idx], room_tiles, total);
+    room_off_x = (room_w < 30) ? (uint8_t)((30 - room_w) >> 1) : 0;
+    room_off_y = (room_h < 19) ? (uint8_t)(1 + ((19 - room_h) >> 1)) : 1;
+
+    clear_screen();
+    draw_hud();
+    for (r = 0; r < room_h && (room_off_y + r) < 20; ++r) {{
+        for (c = 0; c < room_w && (room_off_x + c) < 30; ++c) {{
+            uint8_t t = room_tiles[(uint16_t)r * (uint16_t)room_w + (uint16_t)c];
+            MEM_BG0_MAP[((uint16_t)(room_off_y + r) << 5) + (uint16_t)(room_off_x + c)] = t;
+        }}
+    }}
+
+    for (i = 0; i < MAX_ENTITIES; ++i) entities[i].active = 0;
+    for (i = 0; i < RETRO_ROOM_SPAWN_COUNTS[idx] && i < MAX_ENTITIES; ++i) {{
+        const RetroSpawn *sp = &RETRO_ROOM_SPAWNS[idx][i];
+        entities[i].active = 1;
+        entities[i].def = sp->actor_def;
+        entities[i].x = (int16_t)sp->tx << 3;
+        entities[i].y = (int16_t)sp->ty << 3;
+        entities[i].vx = 0;
+        entities[i].vy = 0;
+        entities[i].grounded = 0;
+    }}
+    if (RETRO_ROOM_MUSIC[idx] >= 0) select_music(RETRO_ROOM_MUSIC[idx]);
+    else if (RETRO_MUSIC_COUNT > 0) select_music(0);
+}}
+
 int main(void) {{
     uint32_t i;
-    int16_t px = 24, py = 120;
     REG_DISPCNT = 0x1140; /* Mode 0, BG0 + 1D OBJ sprites */
     REG_BG0CNT  = 0x1E00; /* Screenbase 30, Charbase 0, 4bpp */
 
-    for (i = 0; i < 4; ++i) {{ MEM_BG_PAL[i] = RETRO_PAL0[i]; MEM_OBJ_PAL[i] = RETRO_PAL0[i]; }}
+    for (i = 0; i < 16; ++i) {{
+        MEM_BG_PAL[i] = RETRO_BG_PAL[i];
+        MEM_OBJ_PAL[i] = RETRO_SPR_PAL[i];
+    }}
     for (i = 0; i < sizeof(RETRO_BG_TILES) / 2; ++i) {{
         MEM_VRAM[i] = ((const uint16_t *)RETRO_BG_TILES)[i];
     }}
     for (i = 0; i < sizeof(RETRO_SPR_TILES) / 2; ++i) {{
-        MEM_VRAM[0x8000 + i] = ((const uint16_t *)RETRO_SPR_TILES)[i];
+        MEM_OBJ_TILES[i] = ((const uint16_t *)RETRO_SPR_TILES)[i];
     }}
-    for (i = 0; i < 960; ++i) {{
-        MEM_VRAM[0x7800 + i] = RETRO_ROOM_0_NT[i];
-    }}
+    gba_audio_init();
+
+    if (game_mode == 0) draw_title_screen();
+    else load_room(0);
 
     while (1) {{
         uint16_t keys = (uint16_t)(~REG_KEYINPUT);
-        if ((keys & 0x0020) && px > 2) px -= 2; /* LEFT */
-        if ((keys & 0x0010) && px < 230) px += 2; /* RIGHT */
-        if ((keys & 0x0040) && py > 2) py -= 2; /* UP */
-        if ((keys & 0x0080) && py < 150) py += 2; /* DOWN */
+        uint16_t pressed = (uint16_t)(keys & (uint16_t)(~prev_keys));
+        prev_keys = keys;
+
+        music_tick();
+
+        if (game_mode == 0) {{
+            if (pressed & (KEY_A | KEY_B | KEY_START)) {{
+#if RETRO_RPG_OPENING_COUNT > 0
+                game_mode = 1;
+                cutscene_idx = 0;
+                draw_cutscene_frame();
+#else
+                load_room(0);
+#endif
+            }}
+        }} else if (game_mode == 1) {{
+#if RETRO_RPG_OPENING_COUNT > 0
+            if (pressed & (KEY_A | KEY_B | KEY_START)) {{
+                cutscene_idx++;
+                if (cutscene_idx >= RETRO_RPG_OPENING_COUNT) load_room(0);
+                else draw_cutscene_frame();
+            }}
+#else
+            load_room(0);
+#endif
+        }} else {{
+            uint8_t idx;
+            for (idx = 0; idx < MAX_ENTITIES; ++idx) {{
+                if (!entities[idx].active) continue;
+                const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[idx].def];
+                if (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER) {{
+                    int16_t nx = entities[idx].x;
+                    int16_t ny = entities[idx].y;
+                    uint8_t spd = def->speed ? def->speed : 1;
+                    if (keys & KEY_LEFT) nx -= spd;
+                    if (keys & KEY_RIGHT) nx += spd;
+                    if (!(tile_flags_at(nx + 4, entities[idx].y + 8) & COLL_SOLID) &&
+                        !(tile_flags_at(nx + 12, entities[idx].y + 8) & COLL_SOLID)) {{
+                        entities[idx].x = nx;
+                    }}
+                    if (keys & KEY_UP) ny -= spd;
+                    if (keys & KEY_DOWN) ny += spd;
+                    if (!(tile_flags_at(entities[idx].x + 4, ny + 8) & COLL_SOLID) &&
+                        !(tile_flags_at(entities[idx].x + 12, ny + 8) & COLL_SOLID)) {{
+                        entities[idx].y = ny;
+                    }}
+                }}
+            }}
+            oam_begin();
+            for (idx = 0; idx < MAX_ENTITIES; ++idx) {{
+                if (!entities[idx].active) continue;
+                const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[idx].def];
+                int16_t sx = (int16_t)(entities[idx].x + ((int16_t)room_off_x << 3));
+                int16_t sy = (int16_t)(entities[idx].y + ((int16_t)room_off_y << 3));
+                draw_sprite_entry(sx, sy, def->sprite_tile, def->is_16x16);
+            }}
+            oam_end();
+        }}
         gba_wait_vblank();
-        MEM_OAM[0] = (uint16_t)(py & 0xFF);
-        MEM_OAM[1] = (uint16_t)(px & 0x1FF);
-        MEM_OAM[2] = 1;
     }}
     return 0;
 }}
 "#,
-                name = ir.name,
-                coll_solid = COLL_SOLID,
-                coll_hazard = COLL_HAZARD,
-                behav_plat = BEHAV_PLATFORMER_PLAYER,
-                behav_top = BEHAV_TOPDOWN_PLAYER,
-            ),
-            "CC := arm-none-eabi-gcc\nOBJCOPY := arm-none-eabi-objcopy\n\
-             all: game.gba\n\
-             game.elf: main.c game_data.h\n\
-             \t$(CC) -mthumb-interwork -mthumb -O2 -specs=gba.specs main.c -o game.elf\n\
-             game.gba: game.elf\n\
-             \t$(OBJCOPY) -O binary game.elf game.gba\n",
-        ),
+                    name = ir.name,
+                    coll_solid = COLL_SOLID,
+                    coll_hazard = COLL_HAZARD,
+                    behav_plat = BEHAV_PLATFORMER_PLAYER,
+                    behav_top = BEHAV_TOPDOWN_PLAYER,
+                ),
+                "CC := arm-none-eabi-gcc\nOBJCOPY := arm-none-eabi-objcopy\n\
+                 all: game.gba\n\
+                 game.elf: crt0.s main.c game_data.h gba.ld\n\
+                 \t$(CC) -mcpu=arm7tdmi -marm -O2 -ffreestanding -nostdlib -T gba.ld crt0.s main.c -lgcc -o game.elf\n\
+                 game.gba: game.elf\n\
+                 \t$(OBJCOPY) -O binary game.elf game.gba\n",
+            )
+        }
         Chipset::Neogeo => (
             format!(
                 r#"/* Auto-generated by Vectrune Retro — Neo Geo ({name}) */
@@ -225,7 +846,7 @@ int main(void) {{
     uint16_t frame = 0;
     for (;;) {{
         amiga_wait_vblank();
-        CUSTOM_COLOR00 = (uint16_t)(RETRO_PAL0[0] & 0x0FFF);
+        CUSTOM_COLOR00 = (uint16_t)(RETRO_BG_PAL[0] & 0x0FFF);
         (void)CUSTOM_JOY1DAT;
         ++frame;
     }}
@@ -242,6 +863,47 @@ int main(void) {{
     fs::write(&main_path, main_c).context("writing Tier 3 main.c")?;
     fs::write(dir.join("Makefile"), makefile).context("writing Tier 3 Makefile")?;
     Ok(main_path)
+}
+
+/// Patch the GBA cartridge header (`0xA0..0xBF`) with title, fixed `0x96` byte, and complement checksum.
+fn finalize_gba_rom(rom: &mut Vec<u8>, title: &str) {
+    if rom.len() < 0xC0 {
+        rom.resize(0xC0, 0);
+    }
+    // 12-byte uppercase ASCII title at 0xA0..0xAB
+    let upper: Vec<u8> = title
+        .bytes()
+        .map(|b| if b.is_ascii_alphanumeric() { b.to_ascii_uppercase() } else { b' ' })
+        .take(12)
+        .collect();
+    for i in 0..12 {
+        rom[0xA0 + i] = upper.get(i).copied().unwrap_or(0);
+    }
+    // Game code (4 bytes) + maker code (2 bytes) + fixed 0x96
+    rom[0xAC..0xB0].copy_from_slice(b"VCTR");
+    rom[0xB0..0xB2].copy_from_slice(b"00");
+    rom[0xB2] = 0x96;
+    rom[0xB3] = 0x00;
+    rom[0xB4] = 0x00;
+    for b in &mut rom[0xB5..0xBD] {
+        *b = 0;
+    }
+    // Complement check at 0xBD: -(sum(0xA0..=0xBC) + 0x19) & 0xFF
+    let mut sum: u8 = 0;
+    for &b in &rom[0xA0..=0xBC] {
+        sum = sum.wrapping_add(b);
+    }
+    rom[0xBD] = 0u8.wrapping_sub(sum.wrapping_add(0x19));
+    rom[0xBE] = 0;
+    rom[0xBF] = 0;
+    // Pad to 32 KB minimum, 4-byte aligned
+    let min_len = 32 * 1024;
+    if rom.len() < min_len {
+        rom.resize(min_len, 0xFF);
+    } else if rom.len() % 4 != 0 {
+        let pad = 4 - (rom.len() % 4);
+        rom.resize(rom.len() + pad, 0xFF);
+    }
 }
 
 /// Build a Tier 3 ROM/binary (`gba`, `neogeo`, `amiga`).
@@ -261,28 +923,80 @@ pub fn build_tier3_rom(
         }
     };
     emit_tier3_c_project(doc, chipset, work_dir)?;
-    let status = Command::new("make")
+
+    if chipset == Chipset::Gba {
+        let cc = &toolchain.compiler_path;
+        let objcopy_name = if cfg!(windows) {
+            "arm-none-eabi-objcopy.exe"
+        } else {
+            "arm-none-eabi-objcopy"
+        };
+        let objcopy = cc
+            .parent()
+            .map(|p| p.join(objcopy_name))
+            .filter(|p| p.is_file())
+            .unwrap_or_else(|| PathBuf::from("arm-none-eabi-objcopy"));
+
+        let status = Command::new(cc)
+            .current_dir(work_dir)
+            .args([
+                "-mcpu=arm7tdmi",
+                "-marm",
+                "-O2",
+                "-ffreestanding",
+                "-nostdlib",
+                "-T",
+                "gba.ld",
+                "crt0.s",
+                "main.c",
+                "-lgcc",
+                "-o",
+                "game.elf",
+            ])
+            .status()
+            .with_context(|| format!("invoking {} for GBA", cc.display()))?;
+        if !status.success() {
+            bail!("GBA arm-none-eabi-gcc failed with exit status {:?}", status.code());
+        }
+
+        let status = Command::new(&objcopy)
+            .current_dir(work_dir)
+            .args(["-O", "binary", "game.elf", "game.gba"])
+            .status()
+            .with_context(|| format!("invoking {} for GBA", objcopy.display()))?;
+        if !status.success() {
+            bail!("GBA objcopy failed with exit status {:?}", status.code());
+        }
+
+        let built = work_dir.join("game.gba");
+        let mut rom = fs::read(&built)
+            .with_context(|| format!("reading built GBA ROM {}", built.display()))?;
+        let title = parse_and_validate(doc)
+            .map(|p| p.name)
+            .unwrap_or_else(|_| "VECTRUNE".to_string());
+        finalize_gba_rom(&mut rom, &title);
+        if let Some(parent) = output.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+        fs::write(output, &rom)
+            .with_context(|| format!("writing GBA ROM {}", output.display()))?;
+        return Ok(());
+    }
+
+    let make_bin = crate::apps::retro::toolchain::find_make(toolchain.sdk_root.as_deref());
+    let status = Command::new(&make_bin)
         .current_dir(work_dir)
         .env("CC", &toolchain.compiler_path)
         .status()
-        .with_context(|| format!("invoking make for {}", chipset.display_name()))?;
+        .with_context(|| format!("invoking {} for {}", make_bin.display(), chipset.display_name()))?;
     if !status.success() {
         bail!(
             "{} build failed with exit status {:?}",
             chipset.display_name(),
             status.code()
         );
-    }
-    if chipset == Chipset::Gba {
-        let built = work_dir.join("game.gba");
-        if built.is_file() {
-            if let Some(parent) = output.parent() {
-                if !parent.as_os_str().is_empty() {
-                    fs::create_dir_all(parent)?;
-                }
-            }
-            fs::copy(&built, output)?;
-        }
     }
     Ok(())
 }

@@ -159,6 +159,7 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
 <script>
   window.EJS_player = "#game";
   window.EJS_core = "{core}";
+  window.EJS_gameName = "game.{rom_ext}";
   window.EJS_pathtodata = "{data_path}";
   window.EJS_color = "#73eff7";
   window.EJS_startOnLoaded = true;
@@ -174,6 +175,7 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
         chipset_name = chipset.display_name(),
         source_badge = source_badge,
         core = core,
+        rom_ext = chipset.default_rom_extension(),
         data_path = data_path,
         rom_setup_js = rom_setup_js,
     )

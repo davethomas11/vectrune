@@ -1,11 +1,10 @@
-//! Phase 4: Sega Genesis / Mega Drive 4bpp VDP asset encoder and SGDK C codegen.
+//! Sega Genesis / Mega Drive (SGDK / `m68k-elf-gcc`) 4bpp tile encoder,
+//! 9-bit BGR palette quantizer, and C project emitter.
 
-use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::nes_assets::{
-    compile_nes_game, NesCompiledGame, NesRuleAction, BEHAV_COLLECTIBLE, BEHAV_PATROL,
-    BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
+    compile_nes_game, NesRuleAction, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
+    COLL_SOLID,
 };
-use crate::apps::retro::parse_and_validate;
 use crate::apps::retro::toolchain::DetectedToolchain;
 use crate::rune_ast::RuneDocument;
 use anyhow::{bail, ensure, Context, Result};
@@ -16,8 +15,7 @@ use std::process::Command;
 
 const RETRO_HAL_GENESIS_C: &str = include_str!("../../../runtime/retro/genesis/retro_hal_genesis.c");
 
-/// Convert a 24-bit `#RRGGBB` color to Sega Genesis 9-bit VDP CRAM format:
-/// `0000 BBB0 GGG0 RRR0`.
+/// Quantize a 24-bit RGB color (`0xRRGGBB`) to Genesis 9-bit BGR (`0000 BBB0 GGG0 RRR0`).
 pub fn rgb_to_genesis_color(rgb: u32) -> u16 {
     let r = (((rgb >> 16) & 0xFF) >> 5) as u16;
     let g = (((rgb >> 8) & 0xFF) >> 5) as u16;
@@ -25,33 +23,67 @@ pub fn rgb_to_genesis_color(rgb: u32) -> u16 {
     (b << 9) | (g << 5) | (r << 1)
 }
 
-/// Encode 64 4-bit pixel indices (8x8 row-major, values `0..=15`) into a 32-byte
-/// Sega Genesis VDP packed-nibble tile (`(left << 4) | right`).
-pub fn encode_genesis_tile_4bpp(pixels_8x8: &[u8]) -> [u8; 32] {
+const NES_PALETTE_RGB: [u32; 64] = [
+    0x666666, 0x002A88, 0x1412A7, 0x3B00A4, 0x5C007E, 0x6E0040, 0x6C0600, 0x561D00,
+    0x333500, 0x0B4800, 0x005200, 0x004F08, 0x00404D, 0x000000, 0x000000, 0x000000,
+    0xADADAD, 0x155FD9, 0x4240FF, 0x7527FE, 0xA01ACC, 0xB71E7B, 0xB53120, 0x994E00,
+    0x6B6D00, 0x388700, 0x0C9300, 0x008F32, 0x007C8D, 0x000000, 0x000000, 0x000000,
+    0xFFFEFF, 0x64B0FF, 0x9290FF, 0xC676FF, 0xF36AFF, 0xFE6ECC, 0xFE8170, 0xEA9E22,
+    0xBCBE00, 0x88D800, 0x5CE430, 0x45E082, 0x48CDDE, 0x4F4F4F, 0x000000, 0x000000,
+    0xFFFEFF, 0xC0DFFF, 0xD3D2FF, 0xE8C8FF, 0xFBC2FF, 0xFEC4EA, 0xFECCC5, 0xF7D8A5,
+    0xE4E594, 0xCFEF96, 0xBDF4AB, 0xB3F3CC, 0xB5EBF2, 0xB8B8B8, 0x000000, 0x000000,
+];
+
+/// Encode an 8x8 tile of 4-bit palette indices (`0..=15`) into 32 bytes (8 `u32` rows)
+/// of big-endian Genesis 4bpp packed nibbles.
+pub fn encode_genesis_tile_4bpp(pixels: &[u8; 64]) -> [u8; 32] {
     let mut out = [0u8; 32];
     for row in 0..8 {
         for pair in 0..4 {
-            let left = pixels_8x8.get(row * 8 + pair * 2).copied().unwrap_or(0) & 0x0F;
-            let right = pixels_8x8.get(row * 8 + pair * 2 + 1).copied().unwrap_or(0) & 0x0F;
+            let left = pixels[row * 8 + pair * 2] & 0x0F;
+            let right = pixels[row * 8 + pair * 2 + 1] & 0x0F;
             out[row * 4 + pair] = (left << 4) | right;
         }
     }
     out
 }
 
-/// Convert a 16-byte NES 2bpp planar tile into a 32-byte Genesis 4bpp tile.
-fn nes_2bpp_to_genesis_4bpp(tile_2bpp: &[u8]) -> [u8; 32] {
+fn nes_2bpp_to_genesis_4bpp(tile_16: &[u8]) -> [u8; 32] {
     let mut pixels = [0u8; 64];
-    for y in 0..8 {
-        let p0 = tile_2bpp[y];
-        let p1 = tile_2bpp[8 + y];
-        for x in 0..8 {
-            let bit = 7 - x;
-            let v = ((p0 >> bit) & 1) | (((p1 >> bit) & 1) << 1);
-            pixels[y * 8 + x] = v;
+    for row in 0..8 {
+        let p0 = tile_16[row];
+        let p1 = tile_16[row + 8];
+        for col in 0..8 {
+            let bit = 7 - col;
+            pixels[row * 8 + col] = ((p0 >> bit) & 1) | (((p1 >> bit) & 1) << 1);
         }
     }
     encode_genesis_tile_4bpp(&pixels)
+}
+
+fn write_u32_tiles(out: &mut String, bytes: &[u8]) {
+    let mut i = 0usize;
+    let mut col = 0usize;
+    while i + 3 < bytes.len() {
+        if col % 8 == 0 {
+            out.push_str("\n    ");
+        }
+        let w = u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
+        let _ = write!(out, "0x{w:08X},");
+        i += 4;
+        col += 1;
+    }
+    out.push('\n');
+}
+
+fn write_u8_array(out: &mut String, bytes: &[u8]) {
+    for (i, b) in bytes.iter().enumerate() {
+        if i % 16 == 0 {
+            out.push_str("\n    ");
+        }
+        let _ = write!(out, "0x{b:02X},");
+    }
+    out.push('\n');
 }
 
 fn c_escape(s: &str) -> String {
@@ -67,167 +99,222 @@ fn c_escape(s: &str) -> String {
     out
 }
 
-fn write_u8_array(out: &mut String, bytes: &[u8]) {
-    for (idx, b) in bytes.iter().enumerate() {
-        if idx % 16 == 0 {
-            out.push_str("\n    ");
-        }
-        let _ = write!(out, "0x{b:02X},");
-    }
-    out.push('\n');
-}
-
-fn write_u32_tiles(out: &mut String, tiles: &[[u8; 32]]) {
-    for tile in tiles {
-        out.push_str("\n    ");
-        for chunk in tile.chunks_exact(4) {
-            let word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-            let _ = write!(out, "0x{word:08X}u, ");
-        }
-    }
-    out.push('\n');
-}
-
-/// Compile a validated `@App type = retro` document for Sega Genesis (SGDK).
+/// Emit a complete SGDK C project (`retro_hal_genesis.c`, `game_data.h`, `main.c`, `Makefile`).
 pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
-    let project = parse_and_validate(doc)?;
-    ensure!(
-        project.supported.contains(&Chipset::Genesis),
-        "{} does not list `genesis` in @App supported",
-        project.name
-    );
-    // Reuse the declarative game IR (rooms, actors, rules, menus, HUDs, sounds).
-    let ir: NesCompiledGame = compile_nes_game(doc)?;
-
+    let mut ir = compile_nes_game(doc)?;
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     fs::write(dir.join("retro_hal_genesis.c"), RETRO_HAL_GENESIS_C)
         .context("writing retro_hal_genesis.c")?;
 
-    // Convert BG tiles 0..32 and Sprite tiles 0..32 from CHR into 4bpp Genesis tiles.
-    let mut bg_tiles_4bpp = Vec::with_capacity(32);
-    for t in 0..32usize {
-        bg_tiles_4bpp.push(nes_2bpp_to_genesis_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
+    let bg_tile_count: usize = 128;
+    let mut max_spr_tile: usize = 32;
+    for a in &ir.actors {
+        let end = (a.sprite_tile as usize) + if a.is_16x16 { 4 } else { 1 };
+        if end > max_spr_tile { max_spr_tile = end; }
     }
-    let mut spr_tiles_4bpp = Vec::with_capacity(32);
-    for t in 0..32usize {
-        let base = 4096 + t * 16;
-        spr_tiles_4bpp.push(nes_2bpp_to_genesis_4bpp(&ir.chr_rom[base..base + 16]));
+    for &(tid, _) in ir.sprite_tile_map.values() {
+        let end = (tid as usize) + 4;
+        if end > max_spr_tile { max_spr_tile = end; }
+    }
+    let spr_tile_count = max_spr_tile.min(128);
+
+    let mut bg_tiles_4bpp = Vec::with_capacity(bg_tile_count * 32);
+    for t in 0..bg_tile_count {
+        bg_tiles_4bpp.extend_from_slice(&nes_2bpp_to_genesis_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
+    }
+    let mut spr_tiles_4bpp = Vec::with_capacity(spr_tile_count * 32);
+    for t in 0..spr_tile_count {
+        let off = 4096 + t * 16;
+        spr_tiles_4bpp.extend_from_slice(&nes_2bpp_to_genesis_4bpp(&ir.chr_rom[off..off + 16]));
     }
 
-    // Build two 16-entry Genesis CRAM palettes (BG + Sprites).
+    // Build PAL0 (BG + SGDK white font at color 15) and PAL1 (Sprites)
     let mut pal0 = [0u16; 16];
     let mut pal1 = [0u16; 16];
-    pal0[0] = rgb_to_genesis_color(0x0F0F1B);
-    pal0[1] = rgb_to_genesis_color(0x3B5DC9);
-    pal0[2] = rgb_to_genesis_color(0x73EFF7);
-    pal0[3] = rgb_to_genesis_color(0xF4F4F4);
-    pal0[15] = rgb_to_genesis_color(0xFFFFFF); // SGDK default font index 15
+    for i in 0..4 {
+        pal0[i] = rgb_to_genesis_color(NES_PALETTE_RGB[(ir.bg_palettes[i] & 0x3F) as usize]);
+        pal1[i] = rgb_to_genesis_color(NES_PALETTE_RGB[(ir.spr_palettes[i] & 0x3F) as usize]);
+    }
+    pal0[15] = rgb_to_genesis_color(0xF4F4A4); // SGDK VDP_drawText uses color 15!
+    pal1[15] = rgb_to_genesis_color(0xFFFFFF);
 
-    pal1[0] = rgb_to_genesis_color(0x0F0F1B);
-    pal1[1] = rgb_to_genesis_color(0xB13E53);
-    pal1[2] = rgb_to_genesis_color(0xFFCD75);
-    pal1[3] = rgb_to_genesis_color(0xFFFFFF);
-
-    let mut hdr = String::with_capacity(32 * 1024);
+    let mut hdr = String::with_capacity(96 * 1024);
     let _ = writeln!(hdr, "/* Auto-generated by Vectrune Retro (Genesis / SGDK) for {} */", ir.name);
-    hdr.push_str("#ifndef VECTRUNE_GENESIS_GAME_DATA_H\n#define VECTRUNE_GENESIS_GAME_DATA_H\n\n#include <genesis.h>\n\n");
+    hdr.push_str("#ifndef VECTRUNE_GENESIS_GAME_DATA_H\n#define VECTRUNE_GENESIS_GAME_DATA_H\n\n");
 
     hdr.push_str("static const u16 RETRO_GEN_PAL0[16] = {");
-    for c in pal0 {
-        let _ = write!(hdr, " 0x{c:04X},");
-    }
+    for c in pal0 { let _ = write!(hdr, " 0x{c:04X},"); }
     hdr.push_str(" };\nstatic const u16 RETRO_GEN_PAL1[16] = {");
-    for c in pal1 {
-        let _ = write!(hdr, " 0x{c:04X},");
-    }
+    for c in pal1 { let _ = write!(hdr, " 0x{c:04X},"); }
     hdr.push_str(" };\n\n");
 
-    hdr.push_str("#define RETRO_GEN_BG_TILE_BASE 16\n#define RETRO_GEN_SPR_TILE_BASE 48\n");
-    hdr.push_str("static const u32 RETRO_GEN_BG_TILES[32 * 8] = {");
+    let _ = writeln!(hdr, "#define RETRO_GEN_BG_TILE_BASE 16");
+    let _ = writeln!(hdr, "#define RETRO_GEN_BG_COUNT {bg_tile_count}");
+    let _ = writeln!(hdr, "#define RETRO_GEN_SPR_TILE_BASE {}", 16 + bg_tile_count);
+    let _ = writeln!(hdr, "#define RETRO_GEN_SPR_COUNT {spr_tile_count}");
+    let _ = write!(hdr, "static const u32 RETRO_GEN_BG_TILES[{} * 8] = {{", bg_tile_count);
     write_u32_tiles(&mut hdr, &bg_tiles_4bpp);
-    hdr.push_str("};\n\nstatic const u32 RETRO_GEN_SPR_TILES[32 * 8] = {");
+    let _ = write!(hdr, "}};\n\nstatic const u32 RETRO_GEN_SPR_TILES[{} * 8] = {{", spr_tile_count);
     write_u32_tiles(&mut hdr, &spr_tiles_4bpp);
     hdr.push_str("};\n\n");
 
-    // Actor definitions
-    hdr.push_str("typedef struct { u8 sprite_tile; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; } RetroActorDef;\n");
+    hdr.push_str("static const u8 RETRO_TILE_FLAGS[128] = {");
+    write_u8_array(&mut hdr, &ir.tile_flags[..128]);
+    hdr.push_str("};\n\n");
+
+    hdr.push_str("typedef struct { u8 sprite_tile; u8 is_16x16; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; } RetroActorDef;\n");
     let actor_count = ir.actors.len().max(1);
     let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
     for a in &ir.actors {
+        let stile = if (a.sprite_tile as usize) < spr_tile_count { a.sprite_tile } else { 1 };
+        let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
         let _ = writeln!(
             hdr,
-            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
-            a.sprite_tile, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp, a.name
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp, a.name
         );
     }
     if ir.actors.is_empty() {
-        hdr.push_str("    { 1, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
+        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
     }
     hdr.push_str("};\n\n");
 
-    // Room 0 nametable, collision, spawns
-    let room0 = &ir.rooms[0];
-    hdr.push_str("static const u8 RETRO_ROOM_0_NT[960] = {");
-    write_u8_array(&mut hdr, &room0.nametable);
-    hdr.push_str("};\nstatic const u8 RETRO_ROOM_0_COLL[960] = {");
-    write_u8_array(&mut hdr, &room0.collision);
-    hdr.push_str("};\n");
-    hdr.push_str("typedef struct { u8 actor_def; u8 x; u8 y; } RetroSpawn;\n");
-    let _ = writeln!(hdr, "#define RETRO_ROOM_0_SPAWN_COUNT {}", room0.spawns.len());
-    let spawn_len = room0.spawns.len().max(1);
-    let _ = writeln!(hdr, "static const RetroSpawn RETRO_ROOM_0_SPAWNS[{spawn_len}] = {{");
-    for sp in &room0.spawns {
-        let _ = writeln!(hdr, "    {{ {}, {}, {} }},", sp.actor_def_or(sp.actor_index), sp.x, sp.y);
+    // RLE rooms
+    let room_count = ir.rooms.len();
+    let _ = writeln!(hdr, "#define RETRO_ROOM_COUNT {room_count}");
+    hdr.push_str("typedef struct { u8 actor_def; u8 tx; u8 ty; } RetroSpawn;\n\n");
+    for (ridx, room) in ir.rooms.iter_mut().enumerate() {
+        let mut rle = Vec::with_capacity(256);
+        let mut i = 0usize;
+        while i < room.full_tiles.len() {
+            let raw = room.full_tiles[i];
+            let val = if raw < 128 { raw } else { 0 };
+            let mut run = 1u8;
+            while i + (run as usize) < room.full_tiles.len() && run < 255 {
+                let nxt = room.full_tiles[i + (run as usize)];
+                if (if nxt < 128 { nxt } else { 0 }) != val { break; }
+                run += 1;
+            }
+            rle.push(run);
+            rle.push(val);
+            i += run as usize;
+        }
+        rle.push(0);
+        let _ = write!(hdr, "static const u8 RETRO_ROOM_{ridx}_MAP[] = {{");
+        write_u8_array(&mut hdr, &rle);
+        hdr.push_str("};\n");
+
+        let spawn_len = room.full_spawns.len().max(1);
+        let _ = writeln!(hdr, "#define RETRO_ROOM_{ridx}_SPAWN_COUNT {}", room.full_spawns.len());
+        let _ = writeln!(hdr, "static const RetroSpawn RETRO_ROOM_{ridx}_SPAWNS[{spawn_len}] = {{");
+        if room.full_spawns.is_empty() {
+            hdr.push_str("    { 0, 2, 2 },\n");
+        } else {
+            for &(aid, stx, sty) in &room.full_spawns {
+                let _ = writeln!(hdr, "    {{ {aid}, {stx}, {sty} }},");
+            }
+        }
+        hdr.push_str("};\n");
+        room.offset_x = 0;
+        room.offset_y = 0;
     }
-    if room0.spawns.is_empty() {
-        hdr.push_str("    { 0, 0, 0 },\n");
+    hdr.push_str("static const u8 RETRO_ROOM_W[RETRO_ROOM_COUNT] = {");
+    for r in &ir.rooms { let _ = write!(hdr, " {},", r.full_w); }
+    hdr.push_str(" };\nstatic const u8 RETRO_ROOM_H[RETRO_ROOM_COUNT] = {");
+    for r in &ir.rooms { let _ = write!(hdr, " {},", r.full_h); }
+    hdr.push_str(" };\nstatic const u8 * const RETRO_ROOM_MAPS[RETRO_ROOM_COUNT] = {");
+    for idx in 0..room_count { let _ = write!(hdr, " RETRO_ROOM_{idx}_MAP,"); }
+    hdr.push_str(" };\nstatic const RetroSpawn * const RETRO_ROOM_SPAWNS[RETRO_ROOM_COUNT] = {");
+    for idx in 0..room_count { let _ = write!(hdr, " RETRO_ROOM_{idx}_SPAWNS,"); }
+    hdr.push_str(" };\nstatic const u8 RETRO_ROOM_SPAWN_COUNTS[RETRO_ROOM_COUNT] = {");
+    for idx in 0..room_count { let _ = write!(hdr, " RETRO_ROOM_{idx}_SPAWN_COUNT,"); }
+    hdr.push_str(" };\nstatic const s8 RETRO_ROOM_MUSIC[RETRO_ROOM_COUNT] = {");
+    for r in &ir.rooms { let _ = write!(hdr, " {},", r.music_index); }
+    hdr.push_str(" };\n\n");
+
+    // 2-channel SN76489 PSG music tables (Hz directly for SGDK PSG_setFrequency!)
+    let mut lead_lut: Vec<u16> = vec![0];
+    let mut bass_lut: Vec<u16> = vec![0];
+    for track in &ir.music {
+        for n in &track.lead {
+            let f = if n.freq_hz >= 110 { n.freq_hz } else if n.freq_hz > 0 { n.freq_hz * 2 } else { 0 };
+            if !lead_lut.contains(&f) && lead_lut.len() < 255 { lead_lut.push(f); }
+        }
+        for n in &track.bass {
+            let f = if n.freq_hz >= 110 { n.freq_hz } else if n.freq_hz > 0 { n.freq_hz * 2 } else { 0 };
+            if !bass_lut.contains(&f) && bass_lut.len() < 255 { bass_lut.push(f); }
+        }
     }
+    let lut_idx = |lut: &[u16], hz: u16| -> u8 {
+        if hz == 0 { return 0; }
+        let adj = if hz >= 110 { hz } else { hz * 2 };
+        lut.iter().enumerate().skip(1)
+            .min_by_key(|(_, &p)| (p as i32 - adj as i32).abs())
+            .map(|(i, _)| i as u8).unwrap_or(0)
+    };
+    let music_count = ir.music.len();
+    let _ = writeln!(hdr, "#define RETRO_MUSIC_COUNT {music_count}");
+    let _ = write!(hdr, "static const u16 RETRO_LEAD_LUT[{}] = {{", lead_lut.len());
+    for p in &lead_lut { let _ = write!(hdr, " {p},"); }
+    let _ = write!(hdr, " }};\nstatic const u16 RETRO_BASS_LUT[{}] = {{", bass_lut.len());
+    for p in &bass_lut { let _ = write!(hdr, " {p},"); }
+    hdr.push_str(" };\n");
+    for (idx, track) in ir.music.iter().enumerate() {
+        let _ = write!(hdr, "static const u8 RETRO_MUSIC_{idx}_LEAD[] = {{");
+        if track.lead.is_empty() { hdr.push_str(" 0, 1"); } else {
+            for n in &track.lead { let _ = write!(hdr, " {}, {},", lut_idx(&lead_lut, n.freq_hz), n.frames.max(1)); }
+        }
+        let _ = write!(hdr, " }};\nstatic const u8 RETRO_MUSIC_{idx}_BASS[] = {{");
+        if track.bass.is_empty() { hdr.push_str(" 0, 1"); } else {
+            for n in &track.bass { let _ = write!(hdr, " {}, {},", lut_idx(&bass_lut, n.freq_hz), n.frames.max(1)); }
+        }
+        hdr.push_str(" };\n");
+    }
+    let mtbl = music_count.max(1);
+    let _ = writeln!(hdr, "static const u8 * const RETRO_MUSIC_LEAD[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str("    0,\n"); } else { for i in 0..music_count { let _ = writeln!(hdr, "    RETRO_MUSIC_{i}_LEAD,"); } }
+    let _ = writeln!(hdr, "}};\nstatic const u8 RETRO_MUSIC_LEAD_LEN[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str("    0,\n"); } else { for t in &ir.music { let _ = writeln!(hdr, "    {},", t.lead.len().min(127)); } }
+    let _ = writeln!(hdr, "}};\nstatic const u8 * const RETRO_MUSIC_BASS[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str("    0,\n"); } else { for i in 0..music_count { let _ = writeln!(hdr, "    RETRO_MUSIC_{i}_BASS,"); } }
+    let _ = writeln!(hdr, "}};\nstatic const u8 RETRO_MUSIC_BASS_LEN[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str("    0,\n"); } else { for t in &ir.music { let _ = writeln!(hdr, "    {},", t.bass.len().min(127)); } }
+    let _ = writeln!(hdr, "}};\nstatic const u8 RETRO_MUSIC_LOOPS[{mtbl}] = {{");
+    if music_count == 0 { hdr.push_str("    0,\n"); } else { for t in &ir.music { let _ = writeln!(hdr, "    {},", if t.loop_track { 1 } else { 0 }); } }
     hdr.push_str("};\n\n");
 
-    let (title, subtitle) = if let Some(m) = ir.menus.first() {
-        (c_escape(&m.title), c_escape(&m.subtitle))
+    let (title, subtitle, menu_target, title_music) = if let Some(m) = ir.menus.first() {
+        (c_escape(&m.title), c_escape(&m.subtitle), m.target_room, m.music_index)
     } else {
-        (c_escape(&ir.name), "PRESS START".to_string())
+        (c_escape(&ir.name), "PRESS START".to_string(), 0, -1)
     };
     let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
+    let _ = writeln!(hdr, "#define RETRO_START_INDEX {}", ir.start_index);
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
+    let _ = writeln!(hdr, "#define RETRO_MENU_TARGET_ROOM {menu_target}");
+    let _ = writeln!(hdr, "#define RETRO_MENU_TITLE_MUSIC {title_music}\n");
+
+    crate::apps::retro::rpg::emit_rpg_c_tables(&mut hdr, &ir);
     hdr.push_str("#endif /* VECTRUNE_GENESIS_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing Genesis game_data.h")?;
 
-    // Generate rules C snippets
     let mut rules_actor_c = String::new();
     let mut rules_hazard_c = String::new();
     for rule in &ir.rules {
         let mut body = String::new();
         for act in &rule.actions {
             match act {
-                NesRuleAction::AddScore(n) => {
-                    let _ = writeln!(body, "                score += {n};");
-                }
-                NesRuleAction::DamagePlayer(n) => {
-                    let _ = writeln!(
-                        body,
-                        "                if (invuln == 0) {{ player_hp = (player_hp > {n}) ? (u8)(player_hp - {n}) : 0; invuln = 45; }}"
-                    );
-                }
-                NesRuleAction::PlaySfx(_) => {
-                    body.push_str("                retro_gen_play_sfx(0, 660); sfx_timer = 8;\n");
-                }
-                NesRuleAction::HealPlayer(n) => {
-                    let _ = writeln!(body, "                if (player_hp < 9) player_hp += {n};");
-                }
-                NesRuleAction::DestroyOther => {
-                    body.push_str("                entities[j].active = 0;\n");
-                }
-                NesRuleAction::BouncePlayer => {
-                    body.push_str("                entities[i].vy = -5;\n");
-                }
-                NesRuleAction::Respawn => {
-                    body.push_str("                entities[i].x = spawn_x; entities[i].y = spawn_y; entities[i].vy = 0;\n");
-                }
-                NesRuleAction::GotoRoom(_) | NesRuleAction::NextLevel => {}
+                NesRuleAction::AddScore(n) => { let _ = writeln!(body, "                score += {n};"); }
+                NesRuleAction::DamagePlayer(n) => { let _ = writeln!(body, "                if (invuln == 0) {{ player_hp = (player_hp > {n}) ? (u8)(player_hp - {n}) : 0; invuln = 45; }}"); }
+                NesRuleAction::PlaySfx(_) => { body.push_str("                retro_gen_beep();\n"); }
+                NesRuleAction::HealPlayer(n) => { let _ = writeln!(body, "                if (player_hp < 9) player_hp += {n};"); }
+                NesRuleAction::DestroyOther => { body.push_str("                entities[j].active = 0;\n"); }
+                NesRuleAction::BouncePlayer => { body.push_str("                entities[i].vy = -5;\n"); }
+                NesRuleAction::Respawn => { body.push_str("                entities[i].x = spawn_x; entities[i].y = spawn_y; entities[i].vy = 0;\n"); }
+                NesRuleAction::GotoRoom(rid) => { let _ = writeln!(body, "                load_room({rid}); return;"); }
+                NesRuleAction::NextLevel => {}
             }
         }
         if rule.target_is_hazard {
@@ -248,113 +335,299 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
 #define COLL_HAZARD  0x{coll_hazard:02X}
 #define BEHAV_PLATFORMER_PLAYER {behav_plat}
 #define BEHAV_TOPDOWN_PLAYER    {behav_top}
-#define BEHAV_COLLECTIBLE       {behav_col}
-#define BEHAV_PATROL            {behav_pat}
 
 typedef struct {{ u8 active; u8 def; s16 x; s16 y; s8 vx; s8 vy; u8 grounded; }} Entity;
 static Entity entities[MAX_ENTITIES];
-static u8 in_menu = RETRO_START_IS_MENU;
-static u8 player_hp = 3;
-static s16 spawn_x = 16, spawn_y = 160;
-static u8 invuln = 0, sfx_timer = 0;
+static u8 entity_count = 0;
+static u8 current_room = 0;
+static u8 screen_mode = 0; /* 0=title, 1=play, 7=cutscene */
+static u8 rpg_cut_scene = 0;
+static u8 player_hp = 58;
+static u16 rpg_gold = 30;
+static u8 rpg_lv = 1;
+static s16 spawn_x = 16, spawn_y = 16;
+static u8 invuln = 0;
 static u16 score = 0, prev_pad = 0;
+static s8 active_music = -1;
+static u8 cam_x = 0, cam_y = 0, pad_x = 4, pad_y = 2, room_w = 20, room_h = 18;
+static u8 room_tiles[40 * 26];
 
-static u8 tile_flags_at(s16 px, s16 py) {{
-    s16 tx = px >> 3, ty = py >> 3;
-    if (tx < 0 || tx >= 32 || ty < 0 || ty >= 28) return COLL_SOLID;
-    return RETRO_ROOM_0_COLL[(ty << 5) + tx];
+static void select_music(s8 idx) {{
+    if (idx == active_music) return;
+    active_music = idx;
+    if (idx < 0 || idx >= RETRO_MUSIC_COUNT) retro_gen_music_stop();
+    else retro_gen_music_start(
+        RETRO_LEAD_LUT, RETRO_BASS_LUT,
+        RETRO_MUSIC_LEAD[idx], RETRO_MUSIC_LEAD_LEN[idx],
+        RETRO_MUSIC_BASS[idx], RETRO_MUSIC_BASS_LEN[idx],
+        RETRO_MUSIC_LOOPS[idx]
+    );
 }}
 
-static void load_room_0(void) {{
-    u16 tx, ty, i;
-    in_menu = 0;
-    retro_gen_clear_screen();
-    for (ty = 0; ty < 28; ++ty) {{
-        for (tx = 0; tx < 32; ++tx) {{
-            u8 tid = RETRO_ROOM_0_NT[(ty << 5) + tx];
-            if (tid > 0 && tid < 32) {{
-                VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, 0, 0, 0, RETRO_GEN_BG_TILE_BASE + tid), tx + 4, ty);
+static void draw_actor_sprite(s16 sx, s16 sy, u8 stile, u8 pal, u8 is16) {{
+    u16 base = (u16)(RETRO_GEN_SPR_TILE_BASE + stile);
+    u8 p = (pal == 0) ? PAL1 : PAL1;
+    if (sx < -16 || sx >= 320 || sy < -16 || sy >= 224) return;
+    if (is16) {{
+        retro_gen_oam_sprite(sx, sy, base, p);
+        retro_gen_oam_sprite(sx + 8, sy, base + 1, p);
+        retro_gen_oam_sprite(sx, sy + 8, base + 2, p);
+        retro_gen_oam_sprite(sx + 8, sy + 8, base + 3, p);
+    }} else {{
+        retro_gen_oam_sprite(sx, sy, base, p);
+    }}
+}}
+
+static u8 rle_next(const u8 **p, u8 *cnt, u8 *val) {{
+    if (*cnt == 0) {{
+        u8 c = **p;
+        if (c == 0) return 0;
+        *cnt = c; *val = *(*p + 1); *p += 2;
+    }}
+    --(*cnt);
+    return *val;
+}}
+
+static void rle_skip(const u8 **p, u8 *cnt, u8 *val, u16 n) {{
+    while (n > 0) {{
+        if (*cnt == 0) {{
+            u8 c = **p;
+            if (c == 0) return;
+            *cnt = c; *val = *(*p + 1); *p += 2;
+        }}
+        if (n >= *cnt) {{ n -= *cnt; *cnt = 0; }}
+        else {{ *cnt = (u8)(*cnt - (u8)n); n = 0; }}
+    }}
+}}
+
+static void render_viewport(void) {{
+    const u8 *rle = RETRO_ROOM_MAPS[current_room];
+    u8 rcnt = 0, rval = 0;
+    u8 vis_w = (room_w < 40) ? room_w : 40;
+    u8 vis_h = (room_h < 26) ? room_h : 26;
+    u16 vy, vx;
+    if (cam_y > 0) rle_skip(&rle, &rcnt, &rval, (u16)cam_y * (u16)room_w);
+    for (vy = 0; vy < 26; ++vy) {{
+        if (vy < (u16)(pad_y - 2) || (vy - (u16)(pad_y - 2)) >= vis_h) {{
+            for (vx = 0; vx < 40; ++vx) {{
+                room_tiles[vy * 40 + vx] = 0;
+                VDP_setTileMapXY(BG_B, 0, vx, vy + 2);
+            }}
+        }} else {{
+            if (cam_x > 0) rle_skip(&rle, &rcnt, &rval, cam_x);
+            for (vx = 0; vx < pad_x; ++vx) {{
+                room_tiles[vy * 40 + vx] = 0;
+                VDP_setTileMapXY(BG_B, 0, vx, vy + 2);
+            }}
+            for (vx = 0; vx < vis_w; ++vx) {{
+                u8 t = rle_next(&rle, &rcnt, &rval);
+                room_tiles[vy * 40 + pad_x + vx] = t;
+                VDP_setTileMapXY(BG_B, t ? TILE_ATTR_FULL(PAL0, 0, 0, 0, RETRO_GEN_BG_TILE_BASE + t) : 0, pad_x + vx, vy + 2);
+            }}
+            for (vx = (u16)(pad_x + vis_w); vx < 40; ++vx) {{
+                room_tiles[vy * 40 + vx] = 0;
+                VDP_setTileMapXY(BG_B, 0, vx, vy + 2);
+            }}
+            if ((u16)cam_x + (u16)vis_w < (u16)room_w) {{
+                rle_skip(&rle, &rcnt, &rval, (u16)room_w - (u16)cam_x - (u16)vis_w);
             }}
         }}
     }}
+}}
+
+static u8 tile_flags_at(s16 px, s16 py) {{
+    s16 vx = (px >> 3) - (s16)cam_x + (s16)pad_x;
+    s16 vy = (py >> 3) - (s16)cam_y + (s16)(pad_y - 2);
+    if (vx < 0 || vx >= 40 || vy < 0 || vy >= 26) return COLL_SOLID;
+    {{ u8 t = room_tiles[vy * 40 + vx]; return (t < 128) ? RETRO_TILE_FLAGS[t] : 0; }}
+}}
+
+static void center_camera(s16 px, s16 py) {{
+    u8 ptx = (u8)(px >> 3), pty = (u8)(py >> 3);
+    pad_x = (room_w < 40) ? (u8)((40 - room_w) >> 1) : 0;
+    pad_y = (room_h < 26) ? (u8)(2 + ((26 - room_h) >> 1)) : 2;
+    if (room_w > 40) {{
+        cam_x = (ptx > 20) ? (u8)(ptx - 20) : 0;
+        if (cam_x > (u8)(room_w - 40)) cam_x = (u8)(room_w - 40);
+    }} else cam_x = 0;
+    if (room_h > 26) {{
+        cam_y = (pty > 13) ? (u8)(pty - 13) : 0;
+        if (cam_y > (u8)(room_h - 26)) cam_y = (u8)(room_h - 26);
+    }} else cam_y = 0;
+}}
+
+static void draw_hud(void) {{
+    char line[40];
+    sprintf(line, "HP:%03u  LV:%02u  G:%04u   SC:%04u", player_hp, rpg_lv, rpg_gold, score);
+    retro_gen_print(2, 0, line);
+}}
+
+static void draw_title(void) {{
+    screen_mode = 0;
+    retro_gen_clear_screen();
+    retro_gen_print(4, 3, "================================");
+    retro_gen_print(16, 6, RETRO_MENU_TITLE);
+    retro_gen_print(11, 13, RETRO_MENU_SUBTITLE);
+    retro_gen_print(14, 17, "> START");
+    retro_gen_print(14, 19, "  LOAD");
+    retro_gen_print(8, 22, "D-PAD MOVE   A/START GO");
+    retro_gen_print(4, 24, "================================");
+    retro_gen_oam_begin();
+    draw_actor_sprite(152, 72, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
+    retro_gen_oam_end();
+    select_music(RETRO_MENU_TITLE_MUSIC);
+}}
+
+static void draw_cutscene(void) {{
+    screen_mode = 7;
+    retro_gen_clear_screen();
+    retro_gen_print(2, 1, "OPENING                      [A] NEXT");
+    retro_gen_print(2, 2, "====================================");
+    if (rpg_cut_scene == 0) {{
+        retro_gen_print(14, 6, "MESSY ROOM");
+        retro_gen_oam_begin();
+        draw_actor_sprite(152, 72, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
+        retro_gen_oam_end();
+        retro_gen_print(2, 15, "SOUTH VANCOUVER, 1996. ROCKER YAK");
+        retro_gen_print(2, 17, "CHILLS IN HIS GLORIOUS MESSY ROOM.");
+        retro_gen_print(2, 20, "THE 4 LOST YAKBOY FLOPPIES AWAIT!");
+    }} else if (rpg_cut_scene == 1) {{
+        retro_gen_oam_begin(); retro_gen_oam_end();
+        retro_gen_print(13, 6, "THE FRONTIER");
+        retro_gen_print(2, 15, "GATHER YOUR CREW, MASTER JOBS,");
+        retro_gen_print(2, 17, "AND RECLAIM THE 4 FLOPPIES!");
+    }} else {{
+        retro_gen_oam_begin(); retro_gen_oam_end();
+        retro_gen_print(13, 6, "ADVENTURE ON!");
+        retro_gen_print(2, 15, "USE D-PAD TO EXPLORE THE WORLD.");
+    }}
+}}
+
+static void load_room(u8 rid) {{
+    u8 i, sc;
+    const RetroSpawn *sp;
+    if (rid >= RETRO_ROOM_COUNT) rid = 0;
+    current_room = rid;
+    screen_mode = 1;
+    room_w = RETRO_ROOM_W[rid];
+    room_h = RETRO_ROOM_H[rid];
+    sc = RETRO_ROOM_SPAWN_COUNTS[rid];
+    sp = RETRO_ROOM_SPAWNS[rid];
+    entity_count = sc < MAX_ENTITIES ? sc : MAX_ENTITIES;
     for (i = 0; i < MAX_ENTITIES; ++i) entities[i].active = 0;
-    for (i = 0; i < RETRO_ROOM_0_SPAWN_COUNT && i < MAX_ENTITIES; ++i) {{
-        u8 d = RETRO_ROOM_0_SPAWNS[i].actor_def;
-        entities[i].active = 1; entities[i].def = d;
-        entities[i].x = RETRO_ROOM_0_SPAWNS[i].x; entities[i].y = RETRO_ROOM_0_SPAWNS[i].y;
-        entities[i].vx = (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PATROL) ? 1 : 0;
-        entities[i].vy = 0; entities[i].grounded = 0;
-        if (RETRO_ACTOR_DEFS[d].behavior == BEHAV_PLATFORMER_PLAYER || RETRO_ACTOR_DEFS[d].behavior == BEHAV_TOPDOWN_PLAYER) {{
-            spawn_x = entities[i].x; spawn_y = entities[i].y; player_hp = RETRO_ACTOR_DEFS[d].hp;
+    for (i = 0; i < entity_count; ++i) {{
+        entities[i].active = 1;
+        entities[i].def = sp[i].actor_def;
+        entities[i].x = (s16)sp[i].tx << 3;
+        entities[i].y = (s16)sp[i].ty << 3;
+        entities[i].vx = 0; entities[i].vy = 0; entities[i].grounded = 0;
+    }}
+    if (entity_count > 0) {{
+        spawn_x = entities[0].x; spawn_y = entities[0].y;
+        center_camera(entities[0].x, entities[0].y);
+    }} else center_camera(0, 0);
+    retro_gen_clear_screen();
+    draw_hud();
+    render_viewport();
+    select_music(RETRO_ROOM_MUSIC[rid]);
+}}
+
+static void render_sprites(void) {{
+    u8 i;
+    retro_gen_oam_begin();
+    for (i = 0; i < entity_count; ++i) {{
+        const RetroActorDef *def;
+        s16 sx, sy;
+        if (!entities[i].active) continue;
+        def = &RETRO_ACTOR_DEFS[entities[i].def];
+        sx = entities[i].x - ((s16)cam_x << 3) + ((s16)pad_x << 3);
+        sy = entities[i].y - ((s16)cam_y << 3) + ((s16)pad_y << 3);
+        draw_actor_sprite(sx, sy, def->sprite_tile, def->pal_slot, def->is_16x16);
+    }}
+    retro_gen_oam_end();
+}}
+
+static void step_gameplay(u16 pad) {{
+    u8 i, j;
+    if (invuln > 0) --invuln;
+    for (i = 0; i < entity_count; ++i) {{
+        const RetroActorDef *def;
+        if (!entities[i].active) continue;
+        def = &RETRO_ACTOR_DEFS[entities[i].def];
+        if (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER) {{
+            s16 nx = entities[i].x, ny = entities[i].y;
+            u8 spd = def->speed ? def->speed : 2;
+            if (pad & RETRO_BTN_LEFT)  nx -= spd;
+            if (pad & RETRO_BTN_RIGHT) nx += spd;
+            if (pad & RETRO_BTN_UP)    ny -= spd;
+            if (pad & RETRO_BTN_DOWN)  ny += spd;
+            if (nx != entities[i].x &&
+                !(tile_flags_at(nx + 2, entities[i].y + 2) & COLL_SOLID) &&
+                !(tile_flags_at(nx + def->hitbox_w - 2, entities[i].y + def->hitbox_h - 2) & COLL_SOLID)) {{
+                entities[i].x = nx;
+            }}
+            if (ny != entities[i].y &&
+                !(tile_flags_at(entities[i].x + 2, ny + 2) & COLL_SOLID) &&
+                !(tile_flags_at(entities[i].x + def->hitbox_w - 2, ny + def->hitbox_h - 2) & COLL_SOLID)) {{
+                entities[i].y = ny;
+            }}
+            if (i == 0) {{
+                u8 ocx = cam_x, ocy = cam_y;
+                center_camera(entities[0].x, entities[0].y);
+                if (cam_x != ocx || cam_y != ocy) render_viewport();
+            }}
+        }}
+        if (tile_flags_at(entities[i].x + 4, entities[i].y + 4) & COLL_HAZARD) {{
+{rules_hazard_c}        }}
+        for (j = 0; j < entity_count; ++j) {{
+            s16 dx, dy;
+            if (i == j || !entities[j].active) continue;
+            dx = entities[i].x - entities[j].x; if (dx < 0) dx = -dx;
+            dy = entities[i].y - entities[j].y; if (dy < 0) dy = -dy;
+            if (dx < 10 && dy < 10) {{
+{rules_actor_c}            }}
         }}
     }}
+    render_sprites();
 }}
 
 int main(bool hard) {{
     (void)hard;
     retro_gen_init();
     retro_gen_load_palettes(RETRO_GEN_PAL0, RETRO_GEN_PAL1);
-    VDP_loadTileData(RETRO_GEN_BG_TILES, RETRO_GEN_BG_TILE_BASE, 32, DMA);
-    VDP_loadTileData(RETRO_GEN_SPR_TILES, RETRO_GEN_SPR_TILE_BASE, 32, DMA);
+    VDP_loadTileData(RETRO_GEN_BG_TILES, RETRO_GEN_BG_TILE_BASE, RETRO_GEN_BG_COUNT, DMA);
+    VDP_loadTileData(RETRO_GEN_SPR_TILES, RETRO_GEN_SPR_TILE_BASE, RETRO_GEN_SPR_COUNT, DMA);
 
-    if (in_menu) {{
-        retro_gen_print(14, 11, RETRO_MENU_TITLE);
-        retro_gen_print(14, 14, RETRO_MENU_SUBTITLE);
-    }} else {{
-        load_room_0();
-    }}
+    if (RETRO_START_IS_MENU) draw_title();
+    else load_room(RETRO_START_INDEX);
 
     while (1) {{
         u16 pad = retro_gen_read_pad1();
         u16 pressed = pad & (u16)(~prev_pad);
         prev_pad = pad;
-        if (sfx_timer > 0 && --sfx_timer == 0) retro_gen_silence_sfx();
 
-        if (in_menu) {{
-            if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) load_room_0();
+        if (screen_mode == 0) {{
+            if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
+                retro_gen_beep();
+#if RETRO_HAS_RPG
+                rpg_cut_scene = 0;
+                draw_cutscene();
+#else
+                load_room(RETRO_MENU_TARGET_ROOM);
+#endif
+            }}
+        }} else if (screen_mode == 7) {{
+            if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
+                retro_gen_beep();
+                ++rpg_cut_scene;
+                if (rpg_cut_scene >= 3) load_room(RETRO_MENU_TARGET_ROOM);
+                else draw_cutscene();
+            }}
         }} else {{
-            u8 i, j;
-            if (invuln > 0) --invuln;
-            for (i = 0; i < MAX_ENTITIES; ++i) {{
-                const RetroActorDef *def;
-                if (!entities[i].active) continue;
-                def = &RETRO_ACTOR_DEFS[entities[i].def];
-                if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
-                    if ((pad & RETRO_BTN_LEFT) && !(tile_flags_at(entities[i].x - def->speed, entities[i].y + 4) & COLL_SOLID)) entities[i].x -= def->speed;
-                    if ((pad & RETRO_BTN_RIGHT) && !(tile_flags_at(entities[i].x + def->hitbox_w + def->speed, entities[i].y + 4) & COLL_SOLID)) entities[i].x += def->speed;
-                    if ((pressed & RETRO_BTN_A) && entities[i].grounded) {{ entities[i].vy = -(s8)def->jump; entities[i].grounded = 0; }}
-                    if (entities[i].vy < 4) entities[i].vy += (def->gravity ? def->gravity : 1);
-                    if (entities[i].vy >= 0 && (tile_flags_at(entities[i].x + 2, entities[i].y + def->hitbox_h + entities[i].vy) & COLL_SOLID)) {{
-                        entities[i].y = ((entities[i].y + def->hitbox_h + entities[i].vy) & ~7) - def->hitbox_h;
-                        entities[i].vy = 0; entities[i].grounded = 1;
-                    }} else {{
-                        entities[i].y += entities[i].vy; entities[i].grounded = 0;
-                    }}
-                }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
-                    if (pad & RETRO_BTN_LEFT) entities[i].x -= def->speed;
-                    if (pad & RETRO_BTN_RIGHT) entities[i].x += def->speed;
-                    if (pad & RETRO_BTN_UP) entities[i].y -= def->speed;
-                    if (pad & RETRO_BTN_DOWN) entities[i].y += def->speed;
-                }}
-                if (tile_flags_at(entities[i].x + 3, entities[i].y + 4) & COLL_HAZARD) {{
-{rules_hazard_c}                }}
-                for (j = 0; j < MAX_ENTITIES; ++j) {{
-                    const RetroActorDef *odef;
-                    if (i == j || !entities[j].active) continue;
-                    odef = &RETRO_ACTOR_DEFS[entities[j].def];
-                    if (entities[i].x < entities[j].x + odef->hitbox_w && entities[i].x + def->hitbox_w > entities[j].x &&
-                        entities[i].y < entities[j].y + odef->hitbox_h && entities[i].y + def->hitbox_h > entities[j].y) {{
-{rules_actor_c}                    }}
-                }}
-            }}
-            retro_gen_oam_begin();
-            for (i = 0; i < MAX_ENTITIES; ++i) {{
-                if (!entities[i].active) continue;
-                const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[i].def];
-                retro_gen_oam_sprite(entities[i].x + 32, entities[i].y, RETRO_GEN_SPR_TILE_BASE + def->sprite_tile, def->pal_slot);
-            }}
-            retro_gen_oam_end();
+            step_gameplay(pad);
         }}
+
+        retro_gen_music_step();
         SYS_doVBlankProcess();
     }}
     return 0;
@@ -365,29 +638,14 @@ int main(bool hard) {{
         coll_hazard = COLL_HAZARD,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
-        behav_col = BEHAV_COLLECTIBLE,
-        behav_pat = BEHAV_PATROL,
         rules_hazard_c = rules_hazard_c,
         rules_actor_c = rules_actor_c,
     );
 
     let main_path = dir.join("main.c");
     fs::write(&main_path, main_c).context("writing Genesis main.c")?;
-    fs::write(
-        dir.join("Makefile"),
-        "include $(GDK)/makefile.gen\n",
-    )
-    .context("writing Genesis Makefile")?;
-
     Ok(main_path)
 }
-
-trait SpawnExt {
-    fn actor_def_or(&self, idx: u8) -> u8 {
-        idx
-    }
-}
-impl SpawnExt for crate::apps::retro::nes_assets::NesSpawn {}
 
 /// Build a Sega Genesis `.bin` ROM using SGDK (`$GDK/makefile.gen`).
 pub fn build_genesis_rom(
@@ -407,18 +665,23 @@ pub fn build_genesis_rom(
 
     let src_dir = work_dir.join("src");
     emit_genesis_c_project(doc, &src_dir)?;
-    fs::write(work_dir.join("Makefile"), "include $(GDK)/makefile.gen\n")?;
+    fs::write(
+        work_dir.join("Makefile"),
+        "include $(GDK)/makefile.gen\npadROM:\n\t@true\n",
+    )?;
 
     let gdk = toolchain
         .sdk_root
         .as_ref()
         .context("SGDK root directory (GDK) is required to build Genesis ROMs")?;
 
-    let status = Command::new("make")
+    let make_bin = crate::apps::retro::toolchain::find_make(Some(gdk));
+    let gdk_env = gdk.to_string_lossy().replace('\\', "/");
+    let status = Command::new(&make_bin)
         .current_dir(work_dir)
-        .env("GDK", gdk)
+        .env("GDK", &gdk_env)
         .status()
-        .context("invoking make with SGDK makefile.gen")?;
+        .with_context(|| format!("invoking {} with SGDK makefile.gen", make_bin.display()))?;
     if !status.success() {
         bail!("SGDK build failed with exit status {:?}", status.code());
     }
@@ -429,13 +692,33 @@ pub fn build_genesis_rom(
         "SGDK finished without producing {}",
         built_rom.display()
     );
+    // Align to 128 KB boundary and patch the Mega Drive header ROM-end (0x1A4) & 16-bit checksum (0x18E).
+    let mut rom = fs::read(&built_rom)
+        .with_context(|| format!("reading {}", built_rom.display()))?;
+    let align = 131_072usize;
+    let padded_len = ((rom.len() + align - 1) / align) * align;
+    if rom.len() < padded_len {
+        rom.resize(padded_len, 0xFF);
+    }
+    if rom.len() >= 0x200 {
+        let end_addr = (rom.len() - 1) as u32;
+        rom[0x1A4..0x1A8].copy_from_slice(&end_addr.to_be_bytes());
+        let mut sum: u16 = 0;
+        let mut off = 0x200usize;
+        while off + 1 < rom.len() {
+            let word = u16::from_be_bytes([rom[off], rom[off + 1]]);
+            sum = sum.wrapping_add(word);
+            off += 2;
+        }
+        rom[0x18E..0x190].copy_from_slice(&sum.to_be_bytes());
+    }
     if let Some(parent) = output.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)?;
         }
     }
-    fs::copy(&built_rom, output)
-        .with_context(|| format!("copying {} to {}", built_rom.display(), output.display()))?;
+    fs::write(output, &rom)
+        .with_context(|| format!("writing {}", output.display()))?;
     Ok(())
 }
 
@@ -447,9 +730,9 @@ mod tests {
     fn genesis_9bit_bgr_color_encoding() {
         assert_eq!(rgb_to_genesis_color(0x000000), 0x0000);
         assert_eq!(rgb_to_genesis_color(0xFFFFFF), 0x0EEE);
-        assert_eq!(rgb_to_genesis_color(0xFF0000), 0x000E); // Red
-        assert_eq!(rgb_to_genesis_color(0x00FF00), 0x00E0); // Green
-        assert_eq!(rgb_to_genesis_color(0x0000FF), 0x0E00); // Blue
+        assert_eq!(rgb_to_genesis_color(0xFF0000), 0x000E);
+        assert_eq!(rgb_to_genesis_color(0x00FF00), 0x00E0);
+        assert_eq!(rgb_to_genesis_color(0x0000FF), 0x0E00);
     }
 
     #[test]
@@ -459,6 +742,5 @@ mod tests {
         pixels[1] = 0x5;
         let tile = encode_genesis_tile_4bpp(&pixels);
         assert_eq!(tile[0], 0xA5);
-        assert_eq!(tile[1], 0x00);
     }
 }

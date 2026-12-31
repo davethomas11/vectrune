@@ -13,6 +13,10 @@ pub const LLVM_MOS_REPO_URL: &str = "https://github.com/llvm-mos/llvm-mos-sdk";
 pub const LLVM_MOS_RELEASES_URL: &str = "https://github.com/llvm-mos/llvm-mos-sdk/releases";
 pub const GBDK_REPO_URL: &str = "https://github.com/gbdk-2020/gbdk-2020";
 pub const GBDK_RELEASES_URL: &str = "https://github.com/gbdk-2020/gbdk-2020/releases";
+pub const PVSNESLIB_REPO_URL: &str = "https://github.com/alekmaul/pvsneslib";
+pub const PVSNESLIB_RELEASES_URL: &str = "https://github.com/alekmaul/pvsneslib/releases";
+pub const SGDK_REPO_URL: &str = "https://github.com/Stephane-D/SGDK";
+pub const SGDK_RELEASES_URL: &str = "https://github.com/Stephane-D/SGDK/releases";
 
 #[derive(Debug, Clone)]
 pub struct DetectedToolchain {
@@ -73,6 +77,22 @@ fn find_in_path(binary: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// Locate GNU `make` (prefers SDK-bundled `bin/make.exe`, then SGDK's bundled `make.exe`, then `PATH`).
+pub fn find_make(sdk_root: Option<&Path>) -> PathBuf {
+    if let Some(root) = sdk_root {
+        if let Some(m) = find_in_dir(&root.join("bin"), "make") {
+            return m;
+        }
+    }
+    if let Some(m) = find_in_dir(&vectrune_toolchains_dir().join("sgdk").join("bin"), "make") {
+        return m;
+    }
+    if let Some(m) = find_in_path("make") {
+        return m;
+    }
+    PathBuf::from("make")
 }
 
 fn find_in_dir(dir: &Path, binary: &str) -> Option<PathBuf> {
@@ -218,12 +238,20 @@ fn detect_m68k(
         .filter(|p| p.is_dir())
         .or_else(|| {
             let managed = vectrune_toolchains_dir().join(subdir);
-            managed.is_dir().then_some(managed)
+            let nested = managed.join(subdir);
+            if nested.join("bin").is_dir() {
+                Some(nested)
+            } else {
+                managed.is_dir().then_some(managed)
+            }
         });
 
     let compiler = sdk_root
         .as_ref()
-        .and_then(|root| find_in_dir(&root.join("bin"), "m68k-elf-gcc"))
+        .and_then(|root| {
+            find_in_dir(&root.join("bin"), "m68k-elf-gcc")
+                .or_else(|| find_in_dir(&root.join("bin"), "gcc"))
+        })
         .or_else(|| find_in_path("m68k-elf-gcc"))
         .or_else(|| find_in_path("m68k-none-elf-gcc"));
 
@@ -242,7 +270,12 @@ fn detect_snes() -> Option<DetectedToolchain> {
         .filter(|p| p.is_dir())
         .or_else(|| {
             let managed = vectrune_toolchains_dir().join("pvsneslib");
-            managed.is_dir().then_some(managed)
+            let nested = managed.join("pvsneslib");
+            if nested.join("devkitsnes").is_dir() {
+                Some(nested)
+            } else {
+                managed.is_dir().then_some(managed)
+            }
         });
 
     let compiler = sdk_root
@@ -282,14 +315,56 @@ fn detect_gba() -> Option<DetectedToolchain> {
             managed.is_dir().then_some(managed)
         });
 
-    let compiler = sdk_root
+    let mut compiler = sdk_root
         .as_ref()
         .and_then(|root| find_in_dir(&root.join("bin"), "arm-none-eabi-gcc"))
         .or_else(|| find_in_path("arm-none-eabi-gcc"));
 
+    #[cfg(windows)]
+    if compiler.is_none() {
+        for base in [
+            r"C:\Program Files\Arm",
+            r"C:\Program Files (x86)\Arm",
+            r"C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi",
+            r"C:\Program Files\Arm GNU Toolchain arm-none-eabi",
+            r"C:\Program Files (x86)\GNU Arm Embedded Toolchain",
+            r"C:\Program Files\GNU Arm Embedded Toolchain",
+            r"C:\devkitPro\devkitARM",
+        ] {
+            let bp = Path::new(base);
+            if let Some(p) = find_in_dir(&bp.join("bin"), "arm-none-eabi-gcc") {
+                compiler = Some(p);
+                break;
+            }
+            if let Ok(entries) = fs::read_dir(bp) {
+                for entry in entries.flatten() {
+                    let ep = entry.path();
+                    if let Some(p) = find_in_dir(&ep.join("bin"), "arm-none-eabi-gcc") {
+                        compiler = Some(p);
+                        break;
+                    }
+                    if let Ok(sub) = fs::read_dir(&ep) {
+                        for s in sub.flatten() {
+                            if let Some(p) = find_in_dir(&s.path().join("bin"), "arm-none-eabi-gcc") {
+                                compiler = Some(p);
+                                break;
+                            }
+                        }
+                    }
+                    if compiler.is_some() {
+                        break;
+                    }
+                }
+            }
+            if compiler.is_some() {
+                break;
+            }
+        }
+    }
+
     compiler.map(|compiler_path| DetectedToolchain {
         chipset: Chipset::Gba,
-        name: "devkitARM / arm-none-eabi-gcc".to_string(),
+        name: "arm-none-eabi-gcc (GBA)".to_string(),
         compiler_path,
         sdk_root,
     })
@@ -409,6 +484,28 @@ pub fn gbdk_asset_name() -> Result<&'static str> {
         (os, arch) => bail!(
             "No prebuilt GBDK-2020 archive is mapped for {os}/{arch}. \
              Download or build GBDK-2020 from {GBDK_RELEASES_URL}"
+        ),
+    }
+}
+
+pub fn pvsneslib_asset_name() -> Result<&'static str> {
+    match (env::consts::OS, env::consts::ARCH) {
+        ("windows", "x86_64") => Ok("pvsneslib_480_64b_windows_release.zip"),
+        ("linux", "x86_64") => Ok("pvsneslib_480_64b_linux_release.zip"),
+        ("macos", _) => Ok("pvsneslib_480_64b_darwin_release.zip"),
+        (os, arch) => bail!(
+            "No prebuilt PVSnesLib archive is mapped for {os}/{arch}. \
+             Download PVSnesLib from {PVSNESLIB_RELEASES_URL}"
+        ),
+    }
+}
+
+pub fn sgdk_asset_name() -> Result<&'static str> {
+    match (env::consts::OS, env::consts::ARCH) {
+        ("windows", "x86_64") => Ok("sgdk211.7z"),
+        (os, arch) => bail!(
+            "Prebuilt SGDK archive is Windows-only ({os}/{arch}). \
+             Install SGDK / m68k-elf-gcc from {SGDK_REPO_URL}"
         ),
     }
 }
@@ -605,6 +702,28 @@ pub fn install(chipset: Chipset, opts: &InstallOptions) -> Result<()> {
             "GBDK-2020",
             opts,
             || detect(Chipset::Gb),
+        ),
+        Chipset::Snes => install_archive_toolchain(
+            "Super Nintendo (PVSnesLib / 816-tcc)",
+            PVSNESLIB_REPO_URL,
+            PVSNESLIB_RELEASES_URL,
+            pvsneslib_asset_name()?,
+            &vectrune_toolchains_dir().join("pvsneslib"),
+            "816-tcc",
+            "PVSnesLib",
+            opts,
+            || detect(Chipset::Snes),
+        ),
+        Chipset::Genesis => install_archive_toolchain(
+            "Sega Genesis / Mega Drive (SGDK / m68k-elf-gcc)",
+            SGDK_REPO_URL,
+            SGDK_RELEASES_URL,
+            sgdk_asset_name()?,
+            &vectrune_toolchains_dir().join("sgdk"),
+            "m68k-elf-gcc",
+            "SGDK",
+            opts,
+            || detect(Chipset::Genesis),
         ),
         _ => {
             println!("{}", missing_instructions(chipset));
