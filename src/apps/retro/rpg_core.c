@@ -1,0 +1,1188 @@
+#if RETRO_HAS_RPG
+/* ---- Shared RPG engine (src/apps/retro/rpg_core.c). C89, no libc. ----
+   The SNES compiler (816-tcc) cannot take `cond ? "text" : table[i].name`: use if/else. */
+#define RPG_NONE 255
+#define RPG_EXPLORE 0
+#define RPG_DIALOG  1
+#define RPG_NOTICE  2
+#define RPG_BATTLE  3
+#define RPG_MENU    4
+#define RPG_SHOP    5
+#define RPG_MAXHP 0
+#define RPG_MAXMP 1
+#define RPG_ATK   2
+#define RPG_DEF   3
+#define RPG_SPD   4
+#define RPG_SQUAD 4
+#define RPG_ATB_FULL 10000
+#define RPG_BOX_ROWS 7
+#define RPG_LIST_ROWS (RPG_ROWS - RPG_TOP - 9)
+
+typedef struct {
+    uint8_t on; uint8_t level; uint8_t job; uint8_t sub;
+    int16_t hp; int16_t mp; uint16_t xp; uint16_t next_xp;
+    uint8_t gear[3]; uint8_t jp[RPG_JOB_N];
+} RpgHero;
+typedef struct {
+    RpgHero hero[RPG_PARTY_N];
+    uint8_t qty[RPG_ITEM_N + 1];
+    uint8_t job_on[RPG_JOB_N];
+    uint8_t flags[RPG_FLAG_BYTES];
+    uint16_t gold;
+} RpgState;
+typedef struct { uint8_t who; uint8_t haste; uint8_t flash; uint8_t bar; int16_t atb; int16_t st[5]; } RpgAlly;
+typedef struct { uint8_t def; uint8_t slow; uint8_t flash; uint8_t guarded; int16_t atb; int16_t hp; } RpgFoe;
+
+static RpgState rpg;
+/* The last safe point: a wipe-out restarts there instead of losing the adventure. */
+static RpgState rpg_ck;
+static uint8_t rpg_ck_on = 0, rpg_ck_room = 0;
+static int16_t rpg_ck_x = -1, rpg_ck_y = -1;
+static int16_t rpg_in_x = -1, rpg_in_y = -1;
+
+static uint8_t rpg_mode = RPG_EXPLORE;
+static uint16_t rpg_rng = 0xACE1;
+static char rpg_buf[120];
+static uint8_t rpg_len = 0;
+static uint16_t rpg_danger = 0, rpg_danger_max = 21000;
+static uint8_t rpg_warp_latch = 0;
+
+static int16_t rpg_dlg = -1, rpg_then = -1;
+static uint8_t rpg_dlg_line = 0, rpg_after = 0;
+static uint8_t rpg_box_row = 0;
+static uint8_t rpg_note_kind[12], rpg_note_a[12], rpg_note_b[12];
+static uint8_t rpg_note_n = 0, rpg_note_i = 0;
+static uint16_t rpg_note_gold = 0;
+
+static const RpgEncDef *rpg_enc = 0;
+static RpgAlly rpg_ally[RPG_SQUAD];
+static RpgFoe rpg_foe[4];
+static uint8_t rpg_ally_n = 0, rpg_foe_n = 0;
+static uint8_t rpg_active = RPG_NONE, rpg_sub = 0, rpg_cur = 0, rpg_phase = 0, rpg_wait = 0, rpg_blink = 0;
+static uint8_t rpg_act = 0, rpg_act_id = 0, rpg_act_side = 0, rpg_sub_job = 0;
+
+static uint8_t rpg_list[RPG_LIST_MAX];
+static uint8_t rpg_list_n = 0;
+static uint8_t rpg_tab = 0, rpg_stage = 0, rpg_member = 0, rpg_slot = 0;
+static int16_t rpg_shop = 0;
+
+/* ---- text ---- */
+static void rpg_b(void) { rpg_len = 0; rpg_buf[0] = 0; }
+static void rpg_ch(char c) {
+    if (rpg_len < 118) { rpg_buf[rpg_len] = c; ++rpg_len; rpg_buf[rpg_len] = 0; }
+}
+static void rpg_s(const char *s) { while (*s) { rpg_ch(*s); ++s; } }
+static void rpg_n(int16_t v) {
+    char d[6];
+    uint8_t k = 0;
+    if (v < 0) { rpg_ch('-'); v = (int16_t)(-v); }
+    do { d[k] = (char)('0' + (v % 10)); v = (int16_t)(v / 10); ++k; } while (v > 0 && k < 6);
+    while (k > 0) { --k; rpg_ch(d[k]); }
+}
+/* Cut or pad the line to exactly `w` characters, so it replaces what was there before. */
+static void rpg_pad(uint8_t w) {
+    while (rpg_len < w) rpg_ch(' ');
+    rpg_len = w;
+    rpg_buf[w] = 0;
+}
+/* Right-align a number in `w` columns that start at the current length. */
+static void rpg_nr(int16_t v, uint8_t w) {
+    int16_t lim = 10;
+    uint8_t digits = 1;
+    while (v >= lim && digits < 4) { lim = (int16_t)(lim * 10); ++digits; }
+    while (digits < w) { rpg_ch(' '); ++digits; }
+    rpg_n(v);
+}
+static void rpg_out(uint8_t col, uint8_t row, uint8_t w) { rpg_pad(w); RPG_PRINT(col, row, rpg_buf); }
+static void rpg_wrap(uint8_t col, uint8_t row, uint8_t w, uint8_t rows, const char *t) {
+    char line[44];
+    uint8_t i, n, sp;
+    while (rows > 0) {
+        while (*t == ' ') ++t;
+        n = 0;
+        while (n < w && t[n]) ++n;
+        if (t[n] && t[n] != ' ') {
+            sp = n;
+            while (sp > 0 && t[sp - 1] != ' ') --sp;
+            if (sp > 0) n = sp;
+        }
+        for (i = 0; i < w; ++i) line[i] = (i < n) ? t[i] : ' ';
+        line[w] = 0;
+        RPG_PRINT(col, row, line);
+        t += n;
+        ++row;
+        --rows;
+    }
+}
+static void rpg_rule(uint8_t row) {
+    uint8_t i;
+    rpg_b();
+    for (i = 0; i < RPG_COLS - 2; ++i) rpg_ch('=');
+    RPG_PRINT(1, row, rpg_buf);
+}
+static void rpg_log(void) { rpg_wrap(1, RPG_TOP, RPG_COLS - 2, 2, rpg_buf); }
+
+/* ---- state ---- */
+static uint16_t rpg_rnd(uint16_t n) {
+    rpg_rng ^= (uint16_t)(rpg_rng << 7);
+    rpg_rng ^= (uint16_t)(rpg_rng >> 9);
+    rpg_rng ^= (uint16_t)(rpg_rng << 8);
+    return (uint16_t)(rpg_rng % n);
+}
+static uint8_t rpg_flag(int16_t f) {
+    return (f >= 0 && (rpg.flags[f >> 3] & (uint8_t)(1 << (f & 7)))) ? 1 : 0;
+}
+static void rpg_set_flag(int16_t f) {
+    if (f >= 0) rpg.flags[f >> 3] |= (uint8_t)(1 << (f & 7));
+}
+static uint8_t rpg_mastered(const RpgHero *h) {
+    uint8_t j, k, n = 0, need, s;
+    for (j = 0; j < RPG_JOB_N; ++j) {
+        need = 0;
+        for (k = 0; k < 4; ++k) {
+            s = RPG_JOBS[j].skills[k];
+            if (s != RPG_NONE && RPG_SKILLS[s].jp > need) need = RPG_SKILLS[s].jp;
+        }
+        if (need == 0) need = 10;
+        if (h->jp[j] >= need) ++n;
+    }
+    return n;
+}
+static int16_t rpg_stat(uint8_t who, uint8_t k) {
+    const RpgHero *h = &rpg.hero[who];
+    int16_t lv = (int16_t)(h->level - 1);
+    int16_t m = rpg_mastered(h);
+    int16_t v = (int16_t)(RPG_PARTY[who].st[k] + RPG_JOBS[h->job].st[k]);
+    int16_t lo = 2;
+    uint8_t g;
+    for (g = 0; g < 3; ++g) if (h->gear[g] != RPG_NONE) v = (int16_t)(v + RPG_ITEMS[h->gear[g]].st[k]);
+    if (k == RPG_MAXHP) { v = (int16_t)(v + lv * 8 + m * 5); lo = 10; }
+    else if (k == RPG_MAXMP) { v = (int16_t)(v + lv * 3 + m * 2); lo = 0; }
+    else if (k == RPG_ATK) v = (int16_t)(v + lv * 2 + m);
+    else if (k == RPG_DEF) { v = (int16_t)(v + (lv * 3) / 2 + m); lo = 1; }
+    else v = (int16_t)(v + (lv * 9) / 10 + m);
+    return v < lo ? lo : v;
+}
+static void rpg_heal(uint8_t who, int16_t hp, int16_t mp) {
+    RpgHero *h = &rpg.hero[who];
+    int16_t mx = rpg_stat(who, RPG_MAXHP);
+    h->hp = (int16_t)(h->hp + hp);
+    if (h->hp > mx) h->hp = mx;
+    mx = rpg_stat(who, RPG_MAXMP);
+    h->mp = (int16_t)(h->mp + mp);
+    if (h->mp > mx) h->mp = mx;
+}
+static void rpg_heal_all(int16_t hp, int16_t mp) {
+    uint8_t i;
+    for (i = 0; i < RPG_PARTY_N; ++i) if (rpg.hero[i].on) rpg_heal(i, hp, mp);
+}
+static void rpg_add_gold(int16_t g) {
+    rpg.gold = (uint16_t)(rpg.gold + g);
+    if (rpg.gold > 30000) rpg.gold = 30000;
+}
+static void rpg_copy(uint8_t *dst, const uint8_t *src, uint16_t n) {
+    while (n > 0) { *dst = *src; ++dst; ++src; --n; }
+}
+static void rpg_checkpoint(void) {
+    rpg_copy((uint8_t *)&rpg_ck, (const uint8_t *)&rpg, sizeof(RpgState));
+    rpg_ck_on = 1;
+    rpg_ck_room = current_room;
+    rpg_ck_x = rpg_in_x;
+    rpg_ck_y = rpg_in_y;
+}
+static void rpg_new_game(void) {
+    uint8_t i, k;
+    for (i = 0; i < RPG_FLAG_BYTES; ++i) rpg.flags[i] = 0;
+    for (i = 0; i < RPG_JOB_N; ++i) rpg.job_on[i] = RPG_JOBS[i].open;
+    for (i = 0; i < RPG_ITEM_N; ++i) rpg.qty[i] = RPG_ITEMS[i].qty;
+    for (i = 0; i < RPG_PARTY_N; ++i) {
+        RpgHero *h = &rpg.hero[i];
+        h->on = RPG_PARTY[i].on;
+        h->level = RPG_PARTY[i].level;
+        h->job = RPG_PARTY[i].job;
+        h->sub = RPG_PARTY[i].sub;
+        h->xp = 0;
+        h->next_xp = 30;
+        for (k = 0; k < 3; ++k) h->gear[k] = RPG_NONE;
+        for (k = 0; k < RPG_JOB_N; ++k) h->jp[k] = 0;
+        h->hp = rpg_stat(i, RPG_MAXHP);
+        h->mp = rpg_stat(i, RPG_MAXMP);
+    }
+    rpg.gold = 30;
+    rpg_mode = RPG_EXPLORE;
+    rpg_ck_on = 0;
+    rpg_danger = 0;
+}
+/* After a wipe-out: back to the last safe point, rested. Returns 0 if there is none. */
+static uint8_t rpg_continue(void) {
+    int16_t x = rpg_ck_x, y = rpg_ck_y;
+    if (!rpg_ck_on) return 0;
+    rpg_copy((uint8_t *)&rpg, (const uint8_t *)&rpg_ck, sizeof(RpgState));
+    rpg_heal_all(9999, 9999);
+    rpg_mode = RPG_EXPLORE;
+    RPG_LOAD_ROOM(rpg_ck_room, x, y);
+    return 1;
+}
+static void rpg_hud(uint8_t row) {
+    rpg_b();
+    rpg_s("HP:"); rpg_nr(rpg.hero[0].hp, 3);
+    rpg_s(" LV:"); rpg_n(rpg.hero[0].level);
+    rpg_s(" G:"); rpg_n((int16_t)rpg.gold);
+    rpg_out(1, row, RPG_COLS - 2);
+}
+
+/* ---- rooms ---- */
+static void rpg_refresh_actors(void) {
+    uint8_t i;
+    for (i = 0; i < MAX_ENTITIES; ++i) {
+        const RpgHookDef *h;
+        if (entities[i].def == RPG_NONE || RETRO_ACTOR_DEFS[entities[i].def].behavior == BEHAV_TOPDOWN_PLAYER) continue;
+        h = &RPG_HOOKS[entities[i].def];
+        entities[i].active = ((h->hide >= 0 && rpg_flag(h->hide)) || (h->req >= 0 && !rpg_flag(h->req))) ? 0 : 1;
+    }
+}
+static void rpg_room_entered(int16_t px, int16_t py) {
+    rpg_mode = RPG_EXPLORE;
+    rpg_warp_latch = 1;
+    rpg_danger = 0;
+    rpg_in_x = px;
+    rpg_in_y = py;
+    rpg_refresh_actors();
+    rpg_checkpoint();
+}
+static uint8_t rpg_hidden(int16_t sy) {
+    if (rpg_mode != RPG_DIALOG && rpg_mode != RPG_NOTICE) return 0;
+    return (sy + 16 > ((int16_t)rpg_box_row << 3) && sy < ((int16_t)(rpg_box_row + RPG_BOX_ROWS) << 3)) ? 1 : 0;
+}
+static void rpg_close(void) {
+    rpg_mode = RPG_EXPLORE;
+    rpg_warp_latch = 1;
+    RPG_REDRAW_ROOM();
+    RPG_DRAW_ACTORS();
+}
+
+/* ---- dialogs and notices ---- */
+static void rpg_box(const char *t, const char *foot) {
+    uint8_t n = 0;
+    /* Text first: it may sit in rpg_buf, which rpg_rule reuses. */
+    rpg_wrap(1, (uint8_t)(rpg_box_row + 1), RPG_COLS - 2, RPG_BOX_ROWS - 2, t);
+    rpg_rule(rpg_box_row);
+    rpg_rule((uint8_t)(rpg_box_row + RPG_BOX_ROWS - 1));
+    while (foot[n]) ++n;
+    RPG_PRINT((uint8_t)(RPG_COLS - 2 - n), (uint8_t)(rpg_box_row + RPG_BOX_ROWS - 1), foot);
+}
+static void rpg_place_box(void) {
+    uint8_t i;
+    rpg_box_row = RPG_ROWS - RPG_BOX_ROWS;
+    for (i = 0; i < MAX_ENTITIES; ++i) {
+        if (entities[i].active && RETRO_ACTOR_DEFS[entities[i].def].behavior == BEHAV_TOPDOWN_PLAYER) {
+            if (RPG_PLAYER_SY(entities[i].y) + 16 > ((int16_t)rpg_box_row << 3)) rpg_box_row = RPG_TOP + 1;
+            return;
+        }
+    }
+}
+static void rpg_show_line(void) {
+    const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
+    uint8_t last = (rpg_dlg_line + 1 >= d->n) ? 1 : 0;
+    rpg_box(RPG_LINES[d->line + rpg_dlg_line], (last && d->inn > 0) ? " A:REST B:NO " : " A ");
+}
+static void rpg_open_dialog(int16_t id) {
+    const RpgDialogDef *d = &RPG_DIALOGS[id];
+    if (d->alt >= 0 && ((d->set >= 0 && rpg_flag(d->set)) || (d->req >= 0 && !rpg_flag(d->req)))) id = d->alt;
+    rpg_dlg = id;
+    rpg_dlg_line = 0;
+    rpg_mode = RPG_DIALOG;
+    rpg_place_box();
+    RPG_DRAW_ACTORS();
+    rpg_show_line();
+    RPG_BEEP();
+}
+static void rpg_note(uint8_t kind, uint8_t a, uint8_t b) {
+    if (rpg_note_n >= 12) return;
+    rpg_note_kind[rpg_note_n] = kind;
+    rpg_note_a[rpg_note_n] = a;
+    rpg_note_b[rpg_note_n] = b;
+    ++rpg_note_n;
+}
+static void rpg_show_note(void) {
+    uint8_t a = rpg_note_a[rpg_note_i], b = rpg_note_b[rpg_note_i];
+    rpg_b();
+    switch (rpg_note_kind[rpg_note_i]) {
+        case 0: rpg_s("NEW JOB: "); rpg_s(RPG_JOBS[a].name); rpg_s("! CHANGE JOBS FROM THE START MENU."); break;
+        case 1: rpg_s(RPG_PARTY[a].name); rpg_s(" JOINED THE PARTY!"); break;
+        case 2: rpg_s("GOT "); rpg_s(RPG_ITEMS[a].name); rpg_s("!"); break;
+        case 3: rpg_s("+"); rpg_n((int16_t)rpg_note_gold); rpg_s(" GOLD!"); break;
+        case 4: rpg_s("A GOOD REST! FULL HP AND MP."); break;
+        case 5: rpg_s("NOT ENOUGH GOLD FOR THE ROOM!"); break;
+        case 6: rpg_s("MAYBE NEXT TIME!"); break;
+        case 7: rpg_s("PARTY RESTORED!"); break;
+        case 8: rpg_s(RPG_PARTY[a].name); rpg_s(" REACHED LEVEL "); rpg_n(b); rpg_s("!"); break;
+        case 9: rpg_s(RPG_PARTY[a].name); rpg_s(" LEARNED "); rpg_s(RPG_SKILLS[b].name); rpg_s("!"); break;
+        default: rpg_s(RPG_DISKS[a].name); rpg_s(" RESTORED! +100 GOLD"); break;
+    }
+    rpg_box(rpg_buf, " A ");
+    RPG_BEEP();
+}
+static void rpg_start_battle(int16_t id);
+static void rpg_open_shop(int16_t id);
+static void rpg_continue_story(void) {
+    const RpgDialogDef *d;
+    rpg_note_n = 0;
+    if (!rpg_after) {
+        /* Notices that follow a battle lead into its victory dialog. */
+        if (rpg_then >= 0) { int16_t id = rpg_then; rpg_then = -1; rpg_open_dialog(id); }
+        else { rpg_close(); rpg_checkpoint(); }
+        return;
+    }
+    rpg_after = 0;
+    d = &RPG_DIALOGS[rpg_dlg];
+    if (d->win) { rpg_mode = RPG_EXPLORE; rpg_ck_on = 0; RPG_WIN(); return; }
+    /* No safe point between a dialog and its battle, so a lost fight can be started again. */
+    if (d->enc >= 0) { rpg_start_battle(d->enc); return; }
+    if (d->shop >= 0) { rpg_open_shop(d->shop); return; }
+    if (d->room >= 0) { RPG_LOAD_ROOM((uint8_t)d->room, -1, -1); return; }
+    rpg_close();
+    rpg_checkpoint();
+}
+static void rpg_notices(void) {
+    if (rpg_note_n == 0) { rpg_continue_story(); return; }
+    rpg_mode = RPG_NOTICE;
+    rpg_note_i = 0;
+    rpg_place_box();
+    RPG_DRAW_ACTORS();
+    rpg_show_note();
+}
+static void rpg_finish_dialog(uint8_t yes) {
+    const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
+    rpg_set_flag(d->set);
+    if (d->job >= 0 && !rpg.job_on[d->job]) { rpg.job_on[d->job] = 1; rpg_note(0, (uint8_t)d->job, 0); }
+    if (d->recruit >= 0 && !rpg.hero[d->recruit].on) {
+        rpg.hero[d->recruit].on = 1;
+        rpg_heal((uint8_t)d->recruit, 9999, 9999);
+        rpg_note(1, (uint8_t)d->recruit, 0);
+    }
+    if (d->item >= 0) {
+        uint8_t key = (RPG_ITEMS[d->item].kind == 4) ? 1 : 0;
+        if (rpg.qty[d->item] < (key ? 1 : 99)) { ++rpg.qty[d->item]; rpg_note(2, (uint8_t)d->item, 0); }
+    }
+    if (d->gold > 0) { rpg_add_gold(d->gold); rpg_note_gold = (uint16_t)d->gold; rpg_note(3, 0, 0); }
+    if (d->inn > 0) {
+        if (!yes) rpg_note(6, 0, 0);
+        else if (rpg.gold >= (uint16_t)d->inn) { rpg.gold = (uint16_t)(rpg.gold - d->inn); rpg_heal_all(9999, 9999); rpg_note(4, 0, 0); }
+        else rpg_note(5, 0, 0);
+    } else if (d->heal) { rpg_heal_all(9999, 9999); rpg_note(7, 0, 0); }
+    if (d->disk >= 0 && !rpg_flag(RPG_DISKS[d->disk].flag)) {
+        rpg_set_flag(RPG_DISKS[d->disk].flag);
+        rpg_add_gold(100);
+        rpg_note(10, (uint8_t)d->disk, 0);
+    }
+    rpg_refresh_actors();
+    rpg_after = 1;
+    rpg_notices();
+}
+
+/* ---- battle ---- */
+static void rpg_draw_ally(uint8_t i) {
+    RpgAlly *a = &rpg_ally[i];
+    RpgHero *h = &rpg.hero[a->who];
+    uint8_t k, nw = RPG_COLS - 25;
+    if (nw > 10) nw = 10;
+    rpg_b();
+    rpg_ch(rpg_active == i ? '>' : ' ');
+    rpg_s(RPG_PARTY[a->who].name);
+    rpg_pad((uint8_t)(nw + 1));
+    if (h->hp <= 0) rpg_s(" K.O.");
+    else {
+        rpg_nr(h->hp, 4); rpg_ch(' '); rpg_nr(h->mp, 3); rpg_ch(' ');
+        for (k = 0; k < 3; ++k) rpg_ch(k < a->bar ? '=' : '-');
+    }
+    rpg_out((uint8_t)(RPG_COLS - nw - 14), (uint8_t)(RPG_ROWS - 5 + i), (uint8_t)(nw + 13));
+}
+static uint8_t rpg_foe_alive(void) {
+    uint8_t i;
+    for (i = 0; i < rpg_foe_n; ++i) if (rpg_foe[i].hp > 0) return i;
+    return RPG_NONE;
+}
+static uint8_t rpg_any_guard(void) {
+    uint8_t i;
+    for (i = 0; i < rpg_foe_n; ++i) if (rpg_foe[i].hp > 0 && rpg_foe[i].guarded) return 1;
+    return 0;
+}
+/* The living, guarded foe that this item is the answer to. */
+static uint8_t rpg_guard_for(uint8_t item) {
+    uint8_t i;
+    for (i = 0; i < rpg_foe_n; ++i)
+        if (rpg_foe[i].hp > 0 && rpg_foe[i].guarded && RPG_FOES[rpg_foe[i].def].guard_item == item) return i;
+    return RPG_NONE;
+}
+/* rpg_list holds the open battle menu: commands, skills, items, or targets. */
+static void rpg_build_battle_list(void) {
+    const RpgHero *h = &rpg.hero[rpg_ally[rpg_active].who];
+    uint8_t i, pass;
+    rpg_list_n = 0;
+    if (rpg_sub == 0) {
+        rpg_list[rpg_list_n++] = 0;
+        rpg_list[rpg_list_n++] = 1;
+        if (h->sub != RPG_NONE && h->sub != h->job) rpg_list[rpg_list_n++] = 2;
+        rpg_list[rpg_list_n++] = 3;
+        if (rpg_enc->flee || rpg_any_guard()) rpg_list[rpg_list_n++] = 4;
+    } else if (rpg_sub == 1) {
+        for (i = 0; i < 4; ++i) if (RPG_JOBS[rpg_sub_job].skills[i] != RPG_NONE) rpg_list[rpg_list_n++] = RPG_JOBS[rpg_sub_job].skills[i];
+    } else if (rpg_sub == 2) {
+        for (pass = 0; pass < 2; ++pass) for (i = 0; i < RPG_ITEM_N; ++i) {
+            uint8_t g;
+            if (!rpg.qty[i]) continue;
+            g = (rpg_guard_for(i) != RPG_NONE) ? 1 : 0;
+            if (pass == 0 ? g : (!g && RPG_ITEMS[i].kind < 3)) rpg_list[rpg_list_n++] = i;
+        }
+    } else if (rpg_act_side) {
+        for (i = 0; i < rpg_ally_n; ++i) rpg_list[rpg_list_n++] = i;
+    } else {
+        for (i = 0; i < rpg_foe_n; ++i) if (rpg_foe[i].hp > 0) rpg_list[rpg_list_n++] = i;
+    }
+    if (rpg_cur >= rpg_list_n) rpg_cur = rpg_list_n ? (uint8_t)(rpg_list_n - 1) : 0;
+}
+static void rpg_draw_battle_menu(void) {
+    uint8_t r, i, first, nw = RPG_COLS - 25, w;
+    if (nw > 10) nw = 10;
+    w = (uint8_t)(RPG_COLS - nw - 15);
+    if (rpg_active != RPG_NONE) rpg_build_battle_list(); else rpg_list_n = 0;
+    first = (rpg_cur > 4) ? (uint8_t)(rpg_cur - 4) : 0;
+    for (r = 0; r < 5; ++r) {
+        rpg_b();
+        i = (uint8_t)(first + r);
+        if (i < rpg_list_n) {
+            uint8_t v = rpg_list[i];
+            const RpgHero *h = &rpg.hero[rpg_ally[rpg_active].who];
+            rpg_ch(i == rpg_cur ? '>' : ' ');
+            if (rpg_sub == 0) {
+                if (v == 0) rpg_s("FIGHT");
+                else if (v == 1) rpg_s(RPG_JOBS[h->job].cmd);
+                else if (v == 2) rpg_s(RPG_JOBS[h->sub].cmd);
+                else if (v == 3) rpg_s("ITEM");
+                else rpg_s("FLEE");
+            } else if (rpg_sub == 1) {
+                if (h->jp[rpg_sub_job] >= RPG_SKILLS[v].jp) rpg_s(RPG_SKILLS[v].name);
+                else { rpg_s("NEED "); rpg_n(RPG_SKILLS[v].jp); rpg_s("JP"); }
+            }
+            else if (rpg_sub == 2) rpg_s(RPG_ITEMS[v].name);
+            else if (rpg_act_side) rpg_s(RPG_PARTY[rpg_ally[v].who].name);
+            else rpg_s(RPG_FOES[rpg_foe[v].def].name);
+        }
+        rpg_out(1, (uint8_t)(RPG_ROWS - 5 + r), w);
+    }
+}
+static void rpg_battle_sprites(void) {
+    uint8_t i, n;
+    int16_t x, y, base = ((int16_t)(RPG_ROWS - 6) << 3) - 20;
+    RPG_OAM_BEGIN();
+    for (i = 0; i < rpg_foe_n; ++i) {
+        const RpgFoeDef *f = &RPG_FOES[rpg_foe[i].def];
+        if (rpg_foe[i].hp <= 0 || (rpg_foe[i].flash & 2)) continue;
+        if (rpg_active != RPG_NONE && rpg_sub == 3 && !rpg_act_side && rpg_list[rpg_cur] == i && (rpg_blink & 8)) continue;
+        n = (uint8_t)(rpg_foe_n - 1 - i);
+        x = (int16_t)(24 + (int16_t)n * 20);
+        y = (int16_t)(base - (int16_t)n * 15 - (rpg_foe_n == 1 ? 16 : 0));
+        if (!f->is16) y = (int16_t)(y + 8);
+        RPG_SPRITE(x, y, f->tile, f->is16);
+    }
+    for (i = 0; i < rpg_ally_n; ++i) {
+        const RpgHeroDef *p = &RPG_PARTY[rpg_ally[i].who];
+        if (rpg.hero[rpg_ally[i].who].hp <= 0 || (rpg_ally[i].flash & 2)) continue;
+        n = (uint8_t)(rpg_ally_n - 1 - i);
+        x = (int16_t)(((int16_t)RPG_COLS << 3) - 40 - (int16_t)n * 12 - (rpg_active == i ? 8 : 0));
+        y = (int16_t)(base - (int16_t)n * 15 - (rpg_ally_n == 1 ? 16 : 0));
+        if (!p->is16) y = (int16_t)(y + 8);
+        RPG_SPRITE(x, y, p->tile, p->is16);
+    }
+    RPG_OAM_END();
+}
+static void rpg_hint(const char *t) { rpg_wrap(1, RPG_TOP + 2, RPG_COLS - 2, 2, t); }
+static void rpg_break_guard(uint8_t i) {
+    rpg_foe[i].guarded = 0;
+    rpg_foe[i].atb = -4000;
+    rpg_foe[i].flash = 24;
+    rpg_hint("");
+    rpg_b();
+    rpg_s(RPG_FOES[rpg_foe[i].def].brk);
+    rpg_log();
+}
+static void rpg_start_battle(int16_t id) {
+    uint8_t i, c, r, ground = 0;
+    for (i = 0; i < MAX_ENTITIES; ++i)
+        if (entities[i].active && RETRO_ACTOR_DEFS[entities[i].def].behavior == BEHAV_TOPDOWN_PLAYER)
+            ground = RPG_TILE_UNDER(entities[i].x + 4, entities[i].y + 4);
+    rpg_enc = &RPG_ENCS[id];
+    rpg_foe_n = rpg_enc->n;
+    for (i = 0; i < rpg_foe_n; ++i) {
+        const RpgFoeDef *f = &RPG_FOES[rpg_enc->foes[i]];
+        rpg_foe[i].def = rpg_enc->foes[i];
+        rpg_foe[i].hp = f->hp;
+        rpg_foe[i].atb = (int16_t)(rpg_rnd(35) * 100);
+        rpg_foe[i].slow = 0;
+        rpg_foe[i].flash = 0;
+        rpg_foe[i].guarded = (f->guard_item != RPG_NONE || f->guard_flag >= 0) ? 1 : 0;
+    }
+    rpg_ally_n = 0;
+    for (i = 0; i < RPG_PARTY_N && rpg_ally_n < RPG_SQUAD; ++i) {
+        RpgAlly *a = &rpg_ally[rpg_ally_n];
+        if (!rpg.hero[i].on) continue;
+        a->who = i;
+        for (c = 0; c < 5; ++c) a->st[c] = rpg_stat(i, c);
+        rpg_heal(i, 0, 0);
+        a->atb = (int16_t)(2500 + (int16_t)rpg_ally_n * 1400);
+        a->haste = 0;
+        a->flash = 0;
+        a->bar = 0;
+        ++rpg_ally_n;
+    }
+    rpg_mode = RPG_BATTLE;
+    rpg_active = RPG_NONE;
+    rpg_sub = 0;
+    rpg_cur = 0;
+    rpg_phase = 0;
+    rpg_wait = 40;
+    RPG_OAM_BEGIN(); RPG_OAM_END();
+    RPG_CLEAR();
+    for (r = RPG_ROWS - 14; r < RPG_ROWS - 6; ++r) for (c = 0; c < RPG_COLS; ++c) RPG_TILE(c, r, ground);
+    rpg_rule(RPG_ROWS - 6);
+    rpg_b();
+    if (rpg_foe_n == 1) { rpg_s(RPG_FOES[rpg_foe[0].def].name); rpg_s(" BLOCKS THE WAY!"); }
+    else rpg_s("HERE THEY COME!");
+    rpg_log();
+    for (i = 0; i < rpg_foe_n; ++i) {
+        int16_t gf = RPG_FOES[rpg_foe[i].def].guard_flag;
+        if (gf >= 0 && rpg_flag(gf)) rpg_break_guard(i);
+    }
+    for (i = 0; i < rpg_ally_n; ++i) rpg_draw_ally(i);
+    rpg_draw_battle_menu();
+    rpg_battle_sprites();
+    if (rpg_enc->music >= 0) RPG_MUSIC(rpg_enc->music);
+    RPG_BEEP();
+}
+static void rpg_end_battle(uint8_t won) {
+    rpg_mode = RPG_EXPLORE;
+    rpg_active = RPG_NONE;
+    rpg_danger = 0;
+    rpg_after = 0;
+    rpg_then = won ? rpg_enc->dialog : -1;
+    rpg_refresh_actors();
+    RPG_REDRAW_ROOM();
+    RPG_MUSIC(RETRO_ROOM_MUSIC[current_room]);
+    if (won) rpg_notices();
+    else rpg_close();
+}
+static void rpg_win_battle(void) {
+    uint16_t xp = 0, jp = 0, gold = 0;
+    uint8_t i, k;
+    for (i = 0; i < rpg_foe_n; ++i) {
+        const RpgFoeDef *f = &RPG_FOES[rpg_foe[i].def];
+        xp = (uint16_t)(xp + f->xp); jp = (uint16_t)(jp + f->jp); gold = (uint16_t)(gold + f->gold);
+    }
+    rpg_phase = 1;
+    rpg_active = RPG_NONE;
+    rpg_note_n = 0;
+    rpg_add_gold((int16_t)gold);
+    for (i = 0; i < rpg_ally_n; ++i) {
+        uint8_t who = rpg_ally[i].who, old, up = 0;
+        RpgHero *h = &rpg.hero[who];
+        uint16_t v;
+        if (h->hp <= 0) h->hp = 1;
+        h->xp = (uint16_t)(h->xp + xp);
+        old = h->jp[h->job];
+        v = (uint16_t)(old + jp);
+        h->jp[h->job] = (v > 250) ? 250 : (uint8_t)v;
+        for (k = 0; k < 4; ++k) {
+            uint8_t s = RPG_JOBS[h->job].skills[k];
+            if (s != RPG_NONE && RPG_SKILLS[s].jp > old && RPG_SKILLS[s].jp <= h->jp[h->job]) rpg_note(9, who, s);
+        }
+        if (h->sub != RPG_NONE && h->sub != h->job && jp > 0) {
+            v = (uint16_t)((jp * 3) / 10);
+            v = (uint16_t)(h->jp[h->sub] + (v ? v : 1));
+            h->jp[h->sub] = (v > 250) ? 250 : (uint8_t)v;
+        }
+        while (h->xp >= h->next_xp && h->level < 99) {
+            h->xp = (uint16_t)(h->xp - h->next_xp);
+            ++h->level;
+            if (h->next_xp < 20000) h->next_xp = (uint16_t)(h->next_xp + (h->next_xp >> 2) + (h->next_xp >> 3) + h->next_xp / 200);
+            up = 1;
+        }
+        if (up) { rpg_heal(who, 9999, 9999); rpg_note(8, who, h->level); }
+    }
+    rpg_set_flag(rpg_enc->flag);
+    if (rpg_enc->item >= 0 && rpg.qty[rpg_enc->item] < 99) { ++rpg.qty[rpg_enc->item]; rpg_note(2, (uint8_t)rpg_enc->item, 0); }
+    if (rpg_enc->job >= 0 && !rpg.job_on[rpg_enc->job]) { rpg.job_on[rpg_enc->job] = 1; rpg_note(0, (uint8_t)rpg_enc->job, 0); }
+    for (i = 0; i < rpg_ally_n; ++i) rpg_draw_ally(i);
+    rpg_draw_battle_menu();
+    rpg_hint("");
+    rpg_b();
+    rpg_s("VICTORY! +"); rpg_n((int16_t)xp); rpg_s("XP +"); rpg_n((int16_t)jp); rpg_s("JP +"); rpg_n((int16_t)gold); rpg_s("G  PRESS A");
+    rpg_log();
+    RPG_MUSIC(RETRO_VICTORY_MUSIC);
+}
+static void rpg_check_battle(void) {
+    uint8_t i;
+    if (rpg_phase) return;
+    if (rpg_foe_alive() == RPG_NONE) { rpg_win_battle(); return; }
+    for (i = 0; i < rpg_ally_n; ++i) if (rpg.hero[rpg_ally[i].who].hp > 0) return;
+    rpg_phase = 2;
+    rpg_active = RPG_NONE;
+    rpg_draw_battle_menu();
+    rpg_b();
+    rpg_s("THE PARTY HAS FALLEN... PRESS A");
+    rpg_log();
+}
+static int16_t rpg_hit_foe(uint8_t i, int16_t dmg) {
+    RpgFoe *f = &rpg_foe[i];
+    if (f->guarded) { dmg = 1; rpg_hint(RPG_FOES[f->def].hint); }
+    f->hp = (int16_t)(f->hp - dmg);
+    if (f->hp < 0) f->hp = 0;
+    f->flash = 16;
+    return dmg;
+}
+static void rpg_hit_ally(uint8_t i, int16_t dmg) {
+    RpgHero *h = &rpg.hero[rpg_ally[i].who];
+    h->hp = (int16_t)(h->hp - dmg);
+    if (h->hp <= 0) {
+        h->hp = 0;
+        rpg_ally[i].atb = 0;
+        rpg_ally[i].bar = 0;
+        if (rpg_active == i) { rpg_active = RPG_NONE; rpg_draw_battle_menu(); }
+    }
+    rpg_ally[i].flash = 16;
+    rpg_draw_ally(i);
+}
+static void rpg_skill_on_ally(const RpgSkillDef *s, uint8_t i, int16_t atk) {
+    uint8_t who = rpg_ally[i].who;
+    RpgHero *h = &rpg.hero[who];
+    if (s->kind == 3) {
+        if (h->hp < 0) h->hp = 0;
+        h->hp = (int16_t)((rpg_ally[i].st[RPG_MAXHP] >> 1) + s->power);
+        rpg_heal(who, 0, 0);
+    } else if (h->hp > 0) {
+        if (s->kind == 4) rpg_ally[i].haste = 1;
+        else rpg_heal(who, (int16_t)(s->power + (atk * 3) / 5), 0);
+    }
+    rpg_draw_ally(i);
+}
+/* The active hero does rpg_act (0 fight, 1 skill, 2 item) to `target`. */
+static void rpg_do_action(uint8_t target) {
+    uint8_t me = rpg_active, i;
+    RpgAlly *a = &rpg_ally[me];
+    RpgHero *h = &rpg.hero[a->who];
+    int16_t atk = a->st[RPG_ATK], dmg = 0;
+    RPG_BEEP();
+    a->atb = 0;
+    a->bar = 0;
+    rpg_active = RPG_NONE;
+    rpg_sub = 0;
+    rpg_wait = 36;
+    if (rpg_act == 0) {
+        uint8_t crit = (rpg_rnd(100) < 11) ? 1 : 0;
+        dmg = (int16_t)(atk * 2 - RPG_FOES[rpg_foe[target].def].def + (int16_t)rpg_rnd(5));
+        if (dmg < 2) dmg = 2;
+        if (crit) dmg = (int16_t)(dmg + (dmg >> 1) + dmg / 20);
+        dmg = rpg_hit_foe(target, dmg);
+        rpg_b();
+        rpg_s(RPG_PARTY[a->who].name);
+        rpg_s(crit ? " CRITS " : " HITS ");
+        rpg_s(RPG_FOES[rpg_foe[target].def].name);
+        rpg_s(" FOR "); rpg_n(dmg); rpg_s("!");
+    } else if (rpg_act == 2) {
+        const RpgItemDef *it = &RPG_ITEMS[rpg_act_id];
+        uint8_t g = rpg_guard_for(rpg_act_id);
+        if (g != RPG_NONE) {
+            rpg_break_guard(g);
+            rpg_draw_ally(me);
+            rpg_draw_battle_menu();
+            return;
+        }
+        --rpg.qty[rpg_act_id];
+        i = rpg_ally[target].who;
+        if (it->kind == 0) { if (rpg.hero[i].hp > 0) rpg_heal(i, (int16_t)it->power, 0); }
+        else if (it->kind == 1) rpg_heal(i, 0, (int16_t)it->power);
+        else if (rpg.hero[i].hp <= 0) { rpg.hero[i].hp = (int16_t)it->power; rpg_heal(i, 0, 0); }
+        rpg_draw_ally(target);
+        rpg_b();
+        rpg_s(RPG_PARTY[a->who].name); rpg_s(" USED "); rpg_s(it->name); rpg_s(" ON "); rpg_s(RPG_PARTY[i].name); rpg_s("!");
+    } else {
+        const RpgSkillDef *s = &RPG_SKILLS[rpg_act_id];
+        h->mp = (int16_t)(h->mp - s->mp);
+        for (i = 0; i < rpg_ally_n; ++i)
+            if (s->target == 3 || (s->target == 2 && i == target) || (s->target == 4 && i == me)) rpg_skill_on_ally(s, i, atk);
+        for (i = 0; i < rpg_foe_n; ++i) {
+            int16_t def;
+            if (rpg_foe[i].hp <= 0 || !(s->target == 1 || (s->target == 0 && i == target))) continue;
+            def = RPG_FOES[rpg_foe[i].def].def;
+            if (s->kind == 5) { rpg_foe[i].slow = 1; rpg_foe[i].flash = 16; continue; }
+            if (s->kind == 6) {
+                dmg = (int16_t)((atk * 6) / 5 + (s->power * 2) / 5 - def);
+                if (dmg < 2) dmg = 2;
+                rpg_note_gold = (uint16_t)((RPG_FOES[rpg_foe[i].def].gold * 3) / 5);
+                if (rpg_note_gold < 5) rpg_note_gold = 5;
+                rpg_add_gold((int16_t)rpg_note_gold);
+            } else if (s->kind == 1) dmg = (int16_t)(s->power + (atk * 3) / 2 - (def >> 1) + (int16_t)rpg_rnd(5));
+            else dmg = (int16_t)(s->power + (atk * 9) / 5 - (def * 9) / 10 + (int16_t)rpg_rnd(5));
+            if (dmg < 3 && s->kind != 6) dmg = 3;
+            dmg = rpg_hit_foe(i, dmg);
+            if (s->kind == 7) rpg_heal(a->who, (int16_t)(dmg > 4 ? dmg >> 1 : 2), 0);
+        }
+        rpg_b();
+        rpg_s(RPG_PARTY[a->who].name); rpg_s(" USED "); rpg_s(s->name);
+        if (s->kind == 6) { rpg_s(" FOR "); rpg_n((int16_t)rpg_note_gold); rpg_ch('G'); }
+        else if (dmg > 0) { rpg_s(" FOR "); rpg_n(dmg); }
+        rpg_ch('!');
+    }
+    rpg_log();
+    rpg_draw_ally(me);
+    rpg_draw_battle_menu();
+    rpg_check_battle();
+}
+static void rpg_foe_act(uint8_t i) {
+    const RpgFoeDef *f = &RPG_FOES[rpg_foe[i].def];
+    const RpgSkillDef *s = 0;
+    int16_t dmg = 0, atk = f->atk, def;
+    uint8_t k, n = 0, pick, alive = 0, aoe;
+    rpg_foe[i].atb = 0;
+    rpg_wait = 36;
+    for (k = 0; k < 4; ++k) if (f->skills[k] != RPG_NONE) ++n;
+    if (n > 0 && rpg_rnd(100) < 38) s = &RPG_SKILLS[f->skills[rpg_rnd(n)]];
+    aoe = (s != 0 && (s->target == 1 || s->target == 3)) ? 1 : 0;
+    for (k = 0; k < rpg_ally_n; ++k) if (rpg.hero[rpg_ally[k].who].hp > 0) ++alive;
+    if (!alive) return;
+    pick = (uint8_t)rpg_rnd(alive);
+    rpg_b();
+    rpg_s(f->name);
+    for (k = 0; k < rpg_ally_n; ++k) {
+        if (rpg.hero[rpg_ally[k].who].hp <= 0) continue;
+        if (!aoe) { if (pick > 0) { --pick; continue; } }
+        def = rpg_ally[k].st[RPG_DEF];
+        if (aoe) dmg = (int16_t)((((atk * 5) / 4 + (s->power * 9) / 20 - (def * 13) / 20) * 39) / 50);
+        else if (s) dmg = (int16_t)((atk * 7) / 5 + (s->power * 11) / 20 - (def * 7) / 10);
+        else dmg = (int16_t)(atk * 2 - def + (int16_t)rpg_rnd(4));
+        if (dmg < (s ? 2 : 1)) dmg = s ? 2 : 1;
+        if (rpg_foe[i].guarded) dmg = (int16_t)((dmg * 8) / 5);
+        if (!aoe) {
+            if (s) { rpg_s(" USES "); rpg_s(s->name); rpg_s(" ON "); } else rpg_s(" HITS ");
+            rpg_s(RPG_PARTY[rpg_ally[k].who].name);
+            rpg_s(" FOR "); rpg_n(dmg); rpg_ch('!');
+            rpg_log();
+            rpg_hit_ally(k, dmg);
+            break;
+        }
+        rpg_hit_ally(k, dmg);
+    }
+    if (aoe) {
+        rpg_b();
+        rpg_s(f->name); rpg_s(" HITS EVERYONE WITH "); rpg_s(s->name); rpg_ch('!');
+        rpg_log();
+    }
+    RPG_BEEP();
+    rpg_check_battle();
+}
+static void rpg_msg(const char *t) { rpg_b(); rpg_s(t); rpg_log(); RPG_BEEP(); }
+static void rpg_battle_pick(void) {
+    uint8_t v = rpg_list[rpg_cur];
+    const RpgHero *h = &rpg.hero[rpg_ally[rpg_active].who];
+    if (rpg_sub == 0) {
+        if (v == 4) {
+            if (rpg_any_guard() || rpg_rnd(100) < 78) { RPG_BEEP(); rpg_end_battle(0); return; }
+            rpg_ally[rpg_active].atb = 0;
+            rpg_ally[rpg_active].bar = 0;
+            v = rpg_active;
+            rpg_active = RPG_NONE;
+            rpg_draw_ally(v);
+            rpg_msg("COULD NOT ESCAPE!");
+        } else if (v == 0) { rpg_act = 0; rpg_act_side = 0; rpg_sub = 3; }
+        else if (v == 3) {
+            rpg_sub = 2;
+            rpg_build_battle_list();
+            if (!rpg_list_n) { rpg_sub = 0; rpg_msg("NO ITEMS TO USE!"); }
+        } else { rpg_sub_job = (v == 1) ? h->job : h->sub; rpg_sub = 1; }
+        rpg_cur = 0;
+    } else if (rpg_sub == 1) {
+        const RpgSkillDef *s = &RPG_SKILLS[v];
+        if (h->jp[rpg_sub_job] < s->jp) { rpg_msg("WIN MORE BATTLES TO LEARN THAT!"); return; }
+        if (h->mp < s->mp) { rpg_msg("NOT ENOUGH MP!"); return; }
+        rpg_act = 1;
+        rpg_act_id = v;
+        if (s->target == 1 || s->target >= 3) { rpg_do_action(0); return; }
+        rpg_act_side = (s->target == 2) ? 1 : 0;
+        rpg_sub = 3;
+        rpg_cur = rpg_act_side ? rpg_active : 0;
+    } else if (rpg_sub == 2) {
+        rpg_act = 2;
+        rpg_act_id = v;
+        rpg_act_side = 1;
+        if (rpg_guard_for(v) != RPG_NONE) { rpg_do_action(0); return; }
+        rpg_sub = 3;
+        rpg_cur = rpg_active;
+    } else { rpg_do_action(v); return; }
+    rpg_draw_battle_menu();
+}
+static void rpg_battle_frame(uint16_t pressed) {
+    uint8_t i, bar;
+    ++rpg_blink;
+    for (i = 0; i < rpg_foe_n; ++i) if (rpg_foe[i].flash) --rpg_foe[i].flash;
+    for (i = 0; i < rpg_ally_n; ++i) if (rpg_ally[i].flash) --rpg_ally[i].flash;
+    rpg_battle_sprites();
+    if (rpg_phase) {
+        if (rpg_wait) { --rpg_wait; return; }
+        if (pressed & (RPG_A | RPG_START)) {
+            if (rpg_phase == 1) rpg_end_battle(1);
+            else { rpg_mode = RPG_EXPLORE; RPG_LOSE(); }
+        }
+        return;
+    }
+    if (rpg_wait) --rpg_wait;
+    else if (rpg_active == RPG_NONE || rpg_sub == 0) {
+        /* Gauges fill at the web preview's pace, and wait while a submenu is open. */
+        for (i = 0; i < rpg_ally_n; ++i) {
+            RpgAlly *a = &rpg_ally[i];
+            int16_t add;
+            if (rpg.hero[a->who].hp <= 0 || a->atb >= RPG_ATB_FULL) continue;
+            add = (int16_t)((a->st[RPG_SPD] + 5) * 10);
+            if (a->haste) add = (int16_t)(add + (add >> 1));
+            a->atb = (int16_t)(a->atb + add);
+            bar = (a->atb >= RPG_ATB_FULL) ? 3 : (a->atb > 6600) ? 2 : (a->atb > 3300) ? 1 : 0;
+            if (bar != a->bar) { a->bar = bar; rpg_draw_ally(i); }
+        }
+        for (i = 0; i < rpg_foe_n; ++i) {
+            int16_t add;
+            if (rpg_foe[i].hp <= 0) continue;
+            add = (int16_t)(((RPG_FOES[rpg_foe[i].def].spd + 3) * 37) / 5);
+            if (rpg_foe[i].slow) add >>= 1;
+            if (rpg_foe[i].atb < RPG_ATB_FULL) rpg_foe[i].atb = (int16_t)(rpg_foe[i].atb + add);
+            if (rpg_foe[i].atb >= RPG_ATB_FULL) { rpg_foe_act(i); break; }
+        }
+        if (rpg_phase) return;
+    }
+    if (rpg_active == RPG_NONE) {
+        for (i = 0; i < rpg_ally_n; ++i) {
+            if (rpg.hero[rpg_ally[i].who].hp <= 0 || rpg_ally[i].atb < RPG_ATB_FULL) continue;
+            rpg_active = i;
+            rpg_sub = 0;
+            rpg_cur = 0;
+            rpg_draw_ally(i);
+            rpg_draw_battle_menu();
+            break;
+        }
+        return;
+    }
+    if (pressed & (RPG_UP | RPG_LEFT)) { rpg_cur = rpg_cur ? (uint8_t)(rpg_cur - 1) : (uint8_t)(rpg_list_n - 1); rpg_draw_battle_menu(); }
+    else if (pressed & (RPG_DOWN | RPG_RIGHT)) { rpg_cur = (rpg_cur + 1 < rpg_list_n) ? (uint8_t)(rpg_cur + 1) : 0; rpg_draw_battle_menu(); }
+    else if (pressed & (RPG_A | RPG_START)) { if (rpg_list_n) rpg_battle_pick(); }
+    else if ((pressed & RPG_B) && rpg_sub) { rpg_sub = 0; rpg_cur = 0; rpg_draw_battle_menu(); }
+}
+
+/* ---- party menu and shops ---- */
+#define RPG_LIST_TOP (RPG_TOP + 3)
+static uint8_t rpg_nth_member(uint8_t n) {
+    uint8_t i;
+    for (i = 0; i < RPG_PARTY_N; ++i) if (rpg.hero[i].on) { if (n == 0) return i; --n; }
+    return 0;
+}
+static uint8_t rpg_member_count(void) {
+    uint8_t i, n = 0;
+    for (i = 0; i < RPG_PARTY_N; ++i) if (rpg.hero[i].on) ++n;
+    return n;
+}
+static uint8_t rpg_can_wear(uint8_t who, uint8_t item) {
+    const RpgHero *h = &rpg.hero[who];
+    uint16_t jobs = RPG_ITEMS[item].jobs;
+    if (jobs & (uint16_t)((uint16_t)1 << h->job)) return 1;
+    return (RPG_ITEMS[item].kind == 7 && h->sub != RPG_NONE && (jobs & (uint16_t)((uint16_t)1 << h->sub))) ? 1 : 0;
+}
+static void rpg_drop_bad_gear(uint8_t who) {
+    RpgHero *h = &rpg.hero[who];
+    uint8_t g;
+    for (g = 0; g < 3; ++g) if (h->gear[g] != RPG_NONE && !rpg_can_wear(who, h->gear[g])) { ++rpg.qty[h->gear[g]]; h->gear[g] = RPG_NONE; }
+    rpg_heal(who, 0, 0);
+}
+static uint8_t rpg_sell_price_ok(uint8_t i) { return (rpg.qty[i] && RPG_ITEMS[i].kind != 4 && RPG_ITEMS[i].price) ? 1 : 0; }
+/* What the cursor moves over on the current menu or shop page. */
+static void rpg_build_list(void) {
+    uint8_t i, who = rpg_nth_member(rpg_member), pass;
+    rpg_list_n = 0;
+    if (rpg_mode == RPG_SHOP) {
+        if (rpg_tab == 0) for (i = 0; i < RPG_SHOPS[rpg_shop].n; ++i) rpg_list[rpg_list_n++] = RPG_SHOPS[rpg_shop].items[i];
+        else for (i = 0; i < RPG_ITEM_N; ++i) if (rpg_sell_price_ok(i)) rpg_list[rpg_list_n++] = i;
+    } else if (rpg_tab == 1 && rpg_stage == 1) {
+        for (i = 0; i < RPG_JOB_N; ++i) if (rpg.job_on[i]) rpg_list[rpg_list_n++] = i;
+    } else if (rpg_tab == 2 && rpg_stage == 1) {
+        for (i = 0; i < 3; ++i) rpg_list[rpg_list_n++] = i;
+    } else if (rpg_tab == 2 && rpg_stage == 2) {
+        for (pass = 0; pass < 2; ++pass) for (i = 0; i < RPG_ITEM_N; ++i)
+            if (rpg.qty[i] && RPG_ITEMS[i].kind == rpg_slot + 5 && rpg_can_wear(who, i) != pass) rpg_list[rpg_list_n++] = i;
+        if (rpg.hero[who].gear[rpg_slot] != RPG_NONE) rpg_list[rpg_list_n++] = RPG_NONE;
+    } else if (rpg_tab == 3 && rpg_stage == 0) {
+        for (i = 0; i < RPG_ITEM_N; ++i) if (rpg.qty[i] && RPG_ITEMS[i].kind < 5) rpg_list[rpg_list_n++] = i;
+    } else {
+        for (i = 0; i < RPG_PARTY_N; ++i) if (rpg.hero[i].on) rpg_list[rpg_list_n++] = i;
+    }
+    if (rpg_cur >= rpg_list_n) rpg_cur = rpg_list_n ? (uint8_t)(rpg_list_n - 1) : 0;
+}
+static void rpg_gear_stats(uint8_t i) {
+    static const char * const tag[5] = { "HP", "MP", "ATK", "DEF", "SPD" };
+    uint8_t k;
+    for (k = 0; k < 5; ++k) if (RPG_ITEMS[i].st[k]) {
+        rpg_s(tag[k]); rpg_ch(RPG_ITEMS[i].st[k] > 0 ? '+' : '-');
+        rpg_n(RPG_ITEMS[i].st[k] > 0 ? RPG_ITEMS[i].st[k] : (int16_t)(-RPG_ITEMS[i].st[k]));
+        rpg_ch(' ');
+    }
+}
+/* Two lines under the list about whatever the cursor is on. */
+static void rpg_describe(void) {
+    uint8_t v = rpg_list_n ? rpg_list[rpg_cur] : RPG_NONE, k, w = RPG_COLS - 2;
+    uint8_t who = rpg_nth_member(rpg_member);
+    uint8_t items = (rpg_mode == RPG_SHOP || (rpg_tab == 2 && rpg_stage == 2) || (rpg_tab == 3 && rpg_stage == 0)) ? 1 : 0;
+    rpg_b();
+    if (items) {
+        if (v != RPG_NONE) {
+            if (RPG_ITEMS[v].kind >= 5) rpg_gear_stats(v);
+            else if (RPG_ITEMS[v].kind == 0) { rpg_s("HEALS "); rpg_n((int16_t)RPG_ITEMS[v].power); rpg_s(" HP"); }
+            else if (RPG_ITEMS[v].kind == 1) { rpg_s("RESTORES "); rpg_n((int16_t)RPG_ITEMS[v].power); rpg_s(" MP"); }
+            else if (RPG_ITEMS[v].kind == 2) rpg_s("BRINGS BACK A K.O. FRIEND");
+            else if (RPG_ITEMS[v].kind == 3) rpg_s("RESTS THE WHOLE PARTY");
+            else rpg_s("SAVE IT FOR THE RIGHT MOMENT");
+        } else if (!rpg_list_n) rpg_s("NOTHING HERE YET");
+    } else if (rpg_tab == 1 && rpg_stage == 1 && rpg_list_n) {
+        rpg_s(RPG_JOBS[v].cmd); rpg_s(": ");
+        for (k = 0; k < 4; ++k) if (RPG_JOBS[v].skills[k] != RPG_NONE) { rpg_s(RPG_SKILLS[RPG_JOBS[v].skills[k]].name); rpg_ch(' '); }
+        rpg_s(" JP "); rpg_n(rpg.hero[who].jp[v]);
+    } else if (v != RPG_NONE && rpg_list_n) {
+        if (!(rpg_tab == 2 && rpg_stage == 1)) who = v;
+        rpg_s("ATK "); rpg_n(rpg_stat(who, RPG_ATK)); rpg_s(" DEF "); rpg_n(rpg_stat(who, RPG_DEF));
+        rpg_s(" SPD "); rpg_n(rpg_stat(who, RPG_SPD));
+        rpg_s(" NEXT "); rpg_n((int16_t)(rpg.hero[who].next_xp - rpg.hero[who].xp));
+    }
+    rpg_wrap(1, RPG_ROWS - 4, w, 2, rpg_buf);
+}
+static void rpg_draw_menu(void) {
+    static const char * const tabs[4] = { "PARTY", "JOBS", "GEAR", "ITEMS" };
+    static const char * const slots[3] = { "WEAPON ", "ARMOR  ", "EXTRA  " };
+    uint8_t r, i, first, rows = RPG_LIST_ROWS, who = rpg_nth_member(rpg_member);
+    rpg_build_list();
+    rpg_b();
+    if (rpg_mode == RPG_SHOP) rpg_s(RPG_SHOPS[rpg_shop].name);
+    else for (i = 0; i < 4; ++i) { rpg_ch(i == rpg_tab ? '>' : ' '); rpg_s(tabs[i]); }
+    rpg_out(1, RPG_TOP, RPG_COLS - 2);
+    rpg_rule(RPG_TOP + 1);
+    rpg_b();
+    if (rpg_mode == RPG_SHOP) { rpg_s(rpg_tab ? " BUY >SELL  " : ">BUY  SELL  "); rpg_s("GOLD "); rpg_n((int16_t)rpg.gold); }
+    else if (rpg_stage && rpg_tab == 1) { rpg_s(RPG_PARTY[who].name); rpg_s(rpg_slot ? "  MAIN >SUB" : " >MAIN  SUB"); }
+    else if (rpg_stage && rpg_tab == 2) rpg_s(RPG_PARTY[who].name);
+    else if (rpg_stage) rpg_s("USE ON WHOM?");
+    else { rpg_s("GOLD "); rpg_n((int16_t)rpg.gold); }
+    rpg_out(1, RPG_TOP + 2, RPG_COLS - 2);
+    first = (rpg_cur >= rows) ? (uint8_t)(rpg_cur - rows + 1) : 0;
+    for (r = 0; r < rows; ++r) {
+        rpg_b();
+        i = (uint8_t)(first + r);
+        if (i < rpg_list_n) {
+            uint8_t v = rpg_list[i];
+            rpg_ch(i == rpg_cur ? '>' : ' ');
+            if (rpg_mode == RPG_SHOP) {
+                rpg_s(RPG_ITEMS[v].name); rpg_pad(18);
+                rpg_nr((int16_t)(rpg_tab ? (RPG_ITEMS[v].price > 10 ? RPG_ITEMS[v].price >> 1 : 5) : RPG_ITEMS[v].price), 4);
+                rpg_s("G X"); rpg_n(rpg.qty[v]);
+            } else if (rpg_tab == 1 && rpg_stage == 1) {
+                rpg_s(RPG_JOBS[v].name); rpg_pad(14);
+                if (rpg.hero[who].job == v) rpg_s("MAIN"); else if (rpg.hero[who].sub == v) rpg_s("SUB");
+            } else if (rpg_tab == 2 && rpg_stage == 1) {
+                rpg_s(slots[v]);
+                if (rpg.hero[who].gear[v] == RPG_NONE) rpg_ch('-');
+                else rpg_s(RPG_ITEMS[rpg.hero[who].gear[v]].name);
+            } else if (rpg_tab == 2 && rpg_stage == 2) {
+                if (v == RPG_NONE) rpg_s("TAKE OFF");
+                else { rpg_s(RPG_ITEMS[v].name); if (!rpg_can_wear(who, v)) { rpg_pad(18); rpg_s("OTHER JOB"); } }
+            } else if (rpg_tab == 3 && rpg_stage == 0) {
+                rpg_s(RPG_ITEMS[v].name); rpg_pad(18); rpg_ch('X'); rpg_n(rpg.qty[v]);
+            } else {
+                rpg_s(RPG_PARTY[v].name); rpg_pad(9);
+                rpg_s("LV"); rpg_n(rpg.hero[v].level);
+                rpg_pad(14);
+                if (rpg_tab == 1) rpg_s(RPG_JOBS[rpg.hero[v].job].name);
+                else { rpg_s("HP"); rpg_nr(rpg.hero[v].hp, 3); rpg_s(" MP"); rpg_nr(rpg.hero[v].mp, 3); }
+            }
+        }
+        rpg_out(1, (uint8_t)(RPG_LIST_TOP + r), RPG_COLS - 2);
+    }
+    rpg_rule(RPG_ROWS - 5);
+    rpg_describe();
+    RPG_PRINT(1, RPG_ROWS - 1, "L/R PAGE  A PICK  B BACK");
+}
+static void rpg_menu_say(const char *a, const char *b) {
+    rpg_draw_menu();
+    rpg_b(); rpg_s(a); rpg_s(b);
+    rpg_wrap(1, RPG_ROWS - 4, RPG_COLS - 2, 2, rpg_buf);
+    RPG_BEEP();
+}
+static void rpg_open_screen(uint8_t mode) {
+    rpg_mode = mode;
+    rpg_tab = 0;
+    rpg_stage = 0;
+    rpg_member = 0;
+    rpg_slot = 0;
+    rpg_cur = 0;
+    RPG_OAM_BEGIN(); RPG_OAM_END();
+    RPG_CLEAR();
+    rpg_draw_menu();
+    RPG_BEEP();
+}
+static void rpg_open_shop(int16_t id) { rpg_shop = id; rpg_open_screen(RPG_SHOP); }
+static void rpg_shop_pick(void) {
+    uint8_t v = rpg_list[rpg_cur];
+    uint16_t price = RPG_ITEMS[v].price;
+    if (rpg_tab == 0) {
+        if (price == 0) price = 20;
+        if (rpg.gold < price) { rpg_menu_say("NOT ENOUGH GOLD FOR ", RPG_ITEMS[v].name); return; }
+        if (rpg.qty[v] >= 99) return;
+        rpg.gold = (uint16_t)(rpg.gold - price);
+        ++rpg.qty[v];
+        rpg_menu_say("BOUGHT ", RPG_ITEMS[v].name);
+    } else {
+        --rpg.qty[v];
+        rpg_add_gold((int16_t)(price > 10 ? price >> 1 : 5));
+        rpg_menu_say("SOLD ", RPG_ITEMS[v].name);
+    }
+}
+static void rpg_menu_pick(void) {
+    uint8_t v = rpg_list[rpg_cur], who = rpg_nth_member(rpg_member), it;
+    RpgHero *h = &rpg.hero[who];
+    if (rpg_tab == 0) return;
+    if (rpg_tab < 3 && rpg_stage == 0) { rpg_member = rpg_cur; rpg_stage = 1; rpg_slot = 0; rpg_cur = 0; }
+    else if (rpg_tab == 1) {
+        if (rpg_slot == 0) { h->job = v; if (h->sub == v) h->sub = RPG_NONE; }
+        else h->sub = (h->job == v || h->sub == v) ? RPG_NONE : v;
+        rpg_drop_bad_gear(who);
+        if (rpg_slot == 0) rpg_menu_say("MAIN JOB: ", RPG_JOBS[v].name);
+        else if (h->sub == RPG_NONE) rpg_menu_say("SUB JOB: ", "NONE");
+        else rpg_menu_say("SUB JOB: ", RPG_JOBS[v].name);
+        return;
+    } else if (rpg_tab == 2 && rpg_stage == 1) { rpg_slot = v; rpg_stage = 2; rpg_cur = 0; }
+    else if (rpg_tab == 2) {
+        if (v != RPG_NONE && !rpg_can_wear(who, v)) { rpg_menu_say("ANOTHER JOB CAN USE ", RPG_ITEMS[v].name); return; }
+        if (h->gear[rpg_slot] != RPG_NONE) ++rpg.qty[h->gear[rpg_slot]];
+        h->gear[rpg_slot] = v;
+        if (v != RPG_NONE) --rpg.qty[v];
+        rpg_heal(who, 0, 0);
+        rpg_stage = 1;
+        rpg_cur = rpg_slot;
+        if (v == RPG_NONE) rpg_menu_say("TOOK IT OFF", "");
+        else rpg_menu_say("EQUIPPED ", RPG_ITEMS[v].name);
+        return;
+    } else if (rpg_stage == 0) {
+        if (RPG_ITEMS[v].kind == 4) return;
+        if (RPG_ITEMS[v].kind == 3) {
+            --rpg.qty[v];
+            if (RPG_ITEMS[v].power >= 900) rpg_heal_all(9999, 9999);
+            else rpg_heal_all((int16_t)RPG_ITEMS[v].power, (int16_t)((RPG_ITEMS[v].power * 9) / 20));
+            rpg_menu_say("PARTY RESTED WITH ", RPG_ITEMS[v].name);
+            return;
+        }
+        rpg_slot = v; /* the item being used */
+        rpg_stage = 1;
+        rpg_cur = 0;
+    } else {
+        it = rpg_slot;
+        if (RPG_ITEMS[it].kind == 2 ? rpg.hero[v].hp > 0 : (RPG_ITEMS[it].kind == 0 && rpg.hero[v].hp <= 0)) { rpg_menu_say("THAT WOULD DO NOTHING", ""); return; }
+        --rpg.qty[it];
+        if (RPG_ITEMS[it].kind == 1) rpg_heal(v, 0, (int16_t)RPG_ITEMS[it].power);
+        else rpg_heal(v, (int16_t)RPG_ITEMS[it].power, 0);
+        rpg_stage = 0;
+        rpg_cur = 0;
+        rpg_menu_say("USED ", RPG_ITEMS[it].name);
+        return;
+    }
+    rpg_draw_menu();
+}
+static void rpg_menu_frame(uint16_t pressed) {
+    uint8_t tabs = (rpg_mode == RPG_SHOP) ? 2 : 4;
+    if (!pressed) return;
+    if ((pressed & RPG_START) || ((pressed & RPG_B) && rpg_stage == 0)) { rpg_close(); return; }
+    if (pressed & RPG_B) {
+        --rpg_stage;
+        rpg_cur = (rpg_stage == 1) ? rpg_slot : (rpg_tab == 3 ? 0 : rpg_member);
+    } else if (pressed & (RPG_LEFT | RPG_RIGHT)) {
+        if (rpg_tab == 1 && rpg_stage == 1 && rpg_mode == RPG_MENU) rpg_slot ^= 1;
+        else if (rpg_stage == 0) {
+            if (pressed & RPG_RIGHT) rpg_tab = (rpg_tab + 1 < tabs) ? (uint8_t)(rpg_tab + 1) : 0;
+            else rpg_tab = rpg_tab ? (uint8_t)(rpg_tab - 1) : (uint8_t)(tabs - 1);
+            rpg_cur = 0;
+        }
+    } else if (pressed & RPG_UP) rpg_cur = rpg_cur ? (uint8_t)(rpg_cur - 1) : (uint8_t)(rpg_list_n ? rpg_list_n - 1 : 0);
+    else if (pressed & RPG_DOWN) rpg_cur = (rpg_cur + 1 < rpg_list_n) ? (uint8_t)(rpg_cur + 1) : 0;
+    else if (pressed & RPG_A) {
+        if (!rpg_list_n) return;
+        if (rpg_mode == RPG_SHOP) rpg_shop_pick(); else rpg_menu_pick();
+        return;
+    }
+    rpg_draw_menu();
+}
+
+/* ---- per frame ---- */
+/* Runs dialogs, battles, and menus. Returns 1 while one of them owns the screen. */
+static uint8_t rpg_frame(uint16_t pressed) {
+    rpg_rnd(2);
+    if (pressed) rpg_rng ^= (uint16_t)(pressed << 3);
+    if (rpg_rng == 0) rpg_rng = 0xACE1;
+    if (rpg_mode == RPG_EXPLORE) return 0;
+    if (rpg_mode == RPG_DIALOG) {
+        const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
+        uint8_t last = (rpg_dlg_line + 1 >= d->n) ? 1 : 0;
+        if (pressed & (RPG_A | RPG_START)) {
+            if (last) rpg_finish_dialog(1);
+            else { ++rpg_dlg_line; rpg_show_line(); }
+        } else if ((pressed & RPG_B) && last && d->inn > 0) rpg_finish_dialog(0);
+    } else if (rpg_mode == RPG_NOTICE) {
+        if (pressed & (RPG_A | RPG_B | RPG_START)) {
+            ++rpg_note_i;
+            if (rpg_note_i >= rpg_note_n) rpg_continue_story();
+            else rpg_show_note();
+        }
+    } else if (rpg_mode == RPG_BATTLE) rpg_battle_frame(pressed);
+    else rpg_menu_frame(pressed);
+    return 1;
+}
+/* After the player moved: doors, people, and random battles. Returns 1 if the screen changed. */
+static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed) {
+    int16_t px = entities[pi].x, py = entities[pi].y, dx, dy, d, best = 324, talk = -1;
+    uint8_t i, on_warp = 0;
+    if (pressed & RPG_START) { rpg_open_screen(RPG_MENU); return 1; }
+    for (i = 0; i < MAX_ENTITIES; ++i) {
+        const RpgHookDef *h;
+        if (!entities[i].active || i == pi) continue;
+        h = &RPG_HOOKS[entities[i].def];
+        dx = (int16_t)(entities[i].x - px);
+        dy = (int16_t)(entities[i].y - py);
+        if (dx > 18 || dx < -18 || dy > 18 || dy < -18) continue;
+        d = (int16_t)(dx * dx + dy * dy);
+        if (h->room >= 0) {
+            if (d < 64) on_warp = 1;
+            if (d < 49 && !rpg_warp_latch) {
+                RPG_BEEP();
+                RPG_LOAD_ROOM((uint8_t)h->room, (int16_t)(h->wx < 0 ? -1 : h->wx << 3), (int16_t)(h->wy < 0 ? -1 : h->wy << 3));
+                return 1;
+            }
+        }
+        if (h->enc >= 0 && d < 64) { rpg_start_battle(h->enc); return 1; }
+        if (h->dialog >= 0 && d < best) { best = d; talk = h->dialog; }
+    }
+    if (!on_warp) rpg_warp_latch = 0;
+    if ((pressed & RPG_A) && talk >= 0) { rpg_open_dialog(talk); return 1; }
+    if ((pad & (RPG_UP | RPG_DOWN | RPG_LEFT | RPG_RIGHT)) && RPG_ROOMS[current_room].enc >= 0 && RPG_ROOMS[current_room].step) {
+        uint16_t step = RPG_ROOMS[current_room].step;
+        /* Tall grass and slime (`encounter = true` tiles) fill the gauge faster. */
+        if (tile_flags_at((int16_t)(px + 4), (int16_t)(py + 4)) & 0x10) step = (uint16_t)(step * 2 + (step >> 1));
+        rpg_danger = (uint16_t)(rpg_danger + step);
+        if (rpg_danger >= rpg_danger_max) {
+            rpg_danger = 0;
+            rpg_danger_max = (uint16_t)(16500 + rpg_rnd(115) * 100);
+            rpg_start_battle(RPG_ROOMS[current_room].enc);
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif /* RETRO_HAS_RPG */

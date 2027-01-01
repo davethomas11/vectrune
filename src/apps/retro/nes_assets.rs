@@ -29,6 +29,8 @@ pub const COLL_SOLID: u8 = 0x01;
 pub const COLL_HAZARD: u8 = 0x02;
 pub const COLL_ONE_WAY: u8 = 0x04;
 pub const COLL_LADDER: u8 = 0x08;
+/// Random battles come faster here (`encounter = true`).
+pub const COLL_ENCOUNTER: u8 = 0x10;
 /// Tiles that must not be copied under a spawned actor: a coin above a bridge is not a bridge.
 const NOT_FLOOR: u8 = COLL_SOLID | COLL_HAZARD | COLL_ONE_WAY | COLL_LADDER;
 
@@ -169,6 +171,8 @@ pub struct NesCompiledGame {
     pub name: String,
     pub chr_rom: [u8; 8192],
     pub tile_flags: [u8; 256],
+    /// Palette slot (0..=3) of each BG tile.
+    pub tile_slots: [u8; 256],
     pub bg_palettes: [u8; 16],
     pub spr_palettes: [u8; 16],
     pub actors: Vec<NesActorDef>,
@@ -186,6 +190,41 @@ pub struct NesCompiledGame {
     pub sprite_tile_map: std::collections::BTreeMap<String, (u8, u8)>,
     pub sprite_16x16_map: std::collections::BTreeSet<String>,
     pub rpg: Option<crate::apps::retro::rpg::RetroRpgData>,
+}
+
+impl NesCompiledGame {
+    /// Palette slot of each sprite tile, for backends that show all four slots at once.
+    pub fn sprite_slots(&self) -> [u8; 256] {
+        let mut slots = [0u8; 256];
+        for (name, &(tile, slot)) in &self.sprite_tile_map {
+            let n = if self.sprite_16x16_map.contains(name) { 4 } else { 1 };
+            for t in tile as usize..(tile as usize + n).min(256) {
+                slots[t] = slot & 3;
+            }
+        }
+        slots
+    }
+}
+
+/// Decode a 2bpp tile for a 16-color console: the four 3-color slots share one palette as
+/// colors 1..=12, in the order [`slotted_palette`] returns them. Color 0 stays transparent.
+pub fn slotted_pixels(tile_2bpp: &[u8], slot: u8) -> [u8; 64] {
+    let mut pixels = [0u8; 64];
+    for (i, px) in pixels.iter_mut().enumerate() {
+        let (row, bit) = (i / 8, 7 - i % 8);
+        let v = (tile_2bpp[row] >> bit & 1) | (tile_2bpp[row + 8] >> bit & 1) << 1;
+        *px = if v == 0 { 0 } else { (slot & 3) * 3 + v };
+    }
+    pixels
+}
+
+/// NES colors for [`slotted_pixels`]: the backdrop, then three per slot.
+pub fn slotted_palette(pals: &[u8; 16]) -> [u8; 13] {
+    let mut out = [pals[0]; 13];
+    for slot in 0..4 {
+        out[slot * 3 + 1..slot * 3 + 4].copy_from_slice(&pals[slot * 4 + 1..slot * 4 + 4]);
+    }
+    out
 }
 
 /// Quantize a 24-bit `#RRGGBB` color to the nearest safe NTSC NES 2C02 palette byte.
@@ -483,6 +522,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
     let mut tile_flags: HashMap<String, u8> = HashMap::new();
     let mut tile_flags_by_id = [COLL_EMPTY; 256];
     let mut tile_pal_slot: HashMap<String, u8> = HashMap::new();
+    let mut tile_slots_by_id = [0u8; 256];
     let mut next_bg_tile: u8 = 1;
     for (tile_name, tile) in &project.assets.tiles {
         if next_bg_tile == 0x20 {
@@ -513,9 +553,11 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             flags |= COLL_LADDER;
         }
         tile_flags.insert(tile_name.clone(), flags);
-        tile_flags_by_id[id as usize] = flags;
+        // Encounter tiles matter to the RPG engine but never to movement or `on tile` rules.
+        tile_flags_by_id[id as usize] = flags | if tile.encounter { COLL_ENCOUNTER } else { 0 };
         let pal_slot = palette_slots.get(&tile.palette).copied().unwrap_or(0);
         tile_pal_slot.insert(tile_name.clone(), pal_slot);
+        tile_slots_by_id[id as usize] = pal_slot;
     }
 
     // Encode `@Sprite/<name>` into Pattern Table 1 (CHR offset 0x1000 + tile_id * 16).
@@ -1230,6 +1272,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         name: project.name,
         chr_rom,
         tile_flags: tile_flags_by_id,
+        tile_slots: tile_slots_by_id,
         bg_palettes,
         spr_palettes,
         actors,

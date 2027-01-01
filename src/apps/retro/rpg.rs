@@ -1762,7 +1762,33 @@ pub fn emit_rpg_c_tables(out: &mut String, game: &crate::apps::retro::nes_assets
     }
     out.push_str("};\n\n");
 
-    // 5e. Opening Cutscene (@Cutscene/opening or first declared @Cutscene)
+    emit_opening_table(out, game);
+
+    // 6. Per-room random encounter enemy index & rate
+    let room_len = game.rooms.len().max(1);
+    out.push_str("typedef struct { int16_t enemy_idx; uint8_t rate; } RetroRpgRoomEnc;\n");
+    let _ = writeln!(out, "static const RetroRpgRoomEnc RETRO_RPG_ROOM_ENC[{room_len}] = {{");
+    for r in &game.rooms {
+        let (eidx, rate) = rpg
+            .room_meta
+            .get(&r.name)
+            .and_then(|rm| {
+                let enc = rm.encounter.as_ref().and_then(|e| rpg.encounters.get(e))?;
+                let first_e = enc.enemies.first().and_then(|en| enemy_indices.get(en.as_str()).copied())?;
+                Some((first_e as i16, rm.encounter_rate.min(255) as u8))
+            })
+            .unwrap_or((-1, 0));
+        let _ = writeln!(out, "    {{ {eidx}, {rate} }},");
+    }
+    out.push_str("};\n\n");
+}
+
+/// `@Cutscene/opening`, or the first declared `@Cutscene`, as C panels.
+pub fn emit_opening_table(out: &mut String, game: &crate::apps::retro::nes_assets::NesCompiledGame) {
+    use std::fmt::Write as FmtWrite;
+    let Some(ref rpg) = game.rpg else { return };
+    let room_indices: BTreeMap<&str, usize> =
+        game.rooms.iter().enumerate().map(|(i, r)| (r.name.as_str(), i)).collect();
     let opening_cs = rpg
         .cutscenes
         .get("opening")
@@ -1798,22 +1824,4 @@ pub fn emit_rpg_c_tables(out: &mut String, game: &crate::apps::retro::nes_assets
         out.push_str("typedef struct { const char *banner; const char *line1; const char *line2; } RetroRpgScenePanel;\n");
         out.push_str("static const RetroRpgScenePanel RETRO_RPG_OPENING[1] = { { \"\", \"\", \"\" } };\n\n");
     }
-
-    // 6. Per-room random encounter enemy index & rate
-    let room_len = game.rooms.len().max(1);
-    out.push_str("typedef struct { int16_t enemy_idx; uint8_t rate; } RetroRpgRoomEnc;\n");
-    let _ = writeln!(out, "static const RetroRpgRoomEnc RETRO_RPG_ROOM_ENC[{room_len}] = {{");
-    for r in &game.rooms {
-        let (eidx, rate) = rpg
-            .room_meta
-            .get(&r.name)
-            .and_then(|rm| {
-                let enc = rm.encounter.as_ref().and_then(|e| rpg.encounters.get(e))?;
-                let first_e = enc.enemies.first().and_then(|en| enemy_indices.get(en.as_str()).copied())?;
-                Some((first_e as i16, rm.encounter_rate.min(255) as u8))
-            })
-            .unwrap_or((-1, 0));
-        let _ = writeln!(out, "    {{ {eidx}, {rate} }},");
-    }
-    out.push_str("};\n\n");
 }

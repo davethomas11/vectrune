@@ -1,0 +1,335 @@
+//! Shared C for declarative RPGs on the consoles with room for the full rule set.
+//!
+//! [`emit_tables`] writes every `@Party`, `@Job`, `@Skill`, `@Item`, `@Enemy`, `@Encounter`,
+//! `@Shop`, and `@Dialog` into C tables, and [`core_c`] returns the engine that plays them:
+//! dialogs, story flags, warps, random encounters, ATB battles with guards, the party menu,
+//! gear, and shops. A backend supplies drawing and input through the `RPG_*` macros listed at
+//! [`core_c`].
+
+use crate::apps::retro::nes_assets::NesCompiledGame;
+use crate::apps::retro::rpg::{emit_opening_table, RpgSkill};
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+const NONE_U8: usize = 255;
+const SKILL_SLOTS: usize = 4;
+const FOE_SLOTS: usize = 4;
+const SHOP_SLOTS: usize = 12;
+
+/// Console fonts hold ASCII 0x20..=0x5F, so text is upper-cased and anything else is blanked.
+fn text(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch.to_ascii_uppercase() {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            // A `?` after another `?` could start a C trigraph.
+            '?' if out.ends_with('?') => out.push_str("\\?"),
+            '\u{2018}' | '\u{2019}' => out.push('\''),
+            '\u{201c}' | '\u{201d}' => out.push_str("\\\""),
+            '\u{2013}' | '\u{2014}' => out.push('-'),
+            c if (' '..='_').contains(&c) => out.push(c),
+            _ => out.push(' '),
+        }
+    }
+    out
+}
+
+fn skill_kind(s: &RpgSkill) -> u8 {
+    match s.kind.as_str() {
+        "magic" | "aoe_magic" => 1,
+        "heal" => 2,
+        "revive" => 3,
+        "buff_haste" => 4,
+        "debuff_slow" => 5,
+        "steal" => 6,
+        "drain" => 7,
+        _ => 0,
+    }
+}
+
+/// 0 one enemy, 1 all enemies, 2 one ally, 3 all allies, 4 the user.
+fn skill_target(s: &RpgSkill) -> u8 {
+    if s.kind.starts_with("aoe_") {
+        return 1;
+    }
+    match s.target.as_str() {
+        "all_enemies" => 1,
+        "ally" => 2,
+        "all_allies" => 3,
+        "self" => 4,
+        _ => 0,
+    }
+}
+
+fn item_kind(kind: &str) -> u8 {
+    match kind {
+        "heal_hp" => 0,
+        "heal_mp" => 1,
+        "revive" => 2,
+        "camp" => 3,
+        "weapon" => 5,
+        "armor" => 6,
+        "accessory" => 7,
+        _ => 4,
+    }
+}
+
+fn index<'a>(ids: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
+    ids.enumerate().map(|(i, id)| (id, i)).collect()
+}
+
+/// Emit all RPG tables for [`core_c`], plus the opening cutscene table.
+pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
+    let Some(ref rpg) = game.rpg else {
+        out.push_str("#define RETRO_HAS_RPG 0\n\n");
+        return;
+    };
+    out.push_str("/* --- RPG tables (see src/apps/retro/rpg_core.rs) --- */\n#define RETRO_HAS_RPG 1\n");
+
+    let skills: Vec<&RpgSkill> = rpg.skills.values().collect();
+    let skill_ix = index(skills.iter().map(|s| s.id.as_str()));
+    let job_ix = index(rpg.jobs.iter().map(|j| j.id.as_str()));
+    let party_ix = index(rpg.party.iter().map(|p| p.id.as_str()));
+    let item_ix = index(rpg.items.iter().map(|i| i.id.as_str()));
+    let enemy_ix = index(rpg.enemies.keys().map(String::as_str));
+    let enc_ix = index(rpg.encounters.keys().map(String::as_str));
+    let dlg_ix = index(rpg.dialogs.keys().map(String::as_str));
+    let shop_ix = index(rpg.shops.keys().map(String::as_str));
+    let room_ix = index(game.rooms.iter().map(|r| r.name.as_str()));
+    let music_ix = index(game.music.iter().map(|m| m.name.as_str()));
+
+    let mut flags: BTreeMap<String, usize> = BTreeMap::new();
+    let mut flag = |name: &Option<String>| -> i32 {
+        name.as_ref().map_or(-1, |n| {
+            let next = flags.len();
+            *flags.entry(n.clone()).or_insert(next) as i32
+        })
+    };
+    let find = |ix: &BTreeMap<&str, usize>, id: &Option<String>| -> i32 {
+        id.as_deref().and_then(|id| ix.get(id)).map_or(-1, |&i| i as i32)
+    };
+    let skill_list = |ids: &[String]| -> String {
+        let mut s = String::new();
+        for k in 0..SKILL_SLOTS {
+            let v = ids.get(k).and_then(|id| skill_ix.get(id.as_str())).copied().unwrap_or(NONE_U8);
+            let _ = write!(s, "{}{v}", if k == 0 { "" } else { "," });
+        }
+        s
+    };
+    let sprite = |name: &str| -> (u8, u8) {
+        (
+            game.sprite_tile_map.get(name).map_or(1, |t| t.0),
+            game.sprite_16x16_map.contains(name) as u8,
+        )
+    };
+
+    // Every table gets a spare entry, so an RPG without (say) shops still compiles.
+    let _ = writeln!(out, "typedef struct {{ const char *name; uint8_t mp; uint8_t power; uint8_t kind; uint8_t target; uint8_t jp; }} RpgSkillDef;");
+    let _ = writeln!(out, "static const RpgSkillDef RPG_SKILLS[{}] = {{", skills.len() + 1);
+    for s in &skills {
+        let _ = writeln!(
+            out,
+            "    {{ \"{}\", {}, {}, {}, {}, {} }},",
+            text(&s.name), s.mp.clamp(0, 255), s.power.clamp(0, 255), skill_kind(s), skill_target(s), s.jp_cost.clamp(0, 250)
+        );
+    }
+    out.push_str("    { \"\", 0, 0, 0, 0, 0 }\n};\n");
+
+    let _ = writeln!(out, "#define RPG_JOB_N {}", rpg.jobs.len().max(1));
+    let _ = writeln!(out, "typedef struct {{ const char *name; const char *cmd; int8_t st[5]; uint8_t open; uint8_t skills[{SKILL_SLOTS}]; }} RpgJobDef;");
+    let _ = writeln!(out, "static const RpgJobDef RPG_JOBS[{}] = {{", rpg.jobs.len() + 1);
+    for j in &rpg.jobs {
+        let _ = writeln!(
+            out,
+            "    {{ \"{}\", \"{}\", {{ {}, {}, {}, {}, {} }}, {}, {{ {} }} }},",
+            text(&j.name), text(&j.command), j.hp, j.mp, j.atk, j.def, j.spd, j.unlocked as u8, skill_list(&j.skills)
+        );
+    }
+    let _ = writeln!(out, "    {{ \"BASE\", \"SKILL\", {{ 0, 0, 0, 0, 0 }}, 1, {{ {} }} }}\n}};", skill_list(&[]));
+
+    let _ = writeln!(out, "#define RPG_PARTY_N {}", rpg.party.len().max(1));
+    out.push_str("typedef struct { const char *name; int16_t st[5]; uint8_t level; uint8_t on; uint8_t job; uint8_t sub; uint8_t tile; uint8_t is16; } RpgHeroDef;\n");
+    let _ = writeln!(out, "static const RpgHeroDef RPG_PARTY[{}] = {{", rpg.party.len() + 1);
+    for m in &rpg.party {
+        let (tile, is16) = sprite(&m.sprite);
+        let job = job_ix.get(m.job.as_str()).copied().unwrap_or(0);
+        let sub = m.sub_job.as_deref().and_then(|j| job_ix.get(j)).copied().unwrap_or(NONE_U8);
+        let _ = writeln!(
+            out,
+            "    {{ \"{}\", {{ {}, {}, {}, {}, {} }}, {}, {}, {job}, {sub}, {tile}, {is16} }},",
+            text(&m.name), m.hp, m.mp, m.atk, m.def, m.spd, m.level.clamp(1, 99), m.recruited as u8
+        );
+    }
+    out.push_str("    { \"HERO\", { 40, 10, 8, 5, 6 }, 1, 1, 0, 255, 1, 0 }\n};\n");
+
+    let _ = writeln!(out, "#define RPG_ITEM_N {}", rpg.items.len());
+    let _ = writeln!(out, "#define RPG_LIST_MAX {}", rpg.items.len().max(rpg.jobs.len()) + 2);
+    out.push_str("typedef struct { const char *name; uint8_t kind; uint8_t qty; uint16_t power; uint16_t price; int8_t st[5]; uint16_t jobs; } RpgItemDef;\n");
+    let _ = writeln!(out, "static const RpgItemDef RPG_ITEMS[{}] = {{", rpg.items.len() + 1);
+    for it in &rpg.items {
+        // No job list, or a job past the 16-bit mask, means anyone can wear it.
+        let mask = it.jobs.iter().filter_map(|j| job_ix.get(j.as_str())).fold(0u32, |m, &i| m | 1 << i.min(16));
+        let mask = if mask == 0 || mask > 0xFFFF { 0xFFFF } else { mask };
+        let _ = writeln!(
+            out,
+            "    {{ \"{}\", {}, {}, {}, {}, {{ {}, {}, {}, {}, {} }}, 0x{mask:04X} }},",
+            text(&it.name), item_kind(&it.kind), it.qty.clamp(0, 99), it.power.clamp(0, 999), it.price.clamp(0, 30000),
+            it.hp, it.mp, it.atk, it.def, it.spd
+        );
+    }
+    out.push_str("    { \"\", 4, 0, 0, 0, { 0, 0, 0, 0, 0 }, 0 }\n};\n");
+
+    let _ = writeln!(out, "typedef struct {{ const char *name; int16_t hp; uint8_t atk; uint8_t def; uint8_t spd; uint16_t xp; uint16_t jp; uint16_t gold; uint8_t tile; uint8_t is16; uint8_t skills[{SKILL_SLOTS}]; uint8_t guard_item; int16_t guard_flag; const char *hint; const char *brk; }} RpgFoeDef;");
+    let _ = writeln!(out, "static const RpgFoeDef RPG_FOES[{}] = {{", rpg.enemies.len() + 1);
+    for e in rpg.enemies.values() {
+        let (tile, is16) = sprite(&e.sprite);
+        let guard_item = e.guard_item.as_deref().and_then(|g| item_ix.get(g)).copied().unwrap_or(NONE_U8);
+        let _ = writeln!(
+            out,
+            "    {{ \"{}\", {}, {}, {}, {}, {}, {}, {}, {tile}, {is16}, {{ {} }}, {guard_item}, {}, \"{}\", \"{}\" }},",
+            text(&e.name), e.hp.clamp(1, 30000), e.atk.clamp(0, 255), e.def.clamp(0, 255), e.spd.clamp(0, 255),
+            e.xp.clamp(0, 9999), e.jp.clamp(0, 250), e.gold.clamp(0, 9999), skill_list(&e.skills), flag(&e.guard_flag),
+            text(e.guard_hint.as_deref().unwrap_or("ITS GUARD SHRUGS OFF HITS!")),
+            text(e.guard_break.as_deref().unwrap_or("THE GUARD IS DOWN!")),
+        );
+    }
+    let _ = writeln!(out, "    {{ \"\", 1, 0, 0, 0, 0, 0, 0, 1, 0, {{ {} }}, 255, -1, \"\", \"\" }}\n}};", skill_list(&[]));
+
+    let _ = writeln!(out, "typedef struct {{ uint8_t n; uint8_t foes[{FOE_SLOTS}]; int8_t music; uint8_t flee; int16_t dialog; int16_t flag; int16_t item; int16_t job; }} RpgEncDef;");
+    let _ = writeln!(out, "static const RpgEncDef RPG_ENCS[{}] = {{", rpg.encounters.len() + 1);
+    for e in rpg.encounters.values() {
+        let mut foes: Vec<usize> =
+            e.enemies.iter().filter_map(|id| enemy_ix.get(id.as_str()).copied()).take(FOE_SLOTS).collect();
+        let n = foes.len();
+        foes.resize(FOE_SLOTS, 0);
+        let _ = writeln!(
+            out,
+            "    {{ {n}, {{ {} }}, {}, {}, {}, {}, {}, {} }},",
+            foes.iter().map(usize::to_string).collect::<Vec<_>>().join(","),
+            find(&music_ix, &e.music), e.can_flee as u8, find(&dlg_ix, &e.victory_dialog), flag(&e.victory_flag),
+            find(&item_ix, &e.victory_item), find(&job_ix, &e.victory_job)
+        );
+    }
+    out.push_str("    { 0, { 0,0,0,0 }, -1, 1, -1, -1, -1, -1 }\n};\n");
+
+    let _ = writeln!(out, "typedef struct {{ const char *name; uint8_t n; uint8_t items[{SHOP_SLOTS}]; }} RpgShopDef;");
+    let _ = writeln!(out, "static const RpgShopDef RPG_SHOPS[{}] = {{", rpg.shops.len() + 1);
+    for s in rpg.shops.values() {
+        let mut stock: Vec<usize> =
+            s.items.iter().filter_map(|id| item_ix.get(id.as_str()).copied()).take(SHOP_SLOTS).collect();
+        let n = stock.len();
+        stock.resize(SHOP_SLOTS, 0);
+        let _ = writeln!(
+            out,
+            "    {{ \"{}\", {n}, {{ {} }} }},",
+            text(&s.name),
+            stock.iter().map(usize::to_string).collect::<Vec<_>>().join(",")
+        );
+    }
+    out.push_str("    { \"\", 0, { 0 } }\n};\n");
+
+    // The playable disks are web-only, so a console pays their reward straight away.
+    let disk_ix = index(rpg.adventures.keys().map(String::as_str));
+    out.push_str("typedef struct { const char *name; int16_t flag; } RpgDiskDef;\n");
+    let _ = writeln!(out, "static const RpgDiskDef RPG_DISKS[{}] = {{", rpg.adventures.len() + 1);
+    for a in rpg.adventures.values() {
+        let _ = writeln!(out, "    {{ \"{}\", {} }},", text(&a.filename), flag(&Some(format!("adv_done_{}", a.id))));
+    }
+    out.push_str("    { \"\", -1 }\n};\n");
+
+    let mut lines = String::new();
+    let mut line_count = 0usize;
+    let mut dialogs = String::new();
+    for d in rpg.dialogs.values() {
+        let start = line_count;
+        for l in &d.lines {
+            let _ = writeln!(lines, "    \"{}\",", text(l));
+            line_count += 1;
+        }
+        if d.lines.is_empty() {
+            lines.push_str("    \"...\",\n");
+            line_count += 1;
+        }
+        let _ = writeln!(
+            dialogs,
+            "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            line_count - start, d.heal_party as u8, d.victory as u8, d.give_gold.clamp(0, 30000), d.inn_cost.clamp(0, 30000),
+            find(&party_ix, &d.recruit), find(&job_ix, &d.unlock_job), find(&item_ix, &d.give_item), find(&enc_ix, &d.start_battle),
+            flag(&d.set_flag), flag(&d.requires_flag), find(&dlg_ix, &d.alt_dialog), find(&room_ix, &d.goto_room),
+            find(&shop_ix, &d.open_shop), find(&disk_ix, &d.play_adventure), d.id
+        );
+    }
+    let _ = writeln!(out, "static const char * const RPG_LINES[{}] = {{\n{lines}    \"\"\n}};", line_count + 1);
+    out.push_str(
+        "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; } RpgDialogDef;\n",
+    );
+    let _ = writeln!(
+        out,
+        "static const RpgDialogDef RPG_DIALOGS[{}] = {{\n{dialogs}    {{ 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }}\n}};",
+        rpg.dialogs.len() + 1
+    );
+
+    out.push_str("typedef struct { int16_t dialog; int16_t enc; int16_t hide; int16_t req; int16_t room; int16_t wx; int16_t wy; } RpgHookDef;\n");
+    let _ = writeln!(out, "static const RpgHookDef RPG_HOOKS[{}] = {{", game.actors.len() + 1);
+    for a in &game.actors {
+        match rpg.actor_hooks.get(&a.name) {
+            Some(h) => {
+                let tile = |v: Option<usize>| v.map_or(-1, |v| v as i32);
+                let _ = writeln!(
+                    out,
+                    "    {{ {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+                    find(&dlg_ix, &h.dialog), find(&enc_ix, &h.encounter), flag(&h.hide_if_flag), flag(&h.requires_flag),
+                    find(&room_ix, &h.warp_room), tile(h.warp_x), tile(h.warp_y), a.name
+                );
+            }
+            None => out.push_str("    { -1, -1, -1, -1, -1, -1, -1 },\n"),
+        }
+    }
+    out.push_str("    { -1, -1, -1, -1, -1, -1, -1 }\n};\n");
+
+    // Danger per walked frame, x100, matching the web preview's step budget.
+    out.push_str("typedef struct { int16_t enc; uint16_t step; } RpgRoomDef;\n");
+    let _ = writeln!(out, "static const RpgRoomDef RPG_ROOMS[{}] = {{", game.rooms.len() + 1);
+    for r in &game.rooms {
+        let meta = rpg.room_meta.get(&r.name);
+        let enc = meta.map_or(-1, |m| find(&enc_ix, &m.encounter));
+        let rate = meta.map_or(0, |m| m.encounter_rate);
+        let step = if enc < 0 || rate == 0 { 0 } else { (62.0 * (rate as f32 / 22.0).clamp(0.45, 1.6)) as u32 };
+        let _ = writeln!(out, "    {{ {enc}, {step} }},");
+    }
+    out.push_str("    { -1, 0 }\n};\n");
+    let _ = writeln!(out, "#define RPG_FLAG_BYTES {}", flags.len() / 8 + 1);
+    emit_opening_table(out, game);
+}
+
+/// Prototypes the backend needs before its room loader and actor drawing.
+pub const DECLS_C: &str = r#"
+#if RETRO_HAS_RPG
+static void rpg_new_game(void);
+static uint8_t rpg_continue(void);
+static void rpg_hud(uint8_t row);
+static void rpg_room_entered(int16_t px, int16_t py);
+static uint8_t rpg_hidden(int16_t sy);
+static uint8_t rpg_frame(uint16_t pressed);
+static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
+#endif
+"#;
+
+/// The RPG engine in C89. It expects `Entity entities[MAX_ENTITIES]`, `RETRO_ACTOR_DEFS`,
+/// `current_room`, `tile_flags_at()`, and these macros from the backend:
+///
+/// - `RPG_COLS`, `RPG_ROWS`, `RPG_TOP`: text grid size and first usable row
+/// - `RPG_PRINT(col,row,str)`, `RPG_TILE(col,row,tile)`, `RPG_CLEAR()`
+/// - `RPG_TILE_UNDER(x,y)`: room tile at a pixel position, used as the battle ground
+/// - `RPG_OAM_BEGIN()`, `RPG_SPRITE(x,y,tile,is16)` (top-left corner), `RPG_OAM_END()`
+/// - `RPG_BEEP()`, `RPG_MUSIC(index)`
+/// - `RPG_LOAD_ROOM(room,px,py)` (pixels, or -1 for the room's own spawn), `RPG_REDRAW_ROOM()`,
+///   `RPG_DRAW_ACTORS()`, `RPG_PLAYER_SY(y)` (room pixel row to screen pixel row)
+/// - `RPG_WIN()`, `RPG_LOSE()`: end screens
+/// - `RPG_UP`, `RPG_DOWN`, `RPG_LEFT`, `RPG_RIGHT`, `RPG_A`, `RPG_B`, `RPG_START`: pad bits
+pub fn core_c() -> &'static str {
+    CORE_C
+}
+
+const CORE_C: &str = include_str!("rpg_core.c");

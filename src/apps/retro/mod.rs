@@ -13,6 +13,7 @@ pub mod nes_codegen;
 pub mod pce_codegen;
 pub mod platformer;
 pub mod rpg;
+pub mod rpg_core;
 pub mod snes_codegen;
 pub mod targets;
 pub mod test_runner;
@@ -728,8 +729,17 @@ mod tests {
         crate::apps::retro::snes_codegen::emit_snes_c_project(&doc, tmp_snes.path()).unwrap();
         let snes_hdr = std::fs::read_to_string(tmp_snes.path().join("game_data.h")).unwrap();
         assert!(snes_hdr.contains("#define RETRO_HAS_RPG 1"));
-        assert!(snes_hdr.contains("RETRO_RPG_WARPS"));
-        assert!(snes_hdr.contains("RETRO_RPG_ENEMIES"));
+        for table in ["RPG_HOOKS", "RPG_ENCS", "RPG_FOES", "RPG_ITEMS", "RPG_SHOPS", "RPG_DIALOGS"] {
+            assert!(snes_hdr.contains(table), "{table} missing");
+        }
+        // Dialogs reached only by winning a battle, and guard clues, come from the game's own files.
+        assert!(snes_hdr.contains("/* room_wave_2_intro */"));
+        assert!(snes_hdr.contains("IT ATE THE SOCK! IT'S CHOKING!"));
+        // The engine itself must stay free of any one game's words.
+        let engine = crate::apps::retro::rpg_core::core_c().to_ascii_uppercase();
+        for word in ["YAK", "GORDY", "SOCK", "FLOPPY", "MIXTAPE", "ROOMBA"] {
+            assert!(!engine.contains(word), "{word} is hard-coded in rpg_core.c");
+        }
         assert!(rpg.encounters.contains_key("mall_cop_fight"));
         assert!(rpg.encounters.contains_key("hoa_dozer_fight"));
         assert!(rpg.encounters.contains_key("vance_final_fight"));
