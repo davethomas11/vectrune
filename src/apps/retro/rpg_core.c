@@ -66,12 +66,15 @@ typedef struct {
     uint8_t flags[RPG_FLAG_BYTES];
     uint16_t gold;
 } RpgState;
+/* What goes before the party state in a battery save. */
+typedef struct { uint16_t id; uint16_t sum; int16_t x; int16_t y; uint16_t room; } RpgSaveHead;
 typedef struct { uint8_t who; uint8_t haste; uint8_t flash; uint8_t bar; int16_t atb; int16_t st[5]; } RpgAlly;
 typedef struct { uint8_t def; uint8_t slow; uint8_t flash; uint8_t guarded; int16_t atb; int16_t hp; } RpgFoe;
 
 RPG_SAVE static RpgState rpg;
 /* The last safe point: a wipe-out restarts there instead of losing the adventure. */
 RPG_SAVE static RpgState rpg_ck;
+RPG_SAVE static RpgSaveHead rpg_sv;
 static uint8_t rpg_ck_on = 0, rpg_ck_room = 0;
 static int16_t rpg_ck_x = -1, rpg_ck_y = -1;
 static int16_t rpg_in_x = -1, rpg_in_y = -1;
@@ -237,6 +240,7 @@ static void rpg_checkpoint(void) {
     rpg_ck_room = current_room;
     rpg_ck_x = rpg_in_x;
     rpg_ck_y = rpg_in_y;
+    rpg_save();
 }
 static void rpg_new_game(void) {
     uint8_t i, k;
@@ -269,6 +273,14 @@ static uint8_t rpg_continue(void) {
     rpg_heal_all(9999, 9999);
     rpg_mode = RPG_EXPLORE;
     RPG_LOAD_ROOM(rpg_ck_room, x, y);
+    return 1;
+}
+/* LOAD on the title screen: the last safe point as it was. Returns 0 if there is none. */
+static uint8_t rpg_resume(void) {
+    if (!rpg_load()) return 0;
+    rpg_copy((uint8_t *)&rpg, (const uint8_t *)&rpg_ck, sizeof(RpgState));
+    rpg_mode = RPG_EXPLORE;
+    RPG_LOAD_ROOM(rpg_ck_room, rpg_ck_x, rpg_ck_y);
     return 1;
 }
 static void rpg_hud(uint8_t row) {
@@ -318,6 +330,58 @@ static void rpg_close(void) {
 }
 
 /* @bank home */
+/* ---- battery saves ---- */
+static uint16_t rpg_add_up(uint16_t sum, const uint8_t *p, uint16_t n) {
+    while (n > 0) {
+        sum = (uint16_t)((uint16_t)(sum << 1) | (uint16_t)(sum >> 15));
+        sum = (uint16_t)(sum + *p);
+        ++p;
+        --n;
+    }
+    return sum;
+}
+static uint16_t rpg_sum(void) {
+    return rpg_add_up(rpg_add_up(1, (const uint8_t *)&rpg_sv.x, 6), (const uint8_t *)&rpg_ck, sizeof(RpgState));
+}
+/* Every safe point is saved twice, so switching off during one copy leaves the other. */
+RPG_FAR static void rpg_save(void) {
+#ifdef RPG_STORE
+    uint8_t i;
+    uint16_t at = 0;
+    rpg_sv.id = RPG_SAVE_ID;
+    rpg_sv.x = rpg_ck_x;
+    rpg_sv.y = rpg_ck_y;
+    rpg_sv.room = rpg_ck_room;
+    rpg_sv.sum = rpg_sum();
+    for (i = 0; i < 2; ++i) {
+        RPG_STORE(at, (const uint8_t *)&rpg_sv, sizeof(RpgSaveHead));
+        at = (uint16_t)(at + sizeof(RpgSaveHead));
+        RPG_STORE(at, (const uint8_t *)&rpg_ck, sizeof(RpgState));
+        at = (uint16_t)(at + sizeof(RpgState));
+    }
+#endif
+}
+/* Read the saved safe point back. Without a battery, the one from this session still counts. */
+RPG_FAR static uint8_t rpg_load(void) {
+#ifdef RPG_STORE
+    uint8_t i;
+    uint16_t at = 0;
+    rpg_ck_on = 0;
+    for (i = 0; i < 2 && !rpg_ck_on; ++i) {
+        RPG_FETCH(at, (uint8_t *)&rpg_sv, sizeof(RpgSaveHead));
+        at = (uint16_t)(at + sizeof(RpgSaveHead));
+        RPG_FETCH(at, (uint8_t *)&rpg_ck, sizeof(RpgState));
+        at = (uint16_t)(at + sizeof(RpgState));
+        if (rpg_sv.id == RPG_SAVE_ID && rpg_sv.sum == rpg_sum()) {
+            rpg_ck_room = (uint8_t)rpg_sv.room;
+            rpg_ck_x = rpg_sv.x;
+            rpg_ck_y = rpg_sv.y;
+            rpg_ck_on = 1;
+        }
+    }
+#endif
+    return rpg_ck_on;
+}
 /* ---- dialogs and notices ---- */
 static void rpg_box(const char *t, const char *foot) {
     uint8_t n = 0;

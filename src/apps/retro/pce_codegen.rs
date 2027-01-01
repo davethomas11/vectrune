@@ -560,7 +560,11 @@ static void draw_title(void) {{
 
 static void load_menu(void) {{
     screen_mode = 0;
+#if RETRO_HAS_RPG
+    title_cursor = rpg_load();
+#else
     title_cursor = 0;
+#endif
     select_music(RETRO_MENU_TITLE_MUSIC);
     draw_title();
 }}
@@ -810,6 +814,11 @@ int main(void) {{
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
                 retro_pce_beep();
 #if RETRO_HAS_RPG
+                if (title_cursor == 1) {{
+                    rpg_resume();
+                    retro_pce_wait_vblank();
+                    continue;
+                }}
                 rpg_new_game();
 #endif
 #if RETRO_HAS_RPG && RETRO_RPG_OPENING_COUNT > 0

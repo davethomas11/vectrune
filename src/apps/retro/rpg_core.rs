@@ -79,6 +79,25 @@ fn item_kind(kind: &str) -> u8 {
     }
 }
 
+/// A save only loads into a game whose rooms, party, jobs, items, and flags are the same, because
+/// it stores them by number.
+fn save_id(game: &NesCompiledGame) -> u16 {
+    let Some(ref rpg) = game.rpg else { return 0 };
+    let ids = game.rooms.iter().map(|r| r.name.as_str())
+        .chain(rpg.party.iter().map(|p| p.id.as_str()))
+        .chain(rpg.jobs.iter().map(|j| j.id.as_str()))
+        .chain(rpg.items.iter().map(|i| i.id.as_str()))
+        .chain(rpg.dialogs.values().flat_map(|d| [d.id.as_str(), d.set_flag.as_deref().unwrap_or("")]))
+        .chain(rpg.encounters.values().flat_map(|e| [e.id.as_str(), e.victory_flag.as_deref().unwrap_or("")]))
+        .chain(rpg.adventures.keys().map(String::as_str));
+    let mut hash = 0x811C_9DC5u32;
+    for b in ids.flat_map(|id| id.bytes().chain([0])) {
+        hash = (hash ^ b as u32).wrapping_mul(0x0100_0193);
+    }
+    // Blank memory is all zeros or all ones, so neither may be an id.
+    ((hash >> 16 ^ hash) as u16).clamp(1, 0xFFFE)
+}
+
 fn index<'a>(ids: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
     ids.enumerate().map(|(i, id)| (id, i)).collect()
 }
@@ -205,6 +224,7 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
     let _ = writeln!(out, "    {{ \"BASE\", \"SKILL\", {{ 0, 0, 0, 0, 0 }}, 1, {{ {} }} }}\n}};", skill_list(&[]));
 
     emit_words(out, rpg, text);
+    let _ = writeln!(out, "#define RPG_SAVE_ID 0x{:04X}", save_id(game));
     let _ = writeln!(out, "#define RPG_PARTY_N {}", rpg.party.len().max(1));
     out.push_str("typedef struct { const char *name; int16_t st[5]; uint8_t level; uint8_t on; uint8_t job; uint8_t sub; uint8_t tile; uint8_t is16; uint8_t pal; const char *hits; } RpgHeroDef;\n");
     let _ = writeln!(out, "static const RpgHeroDef RPG_PARTY[{}] = {{", rpg.party.len() + 1);
@@ -412,6 +432,9 @@ pub const DECLS_C: &str = r#"
 #if RETRO_HAS_RPG
 static void rpg_new_game(void);
 static uint8_t rpg_continue(void);
+static uint8_t rpg_resume(void);
+static void rpg_save(void);
+static uint8_t rpg_load(void);
 static void rpg_hud(uint8_t row);
 static void rpg_room_entered(int16_t px, int16_t py);
 static uint8_t rpg_hidden(int16_t sy);
@@ -433,6 +456,7 @@ static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 /// - `RPG_BTN_A`, `RPG_BTN_B`: button names as string literals, if the pad does not say A and B
 /// - `RPG_LINE(n)`: dialog line `n` in readable memory; only with [`emit_tables_far`]
 /// - `RPG_WIN()`, `RPG_LOSE()`: end screens
+/// - `RPG_STORE(at,src,n)`, `RPG_FETCH(at,dst,n)`: battery memory, on cartridges that have it
 /// - `RPG_UP`, `RPG_DOWN`, `RPG_LEFT`, `RPG_RIGHT`, `RPG_A`, `RPG_B`, `RPG_START`: pad bits
 pub fn core_c() -> &'static str {
     CORE_C

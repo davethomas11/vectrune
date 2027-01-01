@@ -612,14 +612,35 @@ static void draw_hud(void) {{
     hud_score = score; hud_hp = player_hp;
 }}
 
+#if RETRO_HAS_RPG
+/* Emulators and flash carts look for this text to know the cartridge has battery RAM. */
+__attribute__((used, aligned(4))) static const char gba_save_type[] = "SRAM_V113";
+#define GBA_SRAM ((volatile uint8_t *)0x0E000000)
+static void gba_sram_copy(volatile uint8_t *dst, const volatile uint8_t *src, uint16_t n) {{
+    while (n) {{ *dst++ = *src++; --n; }}
+}}
+#define RPG_STORE(at, src, n) gba_sram_copy(GBA_SRAM + (at), src, n)
+#define RPG_FETCH(at, dst, n) gba_sram_copy(dst, GBA_SRAM + (at), n)
+static uint8_t title_cursor = 0;
+static void draw_title_cursor(void) {{
+    print_at(10, 12, title_cursor ? " " : ">");
+    print_at(10, 14, title_cursor ? ">" : " ");
+}}
+#endif
 static void draw_title_screen(void) {{
     const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
     clear_screen();
     print_at(1, 1, "============================");
     print_at(11, 3, RETRO_MENU_TITLE);
     print_at(6, 9, RETRO_MENU_SUBTITLE);
-    print_at(10, 12, "> START");
+#if RETRO_HAS_RPG
+    title_cursor = rpg_load();
+    draw_title_cursor();
     print_at(12, 14, "LOAD");
+#else
+    print_at(10, 12, ">");
+#endif
+    print_at(12, 12, "START");
     print_at(3, 16, "D-PAD MOVE   A/START GO");
     print_at(1, 18, "============================");
     oam_begin();
@@ -903,6 +924,11 @@ int main(void) {{
         music_tick();
 
         if (game_mode == 0) {{
+#if RETRO_HAS_RPG
+            if (pressed & (KEY_UP | KEY_DOWN)) {{ title_cursor ^= 1; draw_title_cursor(); }}
+            if (title_cursor == 1 && (pressed & (KEY_A | KEY_B | KEY_START))) rpg_resume();
+            else
+#endif
             if (pressed & (KEY_A | KEY_B | KEY_START)) {{
 #if RETRO_RPG_OPENING_COUNT > 0
                 rpg_new_game();

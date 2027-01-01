@@ -20,6 +20,8 @@ use std::process::Command;
 #[derive(Debug, Clone, Serialize)]
 pub struct RetroTestStep {
     pub name: String,
+    /// Switch the console off and on first, keeping only what the cartridge battery holds.
+    pub power_cycle: bool,
     pub wait_frames: u32,
     pub press: Vec<String>,
     pub hold: Option<(String, u32)>,
@@ -166,6 +168,7 @@ pub fn parse_retro_test_suite(doc: &RuneDocument, test_file: &Path) -> Result<Re
             .get(1)
             .cloned()
             .unwrap_or_else(|| format!("step_{}", steps.len() + 1));
+        let power_cycle = sec.kv.get("power_cycle").map(val_bool).unwrap_or(false);
         let wait_frames = sec.kv.get("wait_frames").and_then(val_u32).unwrap_or(0);
         let press = sec.kv.get("press").map(val_str_list).unwrap_or_default();
         let hold = sec.kv.get("hold").and_then(val_str).and_then(|raw| {
@@ -218,6 +221,7 @@ pub fn parse_retro_test_suite(doc: &RuneDocument, test_file: &Path) -> Result<Re
 
         steps.push(RetroTestStep {
             name: step_name,
+            power_cycle,
             wait_frames,
             press,
             hold,

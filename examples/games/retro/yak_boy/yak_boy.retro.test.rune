@@ -32,3 +32,17 @@ hold = right:20
 wait_frames = 15
 expect_screen_changed = true
 screenshot = "04_walk.png"
+
+# The title comes back after switching off and on, and LOAD (or START, with no battery) leaves it
+@Step/power_cycle
+power_cycle = true
+wait_frames = 150
+expect_screen = non_blank
+screenshot = "power_cycle.png"
+
+@Step/load
+press = [a]
+wait_frames = 60
+expect_screen = non_blank
+expect_screen_changed = true
+screenshot = "load.png"

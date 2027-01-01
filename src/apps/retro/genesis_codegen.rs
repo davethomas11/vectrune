@@ -453,14 +453,39 @@ static void draw_hud(void) {{
     hud_score = score; hud_hp = player_hp;
 }}
 
+#if RETRO_HAS_RPG
+static u8 title_cursor = 0;
+static void draw_title_cursor(void) {{
+    retro_gen_print(14, 17, title_cursor ? " " : ">");
+    retro_gen_print(14, 19, title_cursor ? ">" : " ");
+}}
+static void retro_gen_store(u16 at, const u8 *src, u16 n) {{
+    SRAM_enable();
+    while (n) {{ SRAM_writeByte(at++, *src++); --n; }}
+    SRAM_disable();
+}}
+static void retro_gen_fetch(u16 at, u8 *dst, u16 n) {{
+    SRAM_enableRO();
+    while (n) {{ *dst++ = SRAM_readByte(at++); --n; }}
+    SRAM_disable();
+}}
+#define RPG_STORE(at, src, n) retro_gen_store(at, src, n)
+#define RPG_FETCH(at, dst, n) retro_gen_fetch(at, dst, n)
+#endif
 static void draw_title(void) {{
     screen_mode = 0;
     retro_gen_clear_screen();
     retro_gen_print(4, 3, "================================");
     retro_gen_print(16, 6, RETRO_MENU_TITLE);
     retro_gen_print(11, 13, RETRO_MENU_SUBTITLE);
-    retro_gen_print(14, 17, "> START");
-    retro_gen_print(14, 19, "  LOAD");
+#if RETRO_HAS_RPG
+    title_cursor = rpg_load();
+    draw_title_cursor();
+    retro_gen_print(16, 19, "LOAD");
+#else
+    retro_gen_print(14, 17, ">");
+#endif
+    retro_gen_print(16, 17, "START");
     retro_gen_print(8, 22, "D-PAD MOVE   A/START GO");
     retro_gen_print(4, 24, "================================");
     retro_gen_oam_begin();
@@ -692,6 +717,17 @@ int main(bool hard) {{
         prev_pad = pad;
 
         if (screen_mode == 0) {{
+#if RETRO_HAS_RPG
+            if (pressed & (RETRO_BTN_UP | RETRO_BTN_DOWN)) {{
+                title_cursor ^= 1;
+                draw_title_cursor();
+                retro_gen_beep();
+            }}
+            if (title_cursor == 1 && (pressed & (RETRO_BTN_START | RETRO_BTN_A))) {{
+                retro_gen_beep();
+                rpg_resume();
+            }} else
+#endif
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
                 retro_gen_beep();
 #if RETRO_HAS_RPG

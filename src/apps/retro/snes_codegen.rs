@@ -484,14 +484,27 @@ static void draw_hud(void) {{
     hud_score = score; hud_hp = player_hp;
 }}
 
+#if RETRO_HAS_RPG
+static u8 title_cursor = 0;
+static void draw_title_cursor(void) {{
+    retro_snes_print(10, 17, title_cursor ? " " : ">");
+    retro_snes_print(10, 19, title_cursor ? ">" : " ");
+}}
+#endif
 static void draw_title_screen(void) {{
     const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
     retro_snes_clear_screen();
     retro_snes_print(2, 3, "============================");
     retro_snes_print(11, 6, RETRO_MENU_TITLE);
     retro_snes_print(6, 13, RETRO_MENU_SUBTITLE);
-    retro_snes_print(10, 17, "> START");
+#if RETRO_HAS_RPG
+    title_cursor = rpg_load();
+    draw_title_cursor();
     retro_snes_print(12, 19, "LOAD");
+#else
+    retro_snes_print(10, 17, ">");
+#endif
+    retro_snes_print(12, 17, "START");
     retro_snes_print(4, 22, "D-PAD MOVE   A/START GO");
     retro_snes_print(2, 24, "============================");
 
@@ -715,6 +728,8 @@ static void draw_actors(void) {{
 #define RPG_SPRITE(x, y, t, big, pal) draw_sprite_entry(x, y, t, 0, big)
 #define RPG_OAM_END() retro_snes_oam_end()
 #define RPG_BEEP() retro_snes_beep()
+#define RPG_STORE(at, src, n) consoleCopySramWithOffset((u8 *)(src), n, at)
+#define RPG_FETCH(at, dst, n) consoleLoadSramWithOffset(dst, n, at)
 #define RPG_MUSIC(m) select_music(m)
 #define RPG_LOAD_ROOM(r, x, y) load_room(r, x, y)
 #define RPG_REDRAW_ROOM() do {{ retro_snes_clear_screen(); draw_hud(); draw_room(); }} while (0)
@@ -808,6 +823,17 @@ int main(void) {{
         retro_snes_music_tick();
 
         if (game_mode == 0) {{
+#if RETRO_HAS_RPG
+            if (pressed & (RETRO_BTN_UP | RETRO_BTN_DOWN)) {{
+                title_cursor ^= 1;
+                draw_title_cursor();
+                retro_snes_beep();
+            }}
+            if (title_cursor == 1 && (pressed & (RETRO_BTN_START | RETRO_BTN_A))) {{
+                retro_snes_beep();
+                rpg_resume();
+            }} else
+#endif
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
                 retro_snes_beep();
 #if RETRO_RPG_OPENING_COUNT > 0
@@ -869,16 +895,18 @@ int main(void) {{
 
     let main_path = dir.join("main.c");
     fs::write(&main_path, main_c).context("writing SNES main.c")?;
+    // LoROM with 2 KB of battery RAM, for RPG saves.
+    let cart = if ir.rpg.is_some() { "CARTRIDGETYPE := 02\nSRAMSIZE := 01\n" } else { "" };
     fs::write(
         dir.join("Makefile"),
-        "ifeq ($(strip $(PVSNESLIB_HOME)),)\n$(error Please set PVSNESLIB_HOME)\nendif\n\
+        format!("{cart}ifeq ($(strip $(PVSNESLIB_HOME)),)\n$(error Please set PVSNESLIB_HOME)\nendif\n\
          ROMNAME := retro_game\n\
          CFILES := main.c\n\
          include $(PVSNESLIB_HOME)/devkitsnes/snes_rules\n\
          ifdef VECTRUNE_LIBDIRSOBJSW\n\
          LIBDIRSOBJSW := $(VECTRUNE_LIBDIRSOBJSW)\n\
          endif\n\
-         all: $(ROMNAME).sfc\n",
+         all: $(ROMNAME).sfc\n"),
     )
     .context("writing SNES Makefile")?;
 

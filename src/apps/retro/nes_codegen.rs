@@ -1309,7 +1309,11 @@ RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
 
 static void load_menu(void) {{
     screen_mode = 0;
+#if RETRO_HAS_RPG
+    title_cursor = rpg_load();
+#else
     title_cursor = 0;
+#endif
     if (RETRO_MENU_CRT_INTRO) {{
         title_phase = 0;
         title_timer = 0;
@@ -1499,6 +1503,13 @@ static const char *rpg_line(uint16_t n) {{
 #define RPG_LINE(n) rpg_line(n)
 #define RPG_FAR __attribute__((noinline))
 #define RPG_SAVE RETRO_XRAM
+/* Cartridge RAM has a battery; only this part of it is read back after power-on. */
+RETRO_XRAM static uint8_t rpg_battery[1024];
+static void rpg_ram_copy(volatile uint8_t *dst, const volatile uint8_t *src, uint16_t n) {{
+    while (n > 0) {{ *dst++ = *src++; --n; }}
+}}
+#define RPG_STORE(at, src, n) rpg_ram_copy(&rpg_battery[at], src, n)
+#define RPG_FETCH(at, dst, n) rpg_ram_copy(dst, &rpg_battery[at], n)
 #define RPG_BANK_HOME() set_prg_bank(0)
 #define RPG_BANK_FIGHT() set_prg_bank(2)
 #define RPG_BANK_MENUS() set_prg_bank(3)
@@ -1891,8 +1902,12 @@ int main(void) {{
                 paused = 0;
                 score = 0;
 #if RETRO_HAS_RPG
-                rpg_new_game();
-                rpg_start_opening();
+                if (title_cursor == 1) {{
+                    if (!rpg_resume()) retro_play_apu_sfx(0, 0x0355, 8);
+                }} else {{
+                    rpg_new_game();
+                    rpg_start_opening();
+                }}
 #else
                 player_hp = RETRO_ACTOR_DEFS[0].hp;
                 load_room(RETRO_MENU_TARGET_ROOM);
@@ -2024,7 +2039,7 @@ pub fn build_nes_rom(
     };
     let mut command = Command::new(&compiler);
     if game.rpg.is_some() {
-        command.arg("-Wl,--defsym=__prg_ram_size=8");
+        command.args(["-Wl,--defsym=__prg_nvram_size=8", "-Wl,--defsym=__battery=1"]);
     }
     let status = command
         .arg("-Oz")

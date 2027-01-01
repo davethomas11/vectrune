@@ -70,6 +70,7 @@ pub fn emulatorjs_core(chipset: Chipset) -> &'static str {
 }
 
 const CONTROLS_JS: &str = include_str!("../../../runtime/retro/web_emu/controls.js");
+const SAVES_JS: &str = include_str!("../../../runtime/retro/web_emu/saves.js");
 const CONTROLS_CSS: &str = include_str!("../../../runtime/retro/web_emu/controls.css");
 
 /// The buttons a console's pad has, for the page's control settings: label, libretro
@@ -201,6 +202,8 @@ pub fn render_web_emu_html(
     is_local_cores: bool,
 ) -> String {
     let core = emulatorjs_core(chipset);
+    let save_name: String =
+        title.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
     let safe_title = title
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -275,9 +278,11 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
 const EMU_CONTROLS = {controls_json};
 {controls_js}</script>
 <script>
+{saves_js}</script>
+<script>
   window.EJS_player = "#game";
   window.EJS_core = "{core}";
-  window.EJS_gameName = "game.{rom_ext}";
+  window.EJS_gameName = "{save_name}.{rom_ext}"; // also names the save file
   window.EJS_pathtodata = "{data_path}";
   window.EJS_color = "#73eff7";
   // Wait for a click on "Start Game": Safari blocks sound until then, and the emulator
@@ -290,6 +295,7 @@ const EMU_CONTROLS = {controls_json};
 </html>
 "##,
         safe_title = safe_title,
+        save_name = save_name,
         chipset_id = chipset.id(),
         chipset_upper = chipset.id().to_ascii_uppercase(),
         chipset_name = chipset.display_name(),
@@ -301,6 +307,7 @@ const EMU_CONTROLS = {controls_json};
         controls_css = CONTROLS_CSS,
         gamepad_js = crate::util::runtime_assets::rune_retro_gamepad(),
         controls_js = CONTROLS_JS,
+        saves_js = SAVES_JS,
         controls_json = controls_json(chipset),
     )
 }

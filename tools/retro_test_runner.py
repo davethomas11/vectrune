@@ -476,6 +476,28 @@ def press_button(page: Page, kind: str, target: str, btn: str, hold_ms: int = 12
     page.keyboard.up(key)
 
 
+def boot_page(page: Page, url: str, kind: str, timeout_secs: float) -> dict[str, Any]:
+    page.goto(url, wait_until="domcontentloaded", timeout=int(timeout_secs * 1000))
+    if kind == "rom":
+        # The EmulatorJS toolbar fades in and out over the canvas and would count as a screen change.
+        page.add_style_tag(content=".ejs_menu_bar { display: none !important; }")
+    return wait_for_boot(page, kind, timeout_secs)
+
+
+def power_cycle(page: Page, url: str, kind: str, timeout_secs: float) -> dict[str, Any]:
+    """Reload the page. Only battery saves (or the web preview's own storage) carry over."""
+    if kind == "rom":
+        page.evaluate(
+            """async () => {
+              const gm = window.EJS_emulator && window.EJS_emulator.gameManager;
+              if (!gm) throw new Error("the emulator is not running");
+              gm.saveSaveFiles();
+              await new Promise(done => gm.FS.syncfs(false, done));
+            }"""
+        )
+    return boot_page(page, url, kind, timeout_secs)
+
+
 def run_target(
     page: Page,
     base_url: str,
@@ -491,11 +513,7 @@ def run_target(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     url = f"{base_url}/{target_plan['html_file']}"
-    page.goto(url, wait_until="domcontentloaded", timeout=int(timeout_secs * 1000))
-    if kind == "rom":
-        # The EmulatorJS toolbar fades in and out over the canvas and would count as a screen change.
-        page.add_style_tag(content=".ejs_menu_bar { display: none !important; }")
-    boot_info = wait_for_boot(page, kind, timeout_secs)
+    boot_info = boot_page(page, url, kind, timeout_secs)
     if not boot_info.get("ok") or boot_info.get("uniqueColors", 0) < 2:
         # Capture failure screenshot for debugging
         fail_shot = out_dir / "boot_failure.png"
@@ -528,6 +546,13 @@ def run_target(
 
     for step in steps:
         sname = step["name"]
+        reboot_error = ""
+        if step.get("power_cycle"):
+            info = power_cycle(page, url, kind, timeout_secs)
+            if not info.get("ok") or info.get("uniqueColors", 0) < 2:
+                reboot_error = f"did not boot again after the power cycle ({info})"
+            else:
+                page.locator(selector).first.click(force=True)
         page.evaluate("() => { window.__VECTRUNE_AUDIO_PROBE__.resetWindow(); window.__VECTRUNE_FPS_PROBE__.reset(); }")
         page.evaluate(WATCH_START_JS, [selector, step.get("region")])
 
@@ -550,7 +575,7 @@ def run_target(
         watch = page.evaluate(WATCH_STOP_JS)
         diff_ratio = float(watch["peak"])
 
-        failures: list[str] = []
+        failures: list[str] = [reboot_error] if reboot_error else []
         if watch.get("error"):
             failures.append(f"screen watch failed: {watch['error']}")
         if not frame.get("ok"):
