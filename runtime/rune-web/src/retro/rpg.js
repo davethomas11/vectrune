@@ -775,6 +775,7 @@ function rpgStartAdventure(advId, isReplay) {
     cursor: 0,
     lastWin: false,
     lastMsg: "",
+    lastThought: "",
   };
   const notes = [392, 440, 494, 587, 659, 587, 494, 587, 784];
   notes.forEach((f, i) => setTimeout(() => rpgPlayBeep(f, 0.08, "triangle", 0.07), i * 75));
@@ -883,7 +884,10 @@ function rpgTick(pressed) {
         const ch = sc.choices[av.cursor];
         if (ch) {
           av.lastWin = !!ch.win;
-          av.lastMsg = ch.result || "";
+          // "message THOUGHT: text" shows the text as a thought bubble from the party leader
+          const [msg, thought] = String(ch.result || "").split(/\s*THOUGHT:\s*/);
+          av.lastMsg = msg;
+          av.lastThought = thought || "";
           av.phase = "result";
           av.tick = 0;
           if (ch.win) {
@@ -1572,6 +1576,42 @@ function rpgDrawPortrait(member, x, y, boxSize, cols) {
   } else {
     rpgDrawScaledSprite(member.spriteName, member.spriteTile, member.palSlot, x + 4, y + 4, Math.max(1, Math.floor((boxSize - 8) / 8)), cols, false);
   }
+}
+
+// Party leader's portrait at the bottom left, with a thought bubble that puffs up beside it
+function rpgDrawThoughtBubble(text, t, cols, vw, vh, compact) {
+  const leader = rpg.party[0];
+  if (!leader) return;
+  const box = compact ? 24 : 36;
+  const bottom = vh - (compact ? 19 : 22);
+  rpgDrawPortrait(leader, 6, bottom - box, box, cols);
+
+  // Thin dark text washes out in the 4-shade Game Boy palette, so that bubble is light on dark
+  const isGb = activeChipset.id === "gb";
+  const puff = (x, y, w, h) => {
+    ctx.fillStyle = "#73eff7";
+    ctx.fillRect(x + 2, y, w - 4, h); ctx.fillRect(x, y + 2, w, h - 4); ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = isGb ? "#04050a" : "#f4f8ff";
+    ctx.fillRect(x + 3, y + 1, w - 6, h - 2); ctx.fillRect(x + 1, y + 3, w - 2, h - 6); ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  };
+  const px = 6 + box;
+  const bob = (t >> 4) & 1;
+  puff(px + 2, bottom - box + (compact ? 9 : 13) + bob, 5, 5);
+  if (t < 5) return;
+  puff(px + 8, bottom - box + (compact ? 4 : 7) - bob, 7, 7);
+  if (t < 10) return;
+
+  const bx = px + 17;
+  const bw = vw - bx - 6;
+  const lh = compact ? 8 : 10;
+  ctx.font = compact ? "6px monospace" : "7px monospace";
+  ctx.textAlign = "left";
+  const lines = rpgWrapText(text, Math.floor((bw - 10) / ctx.measureText("M").width)).slice(0, 3);
+  const bh = lines.length * lh + 8;
+  const by = bottom - box + Math.floor((box - bh) / 2) - (compact ? 2 : 4);
+  puff(bx, by, bw, bh);
+  ctx.fillStyle = isGb ? "#ffffff" : "#1a1c2c";
+  lines.forEach((ln, i) => ctx.fillText(ln, bx + 5, by + (compact ? 9 : 11) + i * lh));
 }
 
 function rpgRenderExploreOverlay(cols, vw, vh, camX, camY, padX, padY) {
@@ -3030,6 +3070,7 @@ function rpgRenderAdventure(cols, vw, vh) {
     ctx.fillStyle = "#ffffff";
     const rLines = rpgWrapText(av.lastMsg, compact ? 25 : 33).slice(0, 6);
     rLines.forEach((ln, i) => ctx.fillText(ln, 8, (compact ? 48 : 62) + i * (compact ? 10 : 13)));
+    if (av.lastThought && t > 6) rpgDrawThoughtBubble(av.lastThought, t - 6, cols, vw, vh, compact);
     if ((t & 16)) {
       ctx.fillStyle = av.lastWin ? "#55ffff" : "#ffff55";
       ctx.textAlign = "center";
