@@ -509,6 +509,7 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
     let mut hoisted_strs = String::new();
     let mut rewritten_rpg = String::with_capacity(rpg_buf.len());
     let mut str_idx: usize = 0;
+    let mut hoisted_syms: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     let mut in_table_init = false;
     for line in rpg_buf.lines() {
         let trimmed = line.trim();
@@ -538,10 +539,14 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
                         }
                     }
                     let lit = &line[start..i];
-                    let sym = format!("_rnes_s{str_idx}");
-                    str_idx += 1;
-                    let _ = writeln!(hoisted_strs, "RETRO_BANK0_DATA static const char {sym}[] = {lit};");
-                    rewritten_rpg.push_str(&sym);
+                    // Named arrays are not merged by the linker, so repeated lines share one here.
+                    let sym = hoisted_syms.entry(lit.to_string()).or_insert_with(|| {
+                        let sym = format!("_rnes_s{str_idx}");
+                        str_idx += 1;
+                        let _ = writeln!(hoisted_strs, "RETRO_BANK0_DATA static const char {sym}[] = {lit};");
+                        sym
+                    });
+                    rewritten_rpg.push_str(sym);
                 } else {
                     rewritten_rpg.push(bytes[i] as char);
                     i += 1;

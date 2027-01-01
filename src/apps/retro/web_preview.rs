@@ -451,8 +451,8 @@ pub fn compile_retro_web_html(
         .unwrap_or_else(|| sorted_supported[0]);
 
     let palettes_json = collect_web_palettes(doc);
-    let bg_tiles = decode_chr_tiles(&ir.chr_rom, 0, 32);
-    let spr_tiles = decode_chr_tiles(&ir.chr_rom, 4096, 32);
+    let bg_tiles = decode_chr_tiles(&ir.chr_rom, 0, 256);
+    let spr_tiles = decode_chr_tiles(&ir.chr_rom, 4096, 256);
 
     let chipsets_meta: Vec<Json> = sorted_supported
         .iter()

@@ -280,7 +280,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
 
     // Parse & validate `@Actor/<name>`.
     let mut actors = BTreeMap::new();
-    let mut estimated_max_oam = 0usize;
+    let mut actor_oam = BTreeMap::new();
     for section in &doc.sections {
         if section.path.first().map(String::as_str) != Some("Actor") {
             continue;
@@ -306,7 +306,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
             max_instances >= 1,
             "@Actor/{actor_name}: max_instances must be at least 1"
         );
-        estimated_max_oam += max_instances * sprite_meta.oam_tiles;
+        actor_oam.insert(actor_name.clone(), max_instances * sprite_meta.oam_tiles);
         actors.insert(
             actor_name.clone(),
             RetroActor {
@@ -318,32 +318,10 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         );
     }
 
-    let effective_max_sprites = supported
-        .iter()
-        .map(|c| {
-            let base = c.budget().max_hardware_sprites;
-            let multiplex = targets
-                .get(c)
-                .and_then(|t| t.settings.get("sprite_multiplex"))
-                .map(|v| v.eq_ignore_ascii_case("true"))
-                .unwrap_or(false);
-            if multiplex {
-                base.saturating_mul(4)
-            } else {
-                base
-            }
-        })
-        .min()
-        .unwrap_or(strictest_budget.max_hardware_sprites);
-
-    ensure!(
-        estimated_max_oam <= effective_max_sprites,
-        "Actors can allocate up to {estimated_max_oam} hardware sprites (OAM), exceeding the strictest supported chipset limit of {effective_max_sprites}. Lower max_instances, shrink sprite dimensions, or enable `sprite_multiplex = true` in @Target/<chipset>."
-    );
-
     // Parse & validate `@Room/<name>` (and `@Room/<name>/<chipset>` overrides).
     let mut rooms = BTreeMap::new();
     let mut room_overrides = BTreeSet::new();
+    let mut room_actors: Vec<BTreeSet<String>> = Vec::new();
     for section in &doc.sections {
         let head = section.path.first().map(String::as_str);
         if head != Some("Room") && head != Some("Map") {
@@ -414,6 +392,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
             .with_context(|| format!("@Room/{room_label}: missing grid:"))?;
         ensure!(!grid.is_empty(), "@Room/{room_label}: grid: cannot be empty");
         let mut width_tiles = None;
+        let mut placed = BTreeSet::new();
         for (r_idx, row_val) in grid.iter().enumerate() {
             let row_json = json_value(row_val);
             let row = row_json
@@ -436,8 +415,12 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
                     "@Room/{room_label}: grid row {} uses symbol '{ch}' which is missing from legend",
                     r_idx + 1
                 );
+                if let Some(name) = legend_obj[&key].as_str().filter(|n| actors.contains_key(*n)) {
+                    placed.insert(name.to_string());
+                }
             }
         }
+        room_actors.push(placed);
         let width_tiles = width_tiles.unwrap_or(0);
         let height_tiles = grid.len();
         let effective_budget = override_chipset
@@ -476,6 +459,45 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
             target_chipset.id()
         );
     }
+
+    // Only one room is loaded at a time, so budgets follow the busiest room.
+    // Actors no room places (projectiles, drops) can appear in any of them.
+    let busiest_room = |cost: &dyn Fn(&str) -> usize| -> usize {
+        let unplaced: usize = actors
+            .keys()
+            .filter(|n| !room_actors.iter().any(|r| r.contains(*n)))
+            .map(|n| cost(n))
+            .sum();
+        let placed = room_actors
+            .iter()
+            .map(|r| r.iter().map(|n| cost(n)).sum::<usize>())
+            .max()
+            .unwrap_or(0);
+        unplaced + placed
+    };
+    let estimated_max_oam = busiest_room(&|n| actor_oam[n]);
+    let effective_max_sprites = supported
+        .iter()
+        .map(|c| {
+            let base = c.budget().max_hardware_sprites;
+            let multiplex = targets
+                .get(c)
+                .and_then(|t| t.settings.get("sprite_multiplex"))
+                .map(|v| v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            if multiplex {
+                base.saturating_mul(4)
+            } else {
+                base
+            }
+        })
+        .min()
+        .unwrap_or(strictest_budget.max_hardware_sprites);
+
+    ensure!(
+        estimated_max_oam <= effective_max_sprites,
+        "Actors in the busiest room can allocate up to {estimated_max_oam} hardware sprites (OAM), exceeding the strictest supported chipset limit of {effective_max_sprites}. Lower max_instances, shrink sprite dimensions, or enable `sprite_multiplex = true` in @Target/<chipset>."
+    );
 
     // Parse `@Menu/<name>` and validate target rooms/menus.
     let mut menus = BTreeMap::new();
@@ -579,10 +601,10 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
 
     // Estimate Work RAM footprint:
     // - 512 bytes base (256B OAM shadow + stack + HAL/input/audio state)
-    // - 16 bytes per live actor instance slot
+    // - 16 bytes per live actor instance slot in the busiest room
     // - 8 bytes per `@Logic` state variable (if any)
     // - 64 bytes per room with mutable `breakable` tiles (bitfield for broken tiles)
-    let total_actor_instances: usize = actors.values().map(|a| a.max_instances).sum();
+    let total_actor_instances: usize = busiest_room(&|n| actors[n].max_instances);
     let mut logic_state_vars_decl = 0usize;
     for decl in &doc.declarations {
         if decl.path.first().map(String::as_str) == Some("Logic") {
@@ -673,7 +695,7 @@ mod tests {
         let rpg = project.rpg.as_ref().expect("expected RetroRpgData");
         assert_eq!(rpg.jobs.len(), 12);
         assert_eq!(rpg.party.len(), 4);
-        assert_eq!(project.rooms.len(), 18);
+        assert_eq!(project.rooms.len(), 19);
         assert!(project.rooms.contains_key("south_vancouver"));
         assert!(project.rooms.contains_key("greater_vancouver"));
         assert!(project.rooms.contains_key("canada_overworld"));

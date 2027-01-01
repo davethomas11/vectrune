@@ -106,6 +106,12 @@ tile ice_crystal water_sky encounter : 3.2c3. / 2.c2bc2. / .c4bc. / 2c2b2c2b / .
 tile ice_crystal/16bit water_sky encounter : 3.2w3. / 2.w2cw2. / .w2c2bw. / 2wc2bc2w / .w2c2bw. / 2.c2bc2. / 3.2b3. / 8d
 tile cave_arch water_sky solid : 8b / b6cb / bc4kcb / b2c2k2cb / bc4kcb / * / b2k4kb / 8k
 tile cave_arch/16bit water_sky solid : 8s / s6as / sa4ksa / s2a2k2as / sa4ksa / * / s2k4ks / 8k
+tile pizza_stack town_90s solid : 8y / y2ry2ryk / 8k / 8y / yk2rykyk / 8k / 8y / kr2kr3k
+tile pizza_stack/16bit town_90s solid : 7wt / t2rt2rtb / 8b / 7wt / 2t2r3tb / 8b / 7wt / 8b
+tile grease_floor town_90s encounter : 8k / 2k2y4k / k4y3k / 2k2y2krk / 5k3r / kr4krk / 8k / *
+tile grease_floor/16bit town_90s encounter : 8b / 2byo4b / by3ot2b / 2b2o4b / 5byob / bt4bob / 8b / d7b
+tile cellar_floor town_90s : 8k / kr6k / 8k / 5kr2k / 8k / * / 2kr5k / 8k
+tile cellar_floor/16bit town_90s : 7bd / * / 2bt4bd / 8d / 3bd4b / 3bd2btb / 3bd4b / 8d
 
 # --- Sprites & Party Portraits (8x8 + 16x16 NES & /16bit SNES) ---
 sprite yak/idle 16x16 town_90s : 2.2y8.2y2. / .4y6.4y. / .2yk8rk2y. / 2.k10rk2. / 2.k2ry4ry2rk2. / 2.k2rk4rk2rk2. / 2.k10rk2. / 3.2k6y2k3. / 3.k2y2k2ykyk3. / 2.k10rk2. / .k2ry6ry2rk. / .k2r2y4r2y2rk. / 2.k10rk2. / 3.k2rk2.k2rk3. / * / 2.4k4.4k2.
@@ -176,6 +182,16 @@ sprite slushie_machine 8x8 water_sky : .6c. / .cb2cbc. / .c4bc. / 8b / 2b4k2b / 
 sprite slushie_machine/16bit 8x8 water_sky : .6w. / .wb2cbw. / .w4cw. / 8s / 2a4k2a / 2ak2ck2a / 2ak2wk2a / 8d
 sprite stereo 8x8 neon_crt : 2.4c2. / 8c / ck2mk2kc / c2m2c2mc / ck2ck2kc / 8c / .6k. / 8.
 sprite stereo/16bit 8x8 water_sky : 2.4a2. / 8s / sk2ak2ks / s2c2y2cs / sk2ak2ks / 8s / .6k. / 8.
+sprite drain_key 8x8 town_90s : 8. / .3y4. / 2y.2y3. / y3.4y / 2y.2y.2y / .3y2.y. / 8. / *
+sprite drain_key/16bit 8x8 town_90s : 8. / .3y4. / yw.oy3. / y3.4y / yo.3oyo / .3o2.o. / 8. / *
+sprite moldy_slice 8x8 nature : 8g / 8l / .lklklg. / .3lg2l. / 2.lk2l2. / 2.lg2l2. / 3.2l3. / 8.
+sprite moldy_slice/16bit 16x16 nature : .14k. / k14bk / k14tk / * / .kglg9yk. / .k3g8yk2. / 2.k2ywk2ywk2yk2. / 3.k8yk3. / 3.k5ylgyk3. / 4.k2y2k2gk4. / 4.k6yk4. / 5.k4yk5. / * / 6.k2yk6. / 7.2k7. / 16.
+sprite mop_goon 8x8 town_90s : 3.r4. / * / * / 2.4r2. / .6y. / 2yk2yk2y / 8y / y.2y.2y.
+sprite mop_goon/16bit 16x16 town_90s : 7.2k7. / 6.k2tk6. / * / * / * / 5.2k2t2k5. / 4.k6ck4. / 3.2k6w2k3. / 2.k2wk4wk2wk2. / 2.kwywkwykywyk2. / * / 2.kwywywywywyk2. / 2.kwyw4rywyk2. / 2.kwy2kwy2kwyk2. / 3.2k2.2k2.2k3. / 16.
+sprite padlock 8x8 town_90s : 2.4r2. / .2r2.2r. / * / 8y / 3y2k3y / * / 8y / 8.
+sprite padlock/16bit 8x8 town_90s : 2.4t2. / .2t2.bt. / * / yw5yo / 3y2k2yo / 3y2ky2o / 8o / 8.
+sprite spray_bottle 8x8 water_sky : 2.3c3. / .3c4. / 3.b4. / 2.4b2. / .bk2bkb. / .6b. / .bc2kcb. / .6b.
+sprite spray_bottle/16bit 16x16 water_sky : .k3.6k5. / kc3k6yk4. / 3k2w6yk4. / ck.2k6yk4. / k3.kyk3ak5. / 4.kyk3a2k4. / 4.k7bk3. / * / 3.kbc2wb2w2dk2. / 3.kbcwkbkw2dk2. / 3.kbc5b2dk2. / 3.kbc5k2dk2. / 3.kbc5b2dk2. / 3.k7b2dk2. / 4.9k3. / 16.
 
 # --- Animations ---
 anim yak_walk 7 : yak/idle, yak/walk2
@@ -187,6 +203,9 @@ sprite mall_drone/battle16 24x24 water_sky : 10.4k10. / 9.ka2wak9. / * / 9.k4ak9
 sprite late_fee_ghost/battle16 24x24 neon_crt : 24. / 11.3k10. / 8.3k3p3k7. / 7.kpcw5cpk6. / 6.kp5w4cpk5. / 5.kp7w4cpk4. / * / 4.kpc7w5cpk3. / 4.kpc4k2w4k2cpk3. / 4.kpck2yk2ck2yk2cpk3. / 4.k2pk2yk2ck2ykc2pk3. / 4.k2p11c2pk3. / 5.k2p9c2pk4. / 4.kp3c6k3cpk4. / 4.kp3ck4mk3cpk4. / 4.kp3c6k3cpk4. / 4.kp12cpk4. / * / 4.k14pk4. / 4.k2m2p2m2p2m2p2mk4. / 4.k2m2k2m2k2m2k2mk4. / * / 5.2k2.2k2.2k2.2k5. / 24.
 sprite static_wraith/battle16 24x24 neon_crt : 24. / 4.3k10.3k4. / 3.k3yk8.k3yk3. / 3.k3yk2.5k.k3yk3. / 3.k3y3k2pm2p2k3yk3. / 3.k3ykp5c2mp3yk3. / 3.k2y2p7c2m2pyk3. / 4.2kpm7c3mpk4. / 4.kpm4k2c4k2mpk3. / 4.kpmk2wk2ck2wk2mpk3. / 4.kpmk2wk2mk2wk2mpk3. / 2.3k2p11m2p2k2. / .k4c2p9mp4ck. / .k4c3p7m2p4ck. / .k4c6pm5p4ck. / .k4c2k9pk4ck. / .k4c2kp6mp2k4ck. / * / 2.4k.kp2m2y2mpk.4k2. / 7.kp2m2y2mpk7. / 7.k3p2y3pk7. / 8.3k2y3k8. / 11.2k11. / 24.
 sprite cobra_chicken/battle16 24x24 town_90s : 24. / * / 15.3k6. / 14.5k5. / 13.4kwr4k. / 12.5k2w4ok / 3.7k3.6k4ok / 2.k5t2bk2.10k. / .k7t2bk.5k6. / .kb5t3b7k6. / .k9b2t2b3k6. / 2.k7bw3t2b2k6. / 3.k7w4t2bk6. / 2.kt7w5t2bk5. / 2.kb2t3w6t3bk5. / 2.k2b9t4bk5. / 3.k2b7t4bk6. / 4.k11bk7. / 5.k2b2o3b2ok8. / 6.2k2o3k2ok8. / 7.k2ok.k2ok8. / 6.k4ok4ok7. / * / 7.4k.4k8.
+sprite spray_bottle/battle16 24x24 water_sky : 24. / .k5.9k8. / kck.3k9yk7. / .3k3w9yk7. / 2kck3w9yk7. / c2k.3k9yk7. / k5.k2y2k4ak8. / 6.k2y2k4ak8. / 6.k2y2k4a2k7. / 6.k2y8bk6. / 7.k10bk5. / * / 6.kc2k5b2k2bk4. / 5.kb2c2w3b2wb3dk3. / 5.kb2cwk3bkwb3dk3. / * / 5.kb2c8b3dk3. / * / 5.kb2ckwkwkwkb3dk3. / 5.kb2c7kb3dk3. / 5.k11b3dk3. / * / 6.14k4. / 24.
+sprite mop_goon/battle16 24x24 town_90s : 11.2k11. / 10.ktbk10. / * / * / * / * / * / 8.3ktb3k8. / 7.k8ck7. / * / 6.2k8c2k6. / 5.k12wk5. / 4.2kw2k6w2kw2k4. / 3.kwy3wkwy2wk2wywyk3. / 3.kwy3w2kyw2k2wywyk3. / * / * / 3.kwywywywywywywywyk3. / 3.kwywyw6rywywyk3. / 3.kwywywkwywykywywyk3. / 3.kwywywywywywywywyk3. / 4.2kwy2kwy2kwy2kwyk3. / 6.2k2.2k2.2k2.2k4. / 24.
+sprite moldy_slice/battle16 24x24 nature : 24. / 2.20k2. / .k20bk. / .k3t4w13tk. / .k20tk. / * / 2.kygl2g13yk2. / 3.k2glg12yk3. / 3.k3g3w3y3w4yk3. / 4.k2yw2k3y2kw3yk4. / * / 5.kyw2k3y2kw2yk5. / 5.k12yk5. / 6.k8ygl2gk4. / 6.k2ykwkwky2glgk4. / 7.k7y4gk4. / 7.k8y3k5. / 8.kygl2gyk8. / 8.ky2glgyk8. / 9.k4gk9. / 9.k4yk9. / 10.k2yk10. / 11.kyk10. / 12.k11.
 sprite roomba_boss/battle16 32x32 town_90s : 32. / * / * / * / 12.9k11. / 9.3k5o4r3k8. / 8.ko5w5o4rk7. / 7.k6w5k2o4rk6. / 6.ko5w2k3c2k2o4rk5. / 5.k2o4w2kc2w2c2k2o4rk4. / 4.kr4o2wk2c2w3ck2o5rk3. / 3.kdr6o2k5c2k2o5rdk2. / 3.kd2r6o2k3c2k2o6rdk2. / 2.kd4r6o5k2o8rdk. / 2.kd24yrdk. / 2.kd2y20w2yrdk. / 2.kd24y2dk. / .2k2d23r2dk. / k5y20r5yk / ky3wy20ry3wyk / ky3wyd18kry3wyk / ky3wyd2k2yk2yk2yk2yk2y2kdy3wyk / k5yd2k2yk2yk2yk2yk2y2kd5yk / .5kd2k2yk2yk2yk2yk2y2k2d4k. / 6.3k2yk2yk2yk2yk2y2kdk5. / 5.22k5. / 4.k7b8d7bk4. / 4.k7bk7d7bk4. / 4.k7b8k7bk4. / 4.k7bk6.k7bk4. / 5.7k8.7k5. / 32.
 sprite mall_cop/battle16 32x32 water_sky : 13.6k13. / 12.k6yk12. / 12.ky4wyk12. / 9.4k6y4k9. / 8.k14dk8. / 8.kd12bdk2.5k. / 8.kd12bdk.k5ck / 8.kd12kdk.kc3wck / 8.kdk10ckdk.kc3wck / * / 8.kd12bdk.k5ck / 4.5k14d8k. / 3.k23d4k. / .3kd2s18b2s4k. / k4a2s7b4y7b2s4k. / ka2ca2s7by2wy7b2s4k. / * / ka2ca2s7b4y7b2s4k. / ka2ca2s18b2s4k. / * / ka2ca22s4k. / * / ka2ca23d2k2. / k4a3k6d4k6d4k4. / .4k2.kd4adk2.kd4adk7. / 7.kd4adk2.kd4adk7. / * / * / * / 7.k6dk2.k6dk7. / 8.6k4.6k8. / 32.
 sprite hoa_dozer/battle16 32x32 town_90s : 32. / * / 8.14k10. / 7.k14dk9. / 7.kd12ydk9. / 7.kdy10cydk9. / 7.kdyc4w5cydk9. / * / 7.kdy10cydk9. / 7.kd12ydk9. / 7.kd12ydk2.5k2. / 4.4k14d3k5bk. / 3.k21db3wbk. / 3.kd20ob3w2yk / 3.kdo18yob3w2yk / 3.kdoy14r3yob3w2yk / 3.kdoy14r3yob3wbk. / * / 3.kdo18yob3wbk. / 3.kd20ob3wbk. / * / 3.kd20ob3w2yk / 3.k21db3w2yk / 2.23kb3w2yk / 2.23kb3wbk. / 2.3k3yk3yk3yk3yk3ykb3wbk. / 2.3k3yk3yk3yk3yk3yk5bk. / 2.3k3yk3yk3yk3yk3y6k2. / 2.24k6. / * / 3.22k7. / 32.

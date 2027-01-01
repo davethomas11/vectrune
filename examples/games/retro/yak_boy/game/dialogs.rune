@@ -13,10 +13,34 @@ lines:
     "GORDY: WHOA DUDE! YOUR ROOM IS SPOTLESS! THAT'S MESSED UP!"
     "GORDY: THEY'RE CLEANING ALL OF SOUTH VAN AND STOLE THE 4 YAKBOY FLOPPIES!"
     "YAK BOY: MOO YAK YAK!"
-    "GORDY: TOTAL CRIME SCENE! LET'S ROLL OUTSIDE TO SOUTH VANCOUVER!"
+    "GORDY: TOTAL CRIME SCENE! LET'S ROLL OUT-- UH, DUDE? WHY ARE THOSE SPRAY BOTTLES LOOKING AT US?"
+    "GORDY: THEY LEFT A CLEANING CREW! WHEN YOUR BAR FILLS UP IT'S YOUR TURN. PICK FIGHT AND SMASH 'EM!"
 recruit = gordy
 set_flag = gordy_joined
 alt_dialog = gordy_joined_chat
+start_battle = room_wave_1
+
+# --- Practice battle in Yak's room: each wave teaches one more thing ---
+@Dialog/room_wave_2_intro
+lines:
+    "GORDY: HA! SPRAY THAT! ...AW MAN, HERE COME THE MOPS!"
+    "GORDY: TRY YOUR MIXTAPE MOVES THIS TIME! THEY'RE RIGHT UNDER FIGHT. SOME OF 'EM COST MP!"
+    "YAK BOY: YAK YAK!"
+start_battle = room_wave_2
+
+@Dialog/room_wave_3_intro
+lines:
+    "GORDY: ONE MORE WAVE! IT'S THE WHOLE BROOM CLOSET!"
+    "GORDY: IF YOU GET HURT, PICK ITEM AND EAT SOME PIZZA. IF A FIGHT LOOKS BAD LATER ON, WE CAN FLEE!"
+    "YAK BOY: MOO!"
+start_battle = room_wave_3
+
+@Dialog/room_wave_done
+lines:
+    "GORDY: WE TOTALLY RULE! AND YOUR ROOM'S A DISASTER AGAIN. NICE!"
+    "YAK BOY: ...HEH. YAK. \\m/"
+    "GORDY: NOW LET'S ROLL OUTSIDE TO SOUTH VANCOUVER AND GET YOUR FLOPPIES BACK!"
+heal_party = true
 
 @Dialog/gordy_joined_chat
 lines:
@@ -94,6 +118,42 @@ lines:
     "GORDY: IT'S GOT YOUR WHOLE ROOM IN THERE! GIVE BACK YAKBOY FLOPPY #1, YOU OVERGROWN VACUUM!"
     "YAK BOY: MOO YAK YAK!!"
 start_battle = roomba_boss_fight
+requires_flag = got_gym_sock
+alt_dialog = boss_intro_no_sock
+
+@Dialog/boss_intro_no_sock
+art = boss_roomba
+lines:
+    "MEGA-ROOMBA: DETECTING MESSY TEENAGER. INITIATING SANITIZE."
+    "GORDY: HEY YAK, THIS THING IS GONNA SUCK UP EVERYTHING WE THROW AT IT!"
+    "GORDY: I BET THAT CRUSTY OLD SOCK BACK AT YOUR PLACE WILL SHUT IT DOWN. WE SHOULD FLEE!"
+    "YAK BOY: ...MOO."
+start_battle = roomba_boss_fight
+
+# --- The locked storm drain and the pizza shop basement ---
+@Dialog/drain_locked
+lines:
+    "GORDY: HMMM. SEWER DRAIN IS LOCKED."
+    "GORDY: I THINK I SAW THE KEY IN THE PIZZA SHOP BASEMENT WHEN I USED TO WORK THERE. IN THE BACK ROOM. BEFORE I GOT FIRED."
+    "YAK BOY: ...HEH."
+    "GORDY: THE STAIRS ARE IN THE TOP CORNER OF REWIND ALLEY. WATCH OUT FOR THE OLD PIZZA. IT WATCHES BACK."
+
+@Dialog/drain_key_found
+lines:
+    "GORDY: THE DRAIN KEY! STILL HANGING UNDER MY EMPLOYEE OF THE MONTH PHOTO!"
+    "GORDY: OKAY, IT'S A 'DO NOT LET THIS GUY IN' PHOTO. STILL COUNTS."
+    "YAK BOY: YAK YAK!"
+give_item = drain_key
+set_flag = got_drain_key
+
+@Dialog/basement_can_open
+speaker = "GARBAGE CAN"
+lines:
+    "FOUND A PIZZA SLICE + 30G UNDER GORDY'S OLD APRON! THE SLICE IS FROM THIS YEAR. PROBABLY."
+    "YAK BOY: ...HEH. MOO!"
+give_item = pizza_slice
+give_gold = 30
+set_flag = basement_can_got
 
 @Dialog/boss_aftermath
 lines:

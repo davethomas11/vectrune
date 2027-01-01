@@ -132,6 +132,7 @@ hitbox = [8, 8]
 warp = storm_drains
 warp_x = 10
 warp_y = 21
+requires_flag = got_drain_key
 max_instances = 1
 
 @Actor/warp_drains_out
@@ -684,4 +685,47 @@ sprite = slushie_machine
 behavior = npc
 hitbox = [8, 8]
 dialog = slushie_machine_talk
+max_instances = 1
+
+# --- The locked storm drain and the pizza shop basement ---
+@Actor/drain_lock
+sprite = padlock
+behavior = npc
+hitbox = [8, 8]
+dialog = drain_locked
+hide_if_flag = got_drain_key
+max_instances = 1
+
+@Actor/warp_to_basement
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = pizza_basement
+warp_x = 4
+warp_y = 14
+max_instances = 1
+
+@Actor/warp_basement_out
+sprite = warp_pad
+behavior = collectible
+hitbox = [8, 8]
+warp = rewind_alley
+warp_x = 18
+warp_y = 2
+max_instances = 1
+
+@Actor/drain_key_pick
+sprite = drain_key
+behavior = collectible
+hitbox = [8, 8]
+dialog = drain_key_found
+hide_if_flag = got_drain_key
+max_instances = 1
+
+@Actor/can_basement
+sprite = garbage_can
+behavior = collectible
+hitbox = [8, 8]
+dialog = basement_can_open
+hide_if_flag = basement_can_got
 max_instances = 1

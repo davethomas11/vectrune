@@ -2114,6 +2114,28 @@ function rpgDrawBattleBackdrop(bgTheme, vw, vh, boxY, is16) {
         ctx.fillRect(fx, fy, 2, 2);
       }
     }
+  } else if (bgTheme === "room" || bgTheme === "cellar") {
+    const cellar = bgTheme === "cellar";
+    ctx.fillStyle = cellar ? is16 ? "#4a2a24" : "#3a201c" : is16 ? "#3d5a80" : "#2c4260";
+    ctx.fillRect(0, 0, vw, horY);
+    ctx.fillStyle = cellar ? "#2a1613" : is16 ? "#48688f" : "#344c6c";
+    if (cellar) {
+      for (let y = 0; y < horY; y += 8) {
+        ctx.fillRect(0, y, vw, 1);
+        for (let x = y & 8 ? 0 : 8; x < vw; x += 16) ctx.fillRect(x, y, 1, 8);
+      }
+    } else {
+      for (let x = 0; x < vw; x += 16) ctx.fillRect(x, 0, 8, horY);
+    }
+    ctx.fillStyle = cellar ? "#1e1210" : is16 ? "#6e4a2e" : "#523420";
+    ctx.fillRect(0, horY - 4, vw, 4);
+    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
+    gnd.addColorStop(0, cellar ? "#54504c" : is16 ? "#8a5c38" : "#6a4428");
+    gnd.addColorStop(1, cellar ? "#2c2a28" : is16 ? "#5a3820" : "#432a18");
+    ctx.fillStyle = gnd;
+    ctx.fillRect(0, horY, vw, boxY - horY);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+    for (let y = horY + 6, step = 7; y < boxY; y += step, step += 3) ctx.fillRect(0, y, vw, 1);
   } else if (bgTheme === "sewer") {
     const wall = ctx.createLinearGradient(0, 0, 0, horY);
     wall.addColorStop(0, is16 ? "#141d24" : "#10161c");

@@ -214,12 +214,13 @@ pub fn emit_gbdk_c_project(
     );
     // Put BG & Sprite tile data in ROM Bank 2 (`tiles_data.c`) on all GBDK targets so Bank 0+1
     // stays well below 0x7FF0 (SMS TMR SEGA header) and large RPGs fit cleanly.
-    // On GB/GBC, we also place large room maps & music tables in ROM Bank 1 (`data_bank1.c`,
+    // On GB/GBC, we also place music & RPG tables in ROM Bank 1 (`data_bank1.c`,
     // mapped by default at 0x4000..0x7FFF) so `main.c` + GBDK `_HOME` stay strictly in Bank 0
     // (< 0x4000), making `SWITCH_ROM(2)` inside `retro_load_bank2_tiles()` 100% safe!
     let is_sega = matches!(chipset, Chipset::Sms | Chipset::Gg);
     let mut bank1_c = String::with_capacity(32 * 1024);
     bank1_c.push_str("#pragma bank 1\n#define RETRO_DATA_BANK1_DEFS_ONLY\n#include <stdint.h>\n#include <gbdk/platform.h>\n#include \"game_data.h\"\n\n");
+    let _ = writeln!(hdr, "#define RETRO_MAPS_ALWAYS_MAPPED {}", is_sega as u8);
     let _ = writeln!(hdr, "#define RETRO_GB_BG_COUNT {bg_tile_count}");
     let _ = writeln!(hdr, "#define RETRO_GB_SPR_COUNT {spr_tile_count}");
     let mut tiles_c = String::with_capacity(32 * 1024);
@@ -230,7 +231,6 @@ pub fn emit_gbdk_c_project(
     let _ = write!(tiles_c, "const uint8_t RETRO_GB_SPR_TILES[{}] = {{", spr_tiles.len());
     write_u8_array(&mut tiles_c, &spr_tiles);
     tiles_c.push_str("};\n");
-    fs::write(dir.join("tiles_data.c"), tiles_c).context("writing GBDK tiles_data.c")?;
     hdr.push_str("extern const uint8_t RETRO_GB_BG_TILES[];\n");
     hdr.push_str("extern const uint8_t RETRO_GB_SPR_TILES[];\n");
     if !is_sega {
@@ -301,16 +301,11 @@ pub fn emit_gbdk_c_project(
             i += run as usize;
         }
         rle.push(0);
-        if is_sega {
-            let _ = write!(hdr, "static const uint8_t RETRO_ROOM_{ridx}_MAP[] = {{");
-            write_u8_array(&mut hdr, &rle);
-            hdr.push_str("};\n");
-        } else {
-            let _ = write!(bank1_c, "const uint8_t RETRO_ROOM_{ridx}_MAP[] = {{");
-            write_u8_array(&mut bank1_c, &rle);
-            bank1_c.push_str("};\n");
-            let _ = writeln!(hdr, "extern const uint8_t RETRO_ROOM_{ridx}_MAP[];");
-        }
+        // Maps share ROM bank 2 with the tiles, and are only read while a room loads.
+        let _ = write!(tiles_c, "const uint8_t RETRO_ROOM_{ridx}_MAP[] = {{");
+        write_u8_array(&mut tiles_c, &rle);
+        tiles_c.push_str("};\n");
+        let _ = writeln!(hdr, "extern const uint8_t RETRO_ROOM_{ridx}_MAP[];");
 
         let spawn_len = room.full_spawns.len().max(1);
         let _ = writeln!(hdr, "#define RETRO_ROOM_{ridx}_SPAWN_COUNT {}", room.full_spawns.len());
@@ -337,6 +332,7 @@ pub fn emit_gbdk_c_project(
     for r in &ir.rooms {
         let _ = write!(hdr, " {},", r.full_h);
     }
+    fs::write(dir.join("tiles_data.c"), tiles_c).context("writing GBDK tiles_data.c")?;
     hdr.push_str(" };\nstatic const uint8_t * const RETRO_ROOM_MAPS[RETRO_ROOM_COUNT] = {");
     for idx in 0..room_count {
         let _ = write!(hdr, " RETRO_ROOM_{idx}_MAP,");
@@ -719,7 +715,7 @@ static void select_music(int8_t track_id) {{
     music_lock = 0;
 }}
 
-static void step_music(void) {{
+static void step_music_notes(void) {{
     uint8_t t;
 #if defined(SEGA)
     if (retro_sms_sfx_timer > 0) {{
@@ -769,6 +765,18 @@ static void step_music(void) {{
             }}
         }}
     }}
+}}
+
+/* VBlank handler. Notes live in bank 1, but a room load may have bank 2 mapped. */
+static void step_music(void) {{
+#if RETRO_MAPS_ALWAYS_MAPPED
+    step_music_notes();
+#else
+    uint8_t saved = CURRENT_BANK;
+    SWITCH_ROM(1);
+    step_music_notes();
+    SWITCH_ROM(saved);
+#endif
 }}
 
 #if RETRO_HAS_RPG
@@ -946,11 +954,17 @@ static void load_room_map(uint8_t rid) {{
     pad_y = (cur_h < RETRO_VIEW_H) ? (uint8_t)(1 + ((RETRO_VIEW_H - cur_h) >> 1)) : 1;
     total = (uint16_t)cur_w * (uint16_t)cur_h;
     if (total > 2560) total = 2560;
+#if !RETRO_MAPS_ALWAYS_MAPPED
+    SWITCH_ROM(2);
+#endif
     while (*rle != 0 && idx < total) {{
         uint8_t cnt = *rle++;
         uint8_t t = *rle++;
         while (cnt-- && idx < total) cur_map[idx++] = t;
     }}
+#if !RETRO_MAPS_ALWAYS_MAPPED
+    SWITCH_ROM(1);
+#endif
     while (idx < total) cur_map[idx++] = 0;
 }}
 

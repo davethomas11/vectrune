@@ -265,3 +265,60 @@ music = final_boss_theme
 can_flee = false
 victory_flag = frontier_saved
 victory_dialog = final_ending
+
+# --- Mega-Clean's leftover cleaning crew: practice waves in Yak's room, then the pizza basement ---
+@Enemy/spray_bottle
+name = "SPRAY BOTTLE"
+sprite = spray_bottle
+hp = 8
+atk = 3
+def = 1
+spd = 5
+xp = 3
+jp = 2
+gold = 3
+
+@Enemy/mop_goon
+name = "ANGRY MOP"
+sprite = mop_goon
+hp = 12
+atk = 4
+def = 1
+spd = 4
+xp = 4
+jp = 2
+gold = 4
+
+@Enemy/moldy_slice
+name = "MOLDY SLICE"
+sprite = moldy_slice
+hp = 20
+atk = 6
+def = 2
+spd = 5
+xp = 10
+jp = 6
+gold = 9
+
+@Encounter/room_wave_1
+enemies = [spray_bottle, spray_bottle]
+music = battle_theme
+can_flee = false
+victory_dialog = room_wave_2_intro
+
+@Encounter/room_wave_2
+enemies = [mop_goon, mop_goon]
+music = battle_theme
+can_flee = false
+victory_dialog = room_wave_3_intro
+
+@Encounter/room_wave_3
+enemies = [spray_bottle, mop_goon, spray_bottle]
+music = battle_theme
+can_flee = false
+victory_dialog = room_wave_done
+
+@Encounter/basement_wild
+enemies = [moldy_slice, mop_goon]
+music = battle_theme
+can_flee = true

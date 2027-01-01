@@ -43,7 +43,7 @@ Yak's old games hold the trick for beating the bosses in his way. You can fight 
 
 | Boss | Why go there | The trick | Where it comes from |
 | :--- | :--- | :--- | :--- |
-| **Mega-Roomba** | It ate Yak's room, Floppy #1 included | The 3-week-old gym sock | Yak's own laundry pile, after the South Van kid saw it choke on one |
+| **Mega-Roomba** | It ate Yak's room, Floppy #1 included | The 3-week-old gym sock | Yak's own laundry pile, after the South Van kid saw it choke on one. Gordy suggests it at the fight if Yak shows up without one |
 | **Mall Cop Mech** | It guards the manifest showing where Floppy #2 went | A mixtape on the mall stereo | YakBoy 1's microwave could not resist one either |
 | **Yeti DJ** | He hid Floppy #2 from Mega-Clean and trusts nobody | His long-lost record | Biker Moose borrowed it in '89; Dex cracks the modem lock |
 | **Mega Zamboni** | It is about to polish Floppy #3 blank | A bathtub-sized slushie | YakBoy 2's frozen escalator |
@@ -88,6 +88,8 @@ Just like *Final Fantasy V*, each character equips **1 Primary Job** (determines
 
 ### Act I — Out of the Bedroom *(On Foot)*
 * **Yak Boy's Messy Room** (home hub; the giant laundry pile is your mini-tutorial area, plus your CRT TV saves/recaps the Four Legends).
+* **Practice battle:** right after Gordy joins, Mega-Clean's leftover crew attacks the bedroom in three easy waves (spray bottles, mops, then both). Gordy teaches one thing per wave: FIGHT, mixtape moves, then ITEM and FLEE.
+* **Pizza Shop Basement:** the storm drain is locked. The key is in the back room under Rewind Alley, where Gordy worked until he got fired. Moldy slices and angry mops live there now.
 * **Hoofdale Overworld**: Connect **Yak Boy's House**, **Rewind Alley** (video store, arcade, and Mina's zine counter), and the **Storm Drain Caverns** (a sneaky nod to *Cavern Hop*).
 * **Goal:** Recruit Gordy and Mina, grab your first Mixtapes (**Metalhead**, **Snack-Mancer**, **Skater**), and recover **Floppy #1** from the Mega-Clean *Roomba-Golem* in the Storm Drains.
 

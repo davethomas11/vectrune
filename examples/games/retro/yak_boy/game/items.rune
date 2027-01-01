@@ -225,3 +225,10 @@ name = "COOL SHADES"
 kind = key
 power = 0
 qty = 0
+
+# --- Story Keys ---
+@Item/drain_key
+name = "DRAIN KEY"
+kind = key
+power = 0
+qty = 0
