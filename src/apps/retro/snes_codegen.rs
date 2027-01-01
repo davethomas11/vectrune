@@ -548,6 +548,7 @@ static void draw_cutscene_frame(void) {{
 }}
 
 {platformer_step}
+{topdown_step}
 static u8 player_start_hp(void) {{
     u8 k;
     for (k = 0; k < RETRO_ACTOR_DEF_COUNT; ++k) {{
@@ -649,21 +650,7 @@ static void step_gameplay(u16 pad, u16 pressed) {{
         if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
             step_platformer(&entities[i], def, (pad & RETRO_BTN_LEFT) ? 1 : 0, (pad & RETRO_BTN_RIGHT) ? 1 : 0, (pressed & RETRO_BTN_A) ? 1 : 0);
         }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
-            s16 nx = entities[i].x;
-            s16 ny = entities[i].y;
-            u8 spd = def->speed ? def->speed : 1;
-            if (pad & RETRO_BTN_LEFT) nx -= spd;
-            if (pad & RETRO_BTN_RIGHT) nx += spd;
-            if (!(tile_flags_at(nx + 4, entities[i].y + 8) & COLL_SOLID) &&
-                !(tile_flags_at(nx + 12, entities[i].y + 8) & COLL_SOLID)) {{
-                entities[i].x = nx;
-            }}
-            if (pad & RETRO_BTN_UP) ny -= spd;
-            if (pad & RETRO_BTN_DOWN) ny += spd;
-            if (!(tile_flags_at(entities[i].x + 4, ny + 8) & COLL_SOLID) &&
-                !(tile_flags_at(entities[i].x + 12, ny + 8) & COLL_SOLID)) {{
-                entities[i].y = ny;
-            }}
+            step_topdown(&entities[i], def, (pad & RETRO_BTN_LEFT) != 0, (pad & RETRO_BTN_RIGHT) != 0, (pad & RETRO_BTN_UP) != 0, (pad & RETRO_BTN_DOWN) != 0);
         }}
 #if !RETRO_HAS_RPG
         if (IS_ENEMY(entities[i].def)) step_enemy(&entities[i], def);
@@ -690,6 +677,10 @@ static void step_gameplay(u16 pad, u16 pressed) {{
         def = &RETRO_ACTOR_DEFS[entities[i].def];
         sx = (s16)(entities[i].x + ((s16)room_off_x << 3));
         sy = (s16)(entities[i].y + ((s16)room_off_y << 3));
+#if RETRO_HAS_RPG
+        /* 16x16 characters stand on their 8x8 map tile, as on the other consoles. */
+        if (def->is_16x16) {{ sx -= 4; sy -= 8; }}
+#endif
         draw_sprite_entry(sx, sy, def->sprite_tile, 0, def->is_16x16);
     }}
     retro_snes_oam_end();
@@ -773,6 +764,7 @@ int main(void) {{
         coll_hazard = COLL_HAZARD,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
+        topdown_step = crate::apps::retro::platformer::topdown_step_c("u8", "s16"),
         platformer_step = crate::apps::retro::platformer::platformer_step_c("u8", "s8", "s16"),
         enemy_step = crate::apps::retro::platformer::enemy_step_c("u8", "s16"),
         apply_rules = crate::apps::retro::platformer::apply_rules_c(&rules, "u8", "s16"),

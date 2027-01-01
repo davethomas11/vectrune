@@ -1256,20 +1256,24 @@ static void rpg_set_bmsg_val(const char *w, const char *v, uint16_t n) {{
 }}
 
 static void rpg_update_battle_oam(void) {{
-    uint8_t p, slot = 0;
+    uint8_t p, slot = 0, n = 0;
     uint8_t ox = (uint8_t)((RETRO_SCR_W - 20u) << 2);
-    uint8_t oy = (uint8_t)((RETRO_SCR_H - 18u) << 2);
+    /* Everyone stands on the ground just above the message box. */
+    uint8_t ground = (uint8_t)(((RETRO_SCR_H - 9u) << 3) - 10u);
     const RetroRpgEnemy *en = &RETRO_RPG_ENEMIES[rpg_battle_enemy];
+    for (p = 0; p < RETRO_RPG_PARTY_COUNT && p < 4; ++p) {{
+        if (rpg_party_mask & (uint8_t)(1u << p)) ++n;
+    }}
     retro_gb_oam_begin();
     if (rpg_enemy_hp > 0 && !(rpg_hit_flash & 1)) {{
         uint8_t ex = (uint8_t)(ox + 28 + ((rpg_hit_flash & 2) ? 4 : 0));
-        draw_actor_sprite(ex, (uint8_t)(oy + 40), en->sprite_tile, en->pal_slot, en->is_16x16);
+        draw_actor_sprite(ex, ground, en->sprite_tile, en->pal_slot, en->is_16x16);
     }}
     for (p = 0; p < RETRO_RPG_PARTY_COUNT && p < 4; ++p) {{
         if (!(rpg_party_mask & (uint8_t)(1u << p))) continue;
         if (rpg_p_hp[p] > 0) {{
             uint8_t px = (uint8_t)(ox + ((rpg_active_p == (int8_t)p) ? 116 : 132));
-            uint8_t py = (uint8_t)(oy + 24 + slot * 14);
+            uint8_t py = (uint8_t)(ground - (uint8_t)(n - 1 - slot) * 14);
             draw_actor_sprite(px, py, RETRO_RPG_PARTY[p].sprite_tile, RETRO_RPG_PARTY[p].pal_slot, RETRO_RPG_PARTY[p].is_16x16);
         }}
         ++slot;
@@ -1443,6 +1447,7 @@ static void step_rpg_battle(uint8_t pressed) {{
 }}
 #endif
 
+{topdown_step}
 {enemy_step}
 static void load_room(uint8_t room_id) {{
     uint8_t i, count;
@@ -1534,28 +1539,7 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             }}
             update_camera_for(entities[i].x, entities[i].y, 0);
         }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
-            uint8_t moved = 0, bw = def->hitbox_w ? def->hitbox_w : 8, bh = def->hitbox_h ? def->hitbox_h : 8;
-            uint8_t spd = def->speed ? def->speed : 1;
-            if ((pad & J_LEFT) && entities[i].x >= spd) {{
-                uint16_t c = entities[i].x - spd;
-                if (!(tile_flags_at(c + 1, entities[i].y + 1) & COLL_SOLID) &&
-                    !(tile_flags_at(c + 1, entities[i].y + bh - 2) & COLL_SOLID)) {{ entities[i].x = c; moved = 1; }}
-            }}
-            if ((pad & J_RIGHT) && entities[i].x + bw + spd <= max_px) {{
-                uint16_t c = entities[i].x + spd;
-                if (!(tile_flags_at(c + bw - 2, entities[i].y + 1) & COLL_SOLID) &&
-                    !(tile_flags_at(c + bw - 2, entities[i].y + bh - 2) & COLL_SOLID)) {{ entities[i].x = c; moved = 1; }}
-            }}
-            if ((pad & J_UP) && entities[i].y >= spd) {{
-                uint16_t c = entities[i].y - spd;
-                if (!(tile_flags_at(entities[i].x + 1, c + 1) & COLL_SOLID) &&
-                    !(tile_flags_at(entities[i].x + bw - 2, c + 1) & COLL_SOLID)) {{ entities[i].y = c; moved = 1; }}
-            }}
-            if ((pad & J_DOWN) && entities[i].y + bh + spd <= max_py) {{
-                uint16_t c = entities[i].y + spd;
-                if (!(tile_flags_at(entities[i].x + 1, c + bh - 2) & COLL_SOLID) &&
-                    !(tile_flags_at(entities[i].x + bw - 2, c + bh - 2) & COLL_SOLID)) {{ entities[i].y = c; moved = 1; }}
-            }}
+            uint8_t moved = step_topdown(&entities[i], def, pad & J_LEFT, pad & J_RIGHT, pad & J_UP, pad & J_DOWN);
             if (moved) {{
                 update_camera_for(entities[i].x, entities[i].y, 0);
             }}
@@ -1783,6 +1767,7 @@ void main(void) {{
         rules_hazard = rules.hazard,
         rules_stomp = rules.stomp,
         rules_touch = rules.touch,
+        topdown_step = crate::apps::retro::platformer::topdown_step_c("uint8_t", "int16_t"),
         enemy_step = crate::apps::retro::platformer::enemy_step_c("uint8_t", "int16_t"),
     );
 

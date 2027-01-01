@@ -348,6 +348,10 @@ static void select_music(s8 idx) {{
 static void draw_actor_sprite(s16 sx, s16 sy, u8 stile, u8 pal, u8 is16) {{
     u16 base = (u16)(RETRO_GEN_SPR_TILE_BASE + stile);
     u8 p = (pal == 0) ? PAL1 : PAL1;
+#if RETRO_HAS_RPG
+    /* 16x16 characters stand on their 8x8 map tile, as on the other consoles. */
+    if (is16) {{ sx -= 4; sy -= 8; }}
+#endif
     if (sx < -16 || sx >= 320 || sy < -16 || sy >= 224) return;
     if (is16) {{
         retro_gen_oam_sprite(sx, sy, base, p);
@@ -424,6 +428,7 @@ static u8 tile_flags_at(s16 px, s16 py) {{
 }}
 
 {platformer_step}
+{topdown_step}
 static void center_camera(s16 px, s16 py) {{
     u8 ptx = (u8)(px >> 3), pty = (u8)(py >> 3);
     pad_x = (room_w < 40) ? (u8)((40 - room_w) >> 1) : 0;
@@ -576,26 +581,10 @@ static void step_gameplay(u16 pad, u16 pressed) {{
         if (!entities[i].active) continue;
         def = &RETRO_ACTOR_DEFS[entities[i].def];
         if (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER) {{
-            s16 nx = entities[i].x, ny = entities[i].y;
-            u8 spd = def->speed ? def->speed : 2;
             if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
                 step_platformer(&entities[i], def, (pad & RETRO_BTN_LEFT) != 0, (pad & RETRO_BTN_RIGHT) != 0, (pressed & RETRO_BTN_A) != 0);
-                nx = entities[i].x; ny = entities[i].y;
             }} else {{
-                if (pad & RETRO_BTN_LEFT)  nx -= spd;
-                if (pad & RETRO_BTN_RIGHT) nx += spd;
-                if (pad & RETRO_BTN_UP)    ny -= spd;
-                if (pad & RETRO_BTN_DOWN)  ny += spd;
-            }}
-            if (nx != entities[i].x &&
-                !(tile_flags_at(nx + 2, entities[i].y + 2) & COLL_SOLID) &&
-                !(tile_flags_at(nx + def->hitbox_w - 2, entities[i].y + def->hitbox_h - 2) & COLL_SOLID)) {{
-                entities[i].x = nx;
-            }}
-            if (ny != entities[i].y &&
-                !(tile_flags_at(entities[i].x + 2, ny + 2) & COLL_SOLID) &&
-                !(tile_flags_at(entities[i].x + def->hitbox_w - 2, ny + def->hitbox_h - 2) & COLL_SOLID)) {{
-                entities[i].y = ny;
+                step_topdown(&entities[i], def, (pad & RETRO_BTN_LEFT) != 0, (pad & RETRO_BTN_RIGHT) != 0, (pad & RETRO_BTN_UP) != 0, (pad & RETRO_BTN_DOWN) != 0);
             }}
             if (i == 0) {{
                 u8 ocx = cam_x, ocy = cam_y;
@@ -674,6 +663,7 @@ int main(bool hard) {{
         coll_hazard = COLL_HAZARD,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
+        topdown_step = crate::apps::retro::platformer::topdown_step_c("u8", "s16"),
         platformer_step = crate::apps::retro::platformer::platformer_step_c("u8", "s8", "s16"),
         enemy_step = crate::apps::retro::platformer::enemy_step_c("u8", "s16"),
         apply_rules = crate::apps::retro::platformer::apply_rules_c(&rules, "u8", "s16"),

@@ -68,6 +68,51 @@ static void step_platformer(Entity *e, const RetroActorDef *def, U8 left, U8 rig
     .replace("S16", s16_ty)
 }
 
+/// Emit `step_topdown()`: eight-way walking against solid tiles, with the same corner assist as
+/// the web preview and NES. Walking straight into the edge of an opening slides the player into
+/// line with it. Returns 1 if the player moved. `tile_flags_at()` must report `COLL_SOLID`
+/// outside the room.
+pub fn topdown_step_c(u8_ty: &str, s16_ty: &str) -> String {
+    r#"static U8 td_clear(const RetroActorDef *def, S16 x, S16 y) {
+    S16 r = x + (def->hitbox_w ? def->hitbox_w : 8) - 2;
+    S16 b = y + (def->hitbox_h ? def->hitbox_h : 8) - 2;
+    return ((tile_flags_at(x + 1, y + 1) | tile_flags_at(r, y + 1) |
+             tile_flags_at(x + 1, b) | tile_flags_at(r, b)) & COLL_SOLID) ? 0 : 1;
+}
+
+static U8 step_topdown(Entity *e, const RetroActorDef *def, U8 left, U8 right, U8 up, U8 down) {
+    S16 spd = def->speed ? def->speed : 1;
+    S16 x = e->x, y = e->y, dx = 0, dy = 0, off, step;
+    U8 k, moved = 0;
+    if (left) dx = 0 - spd; else if (right) dx = spd;
+    if (up) dy = 0 - spd; else if (down) dy = spd;
+    if (dx != 0 && td_clear(def, x + dx, y)) { x += dx; moved = 1; }
+    if (dy != 0 && td_clear(def, x, y + dy)) { y += dy; moved = 1; }
+    if (!moved && (dx == 0) != (dy == 0)) {
+        for (k = 2; k < 14; ++k) {
+            off = k >> 1;
+            step = (off > spd) ? spd : off;
+            if (k & 1) { off = 0 - off; step = 0 - step; }
+            if (dx != 0) {
+                if (!td_clear(def, x + dx, y + off) || !td_clear(def, x, y + step)) continue;
+                y += step;
+            } else {
+                if (!td_clear(def, x + off, y + dy) || !td_clear(def, x + step, y)) continue;
+                x += step;
+            }
+            moved = 1;
+            break;
+        }
+    }
+    e->x = x;
+    e->y = y;
+    return moved;
+}
+"#
+    .replace("U8", u8_ty)
+    .replace("S16", s16_ty)
+}
+
 /// `@Rule` blocks as C, split by what triggers them.
 pub struct RulesC {
     pub stomp: String,

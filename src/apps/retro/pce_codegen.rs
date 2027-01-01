@@ -375,6 +375,10 @@ static void draw_hline(uint8_t y, char ch) {{
 }}
 
 static void draw_actor_sprite(int16_t sx, int16_t sy, uint8_t tile, uint8_t pal, uint8_t is16) {{
+#if RETRO_HAS_RPG
+    /* 16x16 characters stand on their 8x8 map tile, as on the other consoles. */
+    if (is16) {{ sx -= 4; sy -= 8; }}
+#endif
     if (sx < -16 || sx >= 256 || sy < 0 || sy >= 224) return;
     if (is16) {{
         retro_pce_oam_sprite((uint8_t)sx, (uint8_t)sy, tile, pal);
@@ -709,6 +713,7 @@ static void load_victory(void) {{
     retro_pce_text(8, 15, "PRESS RUN TO PLAY");
 }}
 
+{topdown_step}
 {enemy_step}
 {apply_rules}
 static void load_room(uint8_t rid) {{
@@ -789,19 +794,11 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             if (pad & RETRO_BTN_LEFT)  nx -= spd;
             if (pad & RETRO_BTN_RIGHT) nx += spd;
             if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
-                if (pad & RETRO_BTN_UP)    ny -= spd;
-                if (pad & RETRO_BTN_DOWN)  ny += spd;
-            }}
-            if (nx != entities[i].x) {{
+                step_topdown(&entities[i], def, (pad & RETRO_BTN_LEFT) != 0, (pad & RETRO_BTN_RIGHT) != 0, (pad & RETRO_BTN_UP) != 0, (pad & RETRO_BTN_DOWN) != 0);
+            }} else if (nx != entities[i].x) {{
                 if (!(tile_flags_at(nx + 2, entities[i].y + 2) & COLL_SOLID) &&
                     !(tile_flags_at(nx + def->hitbox_w - 2, entities[i].y + def->hitbox_h - 2) & COLL_SOLID)) {{
                     entities[i].x = nx;
-                }}
-            }}
-            if (ny != entities[i].y) {{
-                if (!(tile_flags_at(entities[i].x + 2, ny + 2) & COLL_SOLID) &&
-                    !(tile_flags_at(entities[i].x + def->hitbox_w - 2, ny + def->hitbox_h - 2) & COLL_SOLID)) {{
-                    entities[i].y = ny;
                 }}
             }}
             if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
@@ -1025,6 +1022,7 @@ int main(void) {{
         coll_hazard = COLL_HAZARD,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
+        topdown_step = crate::apps::retro::platformer::topdown_step_c("uint8_t", "int16_t"),
         enemy_step = crate::apps::retro::platformer::enemy_step_c("uint8_t", "int16_t"),
         apply_rules = crate::apps::retro::platformer::apply_rules_c(&rules, "uint8_t", "int16_t"),
     );

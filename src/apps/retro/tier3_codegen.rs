@@ -683,6 +683,7 @@ static void draw_cutscene_frame(void) {{
 }}
 
 {platformer_step}
+{topdown_step}
 static uint8_t player_start_hp(void) {{
     uint8_t k;
     for (k = 0; k < RETRO_ACTOR_DEF_COUNT; ++k) {{
@@ -795,21 +796,7 @@ static void step_gameplay(uint16_t keys, uint16_t pressed) {{
             step_platformer(&entities[i], def, (keys & KEY_LEFT) != 0, (keys & KEY_RIGHT) != 0, (pressed & KEY_A) != 0);
             if (center_camera(entities[i].x, entities[i].y)) draw_room();
         }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
-            int16_t nx = entities[i].x;
-            int16_t ny = entities[i].y;
-            uint8_t spd = def->speed ? def->speed : 1;
-            if (keys & KEY_LEFT) nx -= spd;
-            if (keys & KEY_RIGHT) nx += spd;
-            if (!(tile_flags_at(nx + 4, entities[i].y + 8) & COLL_SOLID) &&
-                !(tile_flags_at(nx + 12, entities[i].y + 8) & COLL_SOLID)) {{
-                entities[i].x = nx;
-            }}
-            if (keys & KEY_UP) ny -= spd;
-            if (keys & KEY_DOWN) ny += spd;
-            if (!(tile_flags_at(entities[i].x + 4, ny + 8) & COLL_SOLID) &&
-                !(tile_flags_at(entities[i].x + 12, ny + 8) & COLL_SOLID)) {{
-                entities[i].y = ny;
-            }}
+            step_topdown(&entities[i], def, (keys & KEY_LEFT) != 0, (keys & KEY_RIGHT) != 0, (keys & KEY_UP) != 0, (keys & KEY_DOWN) != 0);
             if (center_camera(entities[i].x, entities[i].y)) draw_room();
         }}
 #if !RETRO_HAS_RPG
@@ -835,6 +822,10 @@ static void step_gameplay(uint16_t keys, uint16_t pressed) {{
         const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[i].def];
         int16_t sx = (int16_t)(entities[i].x + (((int16_t)room_off_x - cam_x) << 3));
         int16_t sy = (int16_t)(entities[i].y + (((int16_t)room_off_y - cam_y) << 3));
+#if RETRO_HAS_RPG
+        /* 16x16 characters stand on their 8x8 map tile, as on the other consoles. */
+        if (def->is_16x16) {{ sx -= 4; sy -= 8; }}
+#endif
         draw_sprite_entry(sx, sy, def->sprite_tile, def->is_16x16);
     }}
     oam_end();
@@ -904,6 +895,7 @@ int main(void) {{
                     coll_hazard = COLL_HAZARD,
                     behav_plat = BEHAV_PLATFORMER_PLAYER,
                     behav_top = BEHAV_TOPDOWN_PLAYER,
+                    topdown_step = crate::apps::retro::platformer::topdown_step_c("uint8_t", "int16_t"),
                     platformer_step = crate::apps::retro::platformer::platformer_step_c("uint8_t", "int8_t", "int16_t"),
                     enemy_step = crate::apps::retro::platformer::enemy_step_c("uint8_t", "int16_t"),
                     apply_rules = crate::apps::retro::platformer::apply_rules_c(&rules, "uint8_t", "int16_t"),
