@@ -90,6 +90,19 @@ function rpgCanEquip(m, it) {
   return it.jobs.includes(m.job) || (it.kind === "accessory" && m.subJob && it.jobs.includes(m.subJob));
 }
 
+// Everything owned for one gear slot: wearable gear first, then gear another job could use, then (UNEQUIP).
+function rpgGearChoices(m, slot) {
+  const owned = rpg.items.filter(it => it.qty > 0 && it.kind === slot);
+  const choices = owned.filter(it => rpgCanEquip(m, it)).map(it => ({ item: it, usable: true }));
+  for (const it of owned) if (!rpgCanEquip(m, it)) choices.push({ item: it, usable: false });
+  if (m && m.gear && m.gear[slot]) choices.push({ item: null, usable: true });
+  return choices;
+}
+
+function rpgGearJobNames(it) {
+  return (it.jobs || []).map(jid => rpgGetJob(jid)?.name || jid);
+}
+
 function rpgGearBonuses(m) {
   const b = { hp: 0, mp: 0, atk: 0, def: 0, spd: 0 };
   if (!m || !m.gear) return b;
@@ -478,6 +491,57 @@ function rpgStartBattle(encId) {
   rpgPlayBeep(220, 0.12, "sawtooth", 0.08);
 }
 
+function rpgBattleGround(vw, vh) {
+  const boxH = vh <= 165 ? 46 : 54;
+  const boxY = vh - boxH - 3;
+  return { boxH, boxY, horizon: Math.floor(boxY * 0.44) };
+}
+
+function rpgBattleSpriteBox(spriteName, isEnemy, boss, compact) {
+  const ovs = RETRO_GAME.spriteOverrides || {};
+  const is16 = !!activeChipset.is16Bit;
+  const ov = (isEnemy && is16 ? ovs[spriteName + "/battle16"] : null)
+    || ovs[spriteName + "/" + activeChipset.id]
+    || (is16 ? ovs[spriteName + "/16bit"] : null)
+    || ovs[spriteName];
+  let w = ov ? ov.w : 8, h = ov ? ov.h : 8;
+  let scale = compact ? 1.5 : 2;
+  if (isEnemy) {
+    if (w >= 32) scale = compact ? 1.0 : (boss ? 1.55 : 1.25);
+    else if (w >= 24) scale = compact ? 1.0 : (boss ? 1.75 : 1.45);
+    else if (w >= 16) scale = compact ? 1.0 : (boss && is16 ? 2.0 : (is16 ? 1.5 : 1.25));
+  } else if (w >= 16) {
+    scale = compact ? 1.0 : (is16 ? 1.5 : 1.25);
+  } else {
+    w = 8; h = 8;
+  }
+  return { scale, w: Math.ceil(w * scale), h: Math.ceil(h * scale) };
+}
+
+// Both sides stand on the ground between the horizon and the command box, back row first,
+// each row stepping toward its own screen edge. x/y is the sprite's top-left; feet is the ground line.
+function rpgBattleLayout(vw, vh) {
+  const b = rpg.battle;
+  const compact = vw < 210;
+  const { boxY, horizon } = rpgBattleGround(vw, vh);
+  const back = horizon + Math.floor((boxY - horizon) * 0.3), front = boxY - 5;
+  const rowFeet = (idx, count) => count < 2
+    ? Math.round(back + (front - back) * 0.7)
+    : Math.round(back + (front - back) * idx / (count - 1));
+  const stagger = compact ? 4 : 7;
+  const enemies = b.enemies.map((e, idx) => {
+    const box = rpgBattleSpriteBox(e.spriteName, true, e.boss, compact);
+    const feet = Math.max(rowFeet(idx, b.enemies.length), box.h + 22); // tall bosses stay below the log bar
+    return { ...box, feet, x: Math.floor(vw * 0.05) + (b.enemies.length - 1 - idx) * stagger, y: feet - box.h };
+  });
+  const allies = b.allies.map((a, idx) => {
+    const box = rpgBattleSpriteBox(a.member.spriteName, false, false, compact);
+    const feet = rowFeet(idx, b.allies.length);
+    return { ...box, feet, x: Math.floor(vw * (compact ? 0.7 : 0.74)) + idx * stagger, y: feet - box.h };
+  });
+  return { enemies, allies };
+}
+
 function rpgBattlePopup(x, y, text, color) {
   if (!rpg.battle) return;
   rpg.battle.popups.push({ x, y, text: String(text), color: color || "#ffffff", life: 42 });
@@ -515,8 +579,10 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
   const aliveEnemies = b.enemies.filter(e => e.hp > 0);
   const aliveAllies = b.allies.filter(a => a.member.hp > 0);
   const vw = activeChipset.width, vh = activeChipset.height;
-  const enemyPos = (e) => ({ x: Math.floor(vw * 0.22), y: Math.floor(vh * 0.24) + e.uid * 26 });
-  const allyPos = (a) => ({ x: Math.floor(vw * 0.72), y: Math.floor(vh * 0.20) + a.idx * 22 });
+  const layout = rpgBattleLayout(vw, vh);
+  const overhead = (p) => ({ x: p.x + Math.floor(p.w / 2), y: p.y + Math.floor(p.h * 0.4) });
+  const enemyPos = (e) => overhead(layout.enemies[e.uid]);
+  const allyPos = (a) => overhead(layout.allies[a.idx]);
 
   if (act.type === "fight") {
     const tgt = b.enemies[targetIdx] && b.enemies[targetIdx].hp > 0 ? b.enemies[targetIdx] : aliveEnemies[0];
@@ -641,7 +707,11 @@ function rpgEnemyAct(enemy) {
   if (!aliveAllies.length) return;
   enemy.atb = 0;
   enemy.lunge = 12;
-  const vw = activeChipset.width, vh = activeChipset.height;
+  const layout = rpgBattleLayout(activeChipset.width, activeChipset.height);
+  const hitPopup = (tgt, dmg) => {
+    const p = layout.allies[tgt.idx];
+    rpgBattlePopup(p.x + Math.floor(p.w / 2), p.y + Math.floor(p.h * 0.4), "-" + dmg, "#ff595e");
+  };
   let sk = null;
   if (enemy.skills.length && Math.random() < 0.38) {
     const sid = enemy.skills[Math.floor(Math.random() * enemy.skills.length)];
@@ -654,7 +724,7 @@ function rpgEnemyAct(enemy) {
       const dmg = Math.max(2, Math.floor((enemy.atk * 1.25 + sk.power * 0.45 - tst.def * 0.65) * 0.78));
       tgt.member.hp = Math.max(0, tgt.member.hp - dmg);
       tgt.flash = 14;
-      rpgBattlePopup(Math.floor(vw * 0.72), Math.floor(vh * 0.20) + tgt.idx * 22, "-" + dmg, "#ff595e");
+      hitPopup(tgt, dmg);
     }
     b.log = enemy.name + " BLASTS SQUAD WITH " + sk.name + "!";
     rpgPlayBeep(140, 0.12, "sawtooth", 0.075);
@@ -669,7 +739,7 @@ function rpgEnemyAct(enemy) {
     }
     tgt.member.hp = Math.max(0, tgt.member.hp - dmg);
     tgt.flash = 14;
-    rpgBattlePopup(Math.floor(vw * 0.72), Math.floor(vh * 0.20) + tgt.idx * 22, "-" + dmg, "#ff595e");
+    hitPopup(tgt, dmg);
     b.log = enemy.name + " " + moveName + " " + tgt.member.name + " (" + dmg + ")!";
     rpgPlayBeep(150, 0.09, "sawtooth", 0.07);
   }
@@ -1110,23 +1180,29 @@ function rpgTick(pressed) {
         if (pressed.a) { mm.gearSlotStep = 2; mm.cursor = 0; mm.scroll = 0; rpgPlayBeep(680, 0.05); }
       } else {
         const slName = slots[mm.gearSlot || 0];
-        const choices = [{ id: null, name: "(UNEQUIP)" }].concat(
-          rpg.items.filter(it => it.qty > 0 && it.kind === slName && rpgCanEquip(m, it))
-        );
-        if (mm.cursor >= choices.length) mm.cursor = choices.length - 1;
+        const choices = rpgGearChoices(m, slName);
+        if (mm.cursor >= choices.length) mm.cursor = Math.max(0, choices.length - 1);
+        if (!choices.length) {
+          if (pressed.a || pressed.b || pressed.start) { mm.gearSlotStep = 1; rpgPlayBeep(360, 0.04); }
+          return;
+        }
         if (pressed.up) { mm.cursor = (mm.cursor + choices.length - 1) % choices.length; rpgPlayBeep(500, 0.03); }
         if (pressed.down) { mm.cursor = (mm.cursor + 1) % choices.length; rpgPlayBeep(500, 0.03); }
         if (pressed.b) { mm.gearSlotStep = 1; rpgPlayBeep(360, 0.04); }
         if (pressed.a || pressed.start) {
-          const picked = choices[mm.cursor];
-          if (m && picked) {
+          const choice = choices[mm.cursor];
+          const picked = choice && choice.item;
+          if (choice && !choice.usable) {
+            rpgToast("NEEDS JOB: " + rpgGearJobNames(picked).slice(0, 2).join(" / "));
+            rpgPlayBeep(180, 0.08, "sawtooth", 0.06);
+          } else if (m && choice) {
             const prevId = m.gear && m.gear[slName];
             if (prevId) {
               const prevIt = rpgGetItem(prevId);
               if (prevIt) prevIt.qty = (prevIt.qty || 0) + 1;
             }
             if (!m.gear) m.gear = { weapon: null, armor: null, accessory: null };
-            if (picked.id) {
+            if (picked) {
               picked.qty--;
               m.gear[slName] = picked.id;
               rpgToast(m.name + " EQUIP: " + picked.name + "!");
@@ -1421,8 +1497,22 @@ function rpgTick(pressed) {
     }
     return true;
   };
+  // Corner assist: walking straight into the edge of an opening slides the player into line with it.
+  const nudge = (opens, clear) => {
+    for (let off = 1; off <= 6; off++) {
+      for (const sign of [-1, 1]) {
+        if (opens(sign * off) && clear(sign)) return sign * Math.min(off, pdef.speed);
+      }
+    }
+    return 0;
+  };
+  const startX = player.x, startY = player.y;
   if (dx !== 0 && canStand(player.x + dx, player.y)) player.x += dx;
   if (dy !== 0 && canStand(player.x, player.y + dy)) player.y += dy;
+  if (player.x === startX && player.y === startY) {
+    if (dy !== 0 && dx === 0) player.x += nudge(o => canStand(startX + o, startY + dy), g => canStand(startX + g, startY));
+    else if (dx !== 0 && dy === 0) player.y += nudge(o => canStand(startX + dx, startY + o), g => canStand(startX, startY + g));
+  }
 
   // Check warp / encounter / talkable actors
   let nearestTalk = null, bestDist = 18;
@@ -1434,7 +1524,7 @@ function rpgTick(pressed) {
     if (!hook) continue;
     const dist = Math.hypot((ent.x + 4) - (player.x + 4), (ent.y + 4) - (player.y + 4));
     if (hook.warpRoom != null) {
-      if (dist < 10) touchingAnyWarp = true;
+      if (dist < 8) touchingAnyWarp = true;
       if (dist < 7 && rpg.warpCooldown === 0 && !rpg.warpLatch) {
         rpgWarpTo(hook.warpRoom, hook.warpX, hook.warpY);
         return;
@@ -1891,8 +1981,8 @@ function rpgRenderBattle(cols, vw, vh) {
   const compact = vw < 210;
   const shortH = vh <= 165;
   const is16 = !!activeChipset.is16Bit;
-  const boxH = shortH ? 46 : 54;
-  const boxY = vh - boxH - 3;
+  const { boxH, boxY } = rpgBattleGround(vw, vh);
+  const layout = rpgBattleLayout(vw, vh);
   const curRoom = activeRoom(state.roomIdx);
   const rmeta = (curRoom && RETRO_GAME.rpg.roomMeta && RETRO_GAME.rpg.roomMeta[curRoom.name]) || null;
   const bgTheme = (rmeta && rmeta.battleBg) || "cyber";
@@ -1908,35 +1998,22 @@ function rpgRenderBattle(cols, vw, vh) {
   ctx.fillText(b.log.slice(0, maxLog), vw / 2, compact ? 12 : 14);
 
   // Enemies (left) — 16-bit FF4-caliber battle sprites (up to 32x32 bosses!), grounded shadows & aura!
-  const ovs = RETRO_GAME.spriteOverrides || {};
-  const sprScale = compact ? 1.5 : 2;
-  const eStep = shortH ? 22 : (is16 ? 38 : 28);
-  const eTop = logH + (shortH ? 6 : 12);
   b.enemies.forEach((e, idx) => {
     if (e.hp <= 0) return;
-    const ov = (is16 ? ovs[e.spriteName + "/battle16"] : null)
-      || ovs[e.spriteName + "/" + activeChipset.id]
-      || (is16 ? ovs[e.spriteName + "/16bit"] : null)
-      || ovs[e.spriteName];
-    const ow = ov ? ov.w : 8, oh = ov ? ov.h : 8;
-    let drawScale = sprScale;
-    if (ow >= 32) drawScale = compact ? 1.0 : (e.boss ? 1.55 : 1.25);
-    else if (ow >= 24) drawScale = compact ? 1.0 : (e.boss ? 1.75 : 1.45);
-    else if (ow >= 16) drawScale = compact ? 1.0 : (e.boss && is16 ? 2.0 : (is16 ? 1.5 : 1.25));
-    const drawW = Math.ceil(ow * drawScale);
-    const drawH = Math.ceil(oh * drawScale);
-    const ex = Math.floor(vw * 0.07) + (e.lunge > 0 ? 10 : 0);
-    const ey = eTop + idx * eStep + Math.floor(Math.sin(state.frame * 0.08 + idx) * (is16 ? 1.8 : 1.2));
+    const pos = layout.enemies[idx];
+    const drawScale = pos.scale, drawW = pos.w, drawH = pos.h;
+    const ex = pos.x + (e.lunge > 0 ? 10 : 0);
+    const ey = pos.y - Math.round((1 + Math.sin(state.frame * 0.08 + idx)) * (is16 ? 0.9 : 0.6));
     // Grounded contact shadow (16-bit depth polish!)
     ctx.fillStyle = is16 ? "rgba(0, 0, 0, 0.45)" : "rgba(0, 0, 0, 0.25)";
     ctx.beginPath();
-    ctx.ellipse(ex + drawW / 2, ey + drawH - 1, Math.max(6, drawW * 0.44), is16 ? 4 : 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex + drawW / 2, pos.feet - 1, Math.max(6, drawW * 0.44), is16 ? 4 : 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
     if (is16 && e.boss) {
       ctx.strokeStyle = "rgba(255, 77, 109, 0.42)";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.ellipse(ex + drawW / 2, ey + drawH - 1, drawW * 0.5, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex + drawW / 2, pos.feet - 1, drawW * 0.5, 5, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     if ((e.flash & 2) === 0) {
@@ -1946,7 +2023,14 @@ function rpgRenderBattle(cols, vw, vh) {
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(ex - 2, ey + drawH); ctx.lineTo(ex + drawW + 2, ey - 2); ctx.stroke();
     }
-    const lblX = ex + drawW + 6;
+  });
+
+  // Enemy names and health, drawn over every sprite so rows never hide them
+  b.enemies.forEach((e, idx) => {
+    if (e.hp <= 0) return;
+    const pos = layout.enemies[idx];
+    const ex = pos.x, ey = pos.y, drawH = pos.h;
+    const lblX = ex + pos.w + 6;
     ctx.fillStyle = "#edf2ff";
     ctx.font = compact ? "6px monospace" : "7px monospace";
     ctx.textAlign = "left";
@@ -1964,27 +2048,22 @@ function rpgRenderBattle(cols, vw, vh) {
   });
 
   // Party (right) — crisp 16-bit scaling, idle breath, contact shadow & ATB ready aura!
-  const aStep = shortH ? 16 : (is16 ? 25 : 23);
-  const aTop = logH + (shortH ? 6 : 12);
   b.allies.forEach((a, idx) => {
-    const ov = ovs[a.member.spriteName + "/" + activeChipset.id] || (is16 ? ovs[a.member.spriteName + "/16bit"] : null) || ovs[a.member.spriteName];
-    const is16Spr = !!(ov && ov.w >= 16);
-    const drawScale = is16Spr ? (compact ? 1.0 : (is16 ? 1.5 : 1.25)) : sprScale;
-    const drawW = Math.ceil((is16Spr ? ov.w : 8) * drawScale);
-    const drawH = Math.ceil((is16Spr ? ov.h : 8) * drawScale);
-    const ax = Math.floor(vw * (compact ? 0.78 : (is16 ? 0.76 : 0.78))) - (a.lunge > 0 ? 10 : 0) - (b.activeAlly === a ? 4 : 0);
-    const bob = (is16 && a.member.hp > 0) ? Math.floor(Math.sin(state.frame * 0.1 + idx * 1.4) * 1.0) : 0;
-    const ay = aTop + idx * aStep + bob;
+    const pos = layout.allies[idx];
+    const drawScale = pos.scale, drawW = pos.w, drawH = pos.h;
+    const ax = pos.x - (a.lunge > 0 ? 10 : 0) - (b.activeAlly === a ? 4 : 0);
+    const bob = (is16 && a.member.hp > 0) ? Math.round((1 + Math.sin(state.frame * 0.1 + idx * 1.4)) * 0.6) : 0;
+    const ay = pos.y - bob;
     const job = rpgGetJob(a.member.job);
     ctx.fillStyle = is16 ? "rgba(0, 0, 0, 0.42)" : "rgba(0, 0, 0, 0.25)";
     ctx.beginPath();
-    ctx.ellipse(ax + drawW / 2, ay + drawH - 1, Math.max(5, drawW * 0.42), is16 ? 3 : 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(ax + drawW / 2, pos.feet - 1, Math.max(5, drawW * 0.42), is16 ? 3 : 2, 0, 0, Math.PI * 2);
     ctx.fill();
     if (is16 && a.atb >= 100 && a.member.hp > 0) {
       ctx.strokeStyle = job ? job.accent : "#ffcd75";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.ellipse(ax + drawW / 2, ay + drawH - 1, drawW * 0.48, 3.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(ax + drawW / 2, pos.feet - 1, drawW * 0.48, 3.5, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     if (a.member.hp <= 0) ctx.globalAlpha = 0.35;
@@ -2211,7 +2290,13 @@ function rpgRenderMenu(cols, vw, vh) {
       slots.forEach((sl, i) => {
         const it = rpgGetItem(m.gear && m.gear[sl]);
         ctx.fillStyle = i === (mm.gearSlot || 0) ? "#ffcd75" : "#edf2ff";
-        ctx.fillText((i === (mm.gearSlot || 0) ? ">" : " ") + slotLabels[i] + ": " + (it ? it.name : "(EMPTY)"), 9, 54 + i * (lineH + 3));
+        const label = (i === (mm.gearSlot || 0) ? ">" : " ") + slotLabels[i] + ": " + (it ? it.name : "(EMPTY)");
+        ctx.fillText(label, 9, 54 + i * (lineH + 3));
+        const fits = rpgGearChoices(m, sl).filter(c => c.item && c.usable).length;
+        if (fits) {
+          ctx.fillStyle = "#4ae396";
+          ctx.fillText("+" + fits, 9 + ctx.measureText(label + " ").width, 54 + i * (lineH + 3));
+        }
       });
       const st = rpgEffStats(m);
       ctx.fillStyle = "#4ae396";
@@ -2219,9 +2304,11 @@ function rpgRenderMenu(cols, vw, vh) {
     } else {
       const m = activeM;
       const slName = slots[mm.gearSlot || 0];
-      const choices = [{ id: null, name: "(UNEQUIP)" }].concat(
-        rpg.items.filter(it => it.qty > 0 && it.kind === slName && rpgCanEquip(m, it))
-      );
+      const choices = rpgGearChoices(m, slName);
+      if (!choices.length) {
+        ctx.fillStyle = "#8ea0c4";
+        ctx.fillText("NOTHING IN THE BAG YET", 9, 54);
+      }
       ctx.fillStyle = "#ffcd75";
       ctx.fillText(m.name.slice(0, 6) + " " + slName.toUpperCase() + " [B]BK", 9, 40);
       const maxRows = compact ? 5 : 7;
@@ -2229,13 +2316,19 @@ function rpgRenderMenu(cols, vw, vh) {
       if (mm.cursor < scroll) scroll = mm.cursor;
       if (mm.cursor >= scroll + maxRows) scroll = mm.cursor - maxRows + 1;
       mm.scroll = scroll;
-      choices.slice(scroll, scroll + maxRows).forEach((it, idx) => {
+      choices.slice(scroll, scroll + maxRows).forEach((c, idx) => {
         const i = scroll + idx;
-        ctx.fillStyle = i === mm.cursor ? "#ffcd75" : "#edf2ff";
-        ctx.fillText((i === mm.cursor ? ">" : " ") + it.name.slice(0, compact ? 13 : 17) + (it.id ? (" x" + it.qty) : ""), 9, 52 + idx * lineH);
+        const text = c.item ? (c.item.name.slice(0, compact ? 13 : 17) + " x" + c.item.qty) : "(UNEQUIP)";
+        ctx.fillStyle = !c.usable ? "#64748b" : (i === mm.cursor ? "#ffcd75" : "#edf2ff");
+        ctx.fillText((i === mm.cursor ? ">" : " ") + text, 9, 52 + idx * lineH);
       });
-      const sel = choices[mm.cursor];
-      if (sel && sel.id) {
+      const choice = choices[mm.cursor];
+      const sel = choice && choice.item;
+      if (sel) {
+        if (!choice.usable) {
+          ctx.fillStyle = "#ff9248";
+          ctx.fillText(("NEEDS: " + rpgGearJobNames(sel).join(", ")).slice(0, compact ? 36 : 56), 9, vh - (compact ? 18 : 21));
+        }
         const parts = [];
         if (sel.atk) parts.push("AT+" + sel.atk);
         if (sel.def) parts.push("DF+" + sel.def);
@@ -2486,8 +2579,13 @@ function rpgRenderShop(cols, vw, vh) {
       const jTxt = (sel.jobs && sel.jobs.length)
         ? ("JOBS: " + sel.jobs.map(jid => (rpgGetJob(jid)?.name || jid).slice(0, 5)).join(","))
         : "JOBS: ALL";
+      const wearers = rpgRecruitedParty().filter(m => rpgCanEquip(m, sel)).map(m => m.name.slice(0, compact ? 4 : 7));
       ctx.fillStyle = "#73eff7";
-      ctx.fillText(jTxt.slice(0, compact ? 25 : 38), 9, vh - 9);
+      ctx.fillText(jTxt.slice(0, compact ? 38 : 56), 9, vh - 9);
+      ctx.fillStyle = wearers.length ? "#4ae396" : "#ff9248";
+      ctx.textAlign = "right";
+      ctx.fillText(wearers.length ? ("FITS " + (wearers.length > 2 ? wearers.length + " OF YOU" : wearers.join(","))) : "SWAP JOBS TO WEAR", vw - 9, vh - (compact ? 17 : 20));
+      ctx.textAlign = "left";
     }
   }
 }
