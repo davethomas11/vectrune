@@ -372,7 +372,17 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
-    crate::apps::retro::rpg_core::emit_tables(&mut hdr, &ir);
+    // A LoROM bank holds 32 KB, so dialog text gets a file, and with it a bank, of its own.
+    let mut text = Vec::new();
+    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, &mut text, None, false);
+    if !text.is_empty() {
+        ensure!(text.len() <= 0x7F00, "SNES dialog text needs {} bytes, and 32512 fit", text.len());
+        let _ = writeln!(hdr, "extern const u8 RPG_TEXT[{}];\n#define RPG_LINE(n) ((const char *)&RPG_TEXT[RPG_LINE_AT[n]])", text.len());
+        let mut text_c = format!("#include <snes.h>\nconst u8 RPG_TEXT[{}] = {{", text.len());
+        write_u8_array(&mut text_c, &text);
+        text_c.push_str("};\n");
+        fs::write(dir.join("rpg_text.c"), text_c).context("writing SNES rpg_text.c")?;
+    }
     let max_tiles = ir.rooms.iter().map(|r| r.full_w as usize * r.full_h as usize).max().unwrap_or(0).max(360);
     let _ = writeln!(hdr, "#define RETRO_ROOM_TILES_MAX {max_tiles}");
     hdr.push_str("#endif /* VECTRUNE_SNES_GAME_DATA_H */\n");

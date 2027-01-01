@@ -144,6 +144,7 @@ const RPG_BANK_HOME: u8 = 3;
 const RPG_BANK_FIGHT: u8 = 4;
 const RPG_BANK_MENUS: u8 = 5;
 const RPG_BANK_TEXT: u8 = 6;
+const RPG_BANK_TEXT_2: u8 = 7;
 
 /// The C prototype or `extern` line for a definition that starts with `static ` in `rpg_core.c`.
 fn extern_decl(def: &str) -> String {
@@ -169,7 +170,8 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
 
     let mut tables = String::new();
     let mut text = Vec::new();
-    rpg_core::emit_tables_far(&mut tables, ir, &mut text, Some((cols - 2, 5)));
+    rpg_core::emit_tables_far(&mut tables, ir, &mut text, Some((cols - 2, 5)), true);
+    ensure!(text.len() <= 2 * rpg_core::TEXT_BANK, "Dialog text needs {} bytes, and 32768 fit", text.len());
 
     let mut hdr = format!(
         "#ifndef VECTRUNE_RPG_DATA_H\n#define VECTRUNE_RPG_DATA_H\n#include <stdint.h>\n\
@@ -187,8 +189,7 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
          #define RPG_BANK_HOME() RPG_BANK({RPG_BANK_HOME})\n\
          #define RPG_BANK_FIGHT() RPG_BANK({RPG_BANK_FIGHT})\n\
          #define RPG_BANK_MENUS() RPG_BANK({RPG_BANK_MENUS})\n\
-         #define RPG_BANK_TEXT() RPG_BANK({RPG_BANK_TEXT})\n\
-         extern const uint8_t RPG_TEXT[];\n"
+         extern const uint8_t RPG_TEXT_{RPG_BANK_TEXT}[], RPG_TEXT_{RPG_BANK_TEXT_2}[];\n"
     );
     hdr.push_str(RPG_BACKEND_H);
 
@@ -200,7 +201,7 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
         if let Some(def) = line.strip_prefix("static const ").filter(|d| d.contains('=')) {
             let decl = def.split('=').next().unwrap_or(def).trim();
             part = match decl.split('[').next().and_then(|d| d.split_whitespace().last()).unwrap_or("") {
-                "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RETRO_RPG_OPENING" => 1,
+                "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RETRO_RPG_OPENING" => 1,
                 "RPG_ENCS" | "RPG_FOES" => 2,
                 "RPG_SHOPS" => 3,
                 _ => 0,
@@ -248,10 +249,14 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
         let src = format!("#pragma bank {bank}\n#include <gbdk/platform.h>\n#include \"rpg_data.h\"\n\n{}", parts[i + 1]);
         fs::write(dir.join(name), src).with_context(|| format!("writing {name}"))?;
     }
-    let mut text_c = format!("#pragma bank {RPG_BANK_TEXT}\n#include <stdint.h>\nconst uint8_t RPG_TEXT[{}] = {{", text.len());
-    write_u8_array(&mut text_c, &text);
-    text_c.push_str("};\n");
-    fs::write(dir.join("rpg_text.c"), text_c).context("writing rpg_text.c")?;
+    let (first, second) = text.split_at(text.len().min(rpg_core::TEXT_BANK));
+    for (name, bank, part) in [("rpg_text.c", RPG_BANK_TEXT, first), ("rpg_text2.c", RPG_BANK_TEXT_2, second)] {
+        let part = if part.is_empty() { &[0] } else { part };
+        let mut text_c = format!("#pragma bank {bank}\n#include <stdint.h>\nconst uint8_t RPG_TEXT_{bank}[{}] = {{", part.len());
+        write_u8_array(&mut text_c, part);
+        text_c.push_str("};\n");
+        fs::write(dir.join(name), text_c).with_context(|| format!("writing {name}"))?;
+    }
     Ok(std::mem::take(&mut parts[0]))
 }
 
@@ -1270,12 +1275,13 @@ void rpgb_oam_end(void) {{ retro_gb_oam_end(); }}
 void rpgb_beep(void) {{ retro_gb_sfx(0); }}
 void rpgb_redraw(void) {{ draw_viewport(); draw_hud(); }}
 int16_t rpgb_screen_y(int16_t y) {{ return (int16_t)(y - ((int16_t)cam_y << 3) + ((int16_t)pad_y << 3)); }}
-/* Dialog text sits in its own bank, so a line is copied before it is drawn. */
+/* Dialog text fills banks 6 and 7, so a line is copied before it is drawn. */
 const char *rpgb_line(uint16_t n) {{
     static char line[RPG_LINE_SIZE];
-    const uint8_t *src = &RPG_TEXT[RPG_LINE_AT[n]];
+    uint16_t at = RPG_LINE_AT[n];
+    const uint8_t *src = &RPG_TEXT_6[at];
     uint8_t i;
-    RPG_BANK_TEXT();
+    if (at & 0x4000) {{ src = &RPG_TEXT_7[at & 0x3FFF]; RPG_BANK(7); }} else RPG_BANK(6);
     for (i = 0; i < RPG_LINE_SIZE - 1 && src[i]; ++i) line[i] = (char)src[i];
     line[i] = 0;
     RPG_BANK_HOME();
@@ -1595,7 +1601,7 @@ pub fn build_gbdk_rom(
     // Banked code runs at 0x8000, so the first 32 KB stay mapped.
     let slot2_banks = |cmd: &mut Command| {
         if has_rpg {
-            for bank in RPG_BANK_HOME..=RPG_BANK_TEXT {
+            for bank in RPG_BANK_HOME..=RPG_BANK_TEXT_2 {
                 cmd.arg(format!("-Wl-b_CODE_{bank}=0x{bank}8000"));
             }
         }
@@ -1627,7 +1633,7 @@ pub fn build_gbdk_rom(
             .arg(work_dir.join("data_bank1.c"));
     }
     cmd.arg(&main_c).arg(work_dir.join("tiles_data.c"));
-    for name in ["rpg_home.c", "rpg_fight.c", "rpg_menus.c", "rpg_text.c"] {
+    for name in ["rpg_home.c", "rpg_fight.c", "rpg_menus.c", "rpg_text.c", "rpg_text2.c"] {
         let path = work_dir.join(name);
         if has_rpg && path.is_file() {
             cmd.arg(path);

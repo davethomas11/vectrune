@@ -15,6 +15,10 @@ const NONE_U8: usize = 255;
 const SKILL_SLOTS: usize = 4;
 const FOE_SLOTS: usize = 4;
 const SHOP_SLOTS: usize = 12;
+/// One switched ROM bank of dialog text, and the part of it lines may use: NES banks end in a
+/// reset stub.
+pub const TEXT_BANK: usize = 0x4000;
+pub const TEXT_BANK_USED: usize = 0x3FF0;
 
 /// Console fonts hold ASCII 0x20..=0x5F, so text is upper-cased and anything else is blanked.
 fn text(s: &str) -> String {
@@ -81,7 +85,7 @@ fn index<'a>(ids: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
 
 /// Emit all RPG tables for [`core_c`], plus the opening cutscene table.
 pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
-    emit(out, game, None, None);
+    emit(out, game, None, None, false);
 }
 
 /// Like [`emit_tables`], but dialog text goes to `far` as NUL-terminated ASCII instead of the
@@ -89,9 +93,15 @@ pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
 /// (offsets into `far`) and `RPG_LINE_SIZE`, and the backend defines `RPG_LINE(n)`.
 ///
 /// `page` is the dialog box in (columns, rows) on a small screen: a line too long for it is
-/// split at a word and continues in the next box.
-pub fn emit_tables_far(out: &mut String, game: &NesCompiledGame, far: &mut Vec<u8>, page: Option<(usize, usize)>) {
-    emit(out, game, Some(far), page);
+/// split at a word and continues in the next box. With `banked`, no line crosses a [`TEXT_BANK`].
+pub fn emit_tables_far(
+    out: &mut String,
+    game: &NesCompiledGame,
+    far: &mut Vec<u8>,
+    page: Option<(usize, usize)>,
+    banked: bool,
+) {
+    emit(out, game, Some(far), page, banked);
 }
 
 /// Split `line` into pieces that each word-wrap into `rows` rows of `cols` characters, after a
@@ -125,7 +135,7 @@ fn pages(line: &str, cols: usize, rows: usize) -> Vec<String> {
     out
 }
 
-fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, page: Option<(usize, usize)>) {
+fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, page: Option<(usize, usize)>, banked: bool) {
     let Some(ref rpg) = game.rpg else {
         out.push_str("#define RETRO_HAS_RPG 0\n\n");
         return;
@@ -210,9 +220,10 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
     }
     out.push_str("    { \"HERO\", { 40, 10, 8, 5, 6 }, 1, 1, 0, 255, 1, 0, 0, \"HITS\" }\n};\n");
 
+    let disk_ix = index(rpg.adventures.keys().map(String::as_str));
     let _ = writeln!(out, "#define RPG_ITEM_N {}", rpg.items.len());
     let _ = writeln!(out, "#define RPG_LIST_MAX {}", rpg.items.len().max(rpg.jobs.len()) + 2);
-    out.push_str("typedef struct { const char *name; uint8_t kind; uint8_t qty; uint16_t power; uint16_t price; int8_t st[5]; uint16_t jobs; } RpgItemDef;\n");
+    out.push_str("typedef struct { const char *name; uint8_t kind; uint8_t qty; uint16_t power; uint16_t price; int8_t st[5]; uint16_t jobs; uint8_t disk; } RpgItemDef;\n");
     let _ = writeln!(out, "static const RpgItemDef RPG_ITEMS[{}] = {{", rpg.items.len() + 1);
     for it in &rpg.items {
         // No job list, or a job past the 16-bit mask, means anyone can wear it.
@@ -220,12 +231,13 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
         let mask = if mask == 0 || mask > 0xFFFF { 0xFFFF } else { mask };
         let _ = writeln!(
             out,
-            "    {{ \"{}\", {}, {}, {}, {}, {{ {}, {}, {}, {}, {} }}, 0x{mask:04X} }},",
+            "    {{ \"{}\", {}, {}, {}, {}, {{ {}, {}, {}, {}, {} }}, 0x{mask:04X}, {} }},",
             text(&it.name), item_kind(&it.kind), it.qty.clamp(0, 99), it.power.clamp(0, 999), it.price.clamp(0, 30000),
-            it.hp, it.mp, it.atk, it.def, it.spd
+            it.hp, it.mp, it.atk, it.def, it.spd,
+            it.adventure.as_deref().and_then(|a| disk_ix.get(a)).copied().unwrap_or(NONE_U8)
         );
     }
-    out.push_str("    { \"\", 4, 0, 0, 0, { 0, 0, 0, 0, 0 }, 0 }\n};\n");
+    out.push_str("    { \"\", 4, 0, 0, 0, { 0, 0, 0, 0, 0 }, 0, 255 }\n};\n");
 
     let _ = writeln!(out, "typedef struct {{ const char *name; int16_t hp; uint8_t atk; uint8_t def; uint8_t spd; uint16_t xp; uint16_t jp; uint16_t gold; uint8_t tile; uint8_t is16; uint8_t pal; uint8_t skills[{SKILL_SLOTS}]; uint8_t guard_item; int16_t guard_flag; const char *hint; const char *brk; }} RpgFoeDef;");
     let _ = writeln!(out, "static const RpgFoeDef RPG_FOES[{}] = {{", rpg.enemies.len() + 1);
@@ -276,15 +288,6 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
     }
     out.push_str("    { \"\", 0, { 0 } }\n};\n");
 
-    // The playable disks are web-only, so a console pays their reward straight away.
-    let disk_ix = index(rpg.adventures.keys().map(String::as_str));
-    out.push_str("typedef struct { const char *name; int16_t flag; } RpgDiskDef;\n");
-    let _ = writeln!(out, "static const RpgDiskDef RPG_DISKS[{}] = {{", rpg.adventures.len() + 1);
-    for a in rpg.adventures.values() {
-        let _ = writeln!(out, "    {{ \"{}\", {} }},", text(&a.filename), flag(&Some(format!("adv_done_{}", a.id))));
-    }
-    out.push_str("    { \"\", -1 }\n};\n");
-
     let mut lines: Vec<String> = Vec::new();
     let mut dialogs = String::new();
     for d in rpg.dialogs.values() {
@@ -308,13 +311,48 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
             flag(&d.until_flags.first().cloned()), flag(&d.until_flags.get(1).cloned()), d.id
         );
     }
+
+    // Each disk's lines: title, note, victory, exit, code; each scene's: prompt, then a label,
+    // a result, and a thought per choice.
+    let mut disks = String::new();
+    let mut scenes = String::new();
+    let mut scene_n = 0;
+    for a in rpg.adventures.values() {
+        let at = lines.len();
+        lines.extend([&a.title, &a.intro_note, &a.victory_text].map(|l| text(l)));
+        lines.push(format!("> {}", text(&a.exit_text)));
+        lines.extend(a.code.iter().map(|l| text(l)));
+        let _ = writeln!(
+            disks,
+            "    {{ \"{}\", {}, {at}, {}, {scene_n}, {} }},",
+            text(&a.filename), flag(&Some(format!("adv_done_{}", a.id))), a.code.len(), a.scenes.len()
+        );
+        for s in &a.scenes {
+            let choices = &s.choices[..s.choices.len().min(4)];
+            let wins = choices.iter().enumerate().fold(0, |m, (i, c)| m | (c.win as u8) << i);
+            let _ = writeln!(scenes, "    {{ {}, {}, {wins} }},", lines.len(), choices.len());
+            lines.push(text(&s.prompt));
+            for c in choices {
+                let (said, thought) = c.result.split_once("THOUGHT:").unwrap_or((&c.result, ""));
+                lines.extend([c.label.as_str(), said.trim(), thought.trim()].map(text));
+            }
+            scene_n += 1;
+        }
+    }
+    out.push_str("typedef struct { const char *name; int16_t flag; uint16_t line; uint8_t code_n; uint8_t scene; uint8_t scene_n; } RpgDiskDef;\n");
+    let _ = writeln!(out, "static const RpgDiskDef RPG_DISKS[{}] = {{\n{disks}    {{ \"\", -1, 0, 0, 0, 0 }}\n}};", rpg.adventures.len() + 1);
+    out.push_str("typedef struct { uint16_t line; uint8_t n; uint8_t wins; } RpgSceneDef;\n");
+    let _ = writeln!(out, "static const RpgSceneDef RPG_SCENES[{}] = {{\n{scenes}    {{ 0, 0, 0 }}\n}};", scene_n + 1);
     lines.push(String::new());
     if let Some(far) = far {
         let _ = write!(out, "static const uint16_t RPG_LINE_AT[{}] = {{", lines.len());
         let mut longest = 0;
         for l in &lines {
-            let _ = write!(out, " {},", far.len());
             let raw = l.replace("\\\\", "\u{1}").replace('\\', "").replace('\u{1}', "\\");
+            if banked && far.len() % TEXT_BANK + raw.len() >= TEXT_BANK_USED {
+                far.resize((far.len() / TEXT_BANK + 1) * TEXT_BANK, 0);
+            }
+            let _ = write!(out, " {},", far.len());
             longest = longest.max(raw.len() + 1);
             far.extend_from_slice(raw.as_bytes());
             far.push(0);

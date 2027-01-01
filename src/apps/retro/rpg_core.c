@@ -20,6 +20,7 @@
 #define RPG_GO_OVER   3
 #define RPG_GO_LOSE   4
 #define RPG_GO_CLOSE  5
+#define RPG_GO_DISK   6
 #define RPG_NONE 255
 #define RPG_EXPLORE 0
 #define RPG_DIALOG  1
@@ -27,6 +28,7 @@
 #define RPG_BATTLE  3
 #define RPG_MENU    4
 #define RPG_SHOP    5
+#define RPG_DISK    6
 #define RPG_MAXHP 0
 #define RPG_MAXMP 1
 #define RPG_ATK   2
@@ -89,6 +91,9 @@ static uint8_t rpg_box_row = 0;
 static uint8_t rpg_note_kind[12], rpg_note_a[12], rpg_note_b[12];
 static uint8_t rpg_note_n = 0, rpg_note_i = 0;
 static uint16_t rpg_note_gold = 0;
+/* The text adventure on screen: 0 intro, 1 listing, 2 choices, 3 what happened, 4 the end. */
+static uint8_t rpg_adv = 0, rpg_adv_phase = 0, rpg_adv_scene = 0, rpg_adv_replay = 0;
+static uint8_t rpg_adv_row[4];
 
 static const RpgEncDef *rpg_enc = 0;
 static int16_t rpg_enc_dialog = -1;
@@ -131,9 +136,10 @@ static void rpg_nr(int16_t v, uint8_t w) {
     rpg_n(v);
 }
 static void rpg_out(uint8_t col, uint8_t row, uint8_t w) { rpg_pad(w); RPG_PRINT(col, row, rpg_buf); }
-static void rpg_wrap(uint8_t col, uint8_t row, uint8_t w, uint8_t rows, const char *t) {
+/* Word-wrap `t` into `rows` rows, blanking the rest. Returns how many rows have text. */
+static uint8_t rpg_wrap(uint8_t col, uint8_t row, uint8_t w, uint8_t rows, const char *t) {
     char line[44];
-    uint8_t i, n, sp;
+    uint8_t i, n, sp, used = 0;
     while (rows > 0) {
         while (*t == ' ') ++t;
         n = 0;
@@ -147,9 +153,11 @@ static void rpg_wrap(uint8_t col, uint8_t row, uint8_t w, uint8_t rows, const ch
         line[w] = 0;
         RPG_PRINT(col, row, line);
         t += n;
+        if (n) ++used;
         ++row;
         --rows;
     }
+    return used;
 }
 static void rpg_rule(uint8_t row) {
     uint8_t i;
@@ -364,6 +372,60 @@ RPG_FAR static void rpg_show_note(void) {
     rpg_box(rpg_buf, " " RPG_BTN_A " ");
     RPG_BEEP();
 }
+/* ---- text adventures ---- */
+static uint8_t rpg_adv_text(uint8_t row, uint16_t line) {
+    uint8_t left = RPG_NARROW ? 1 : 2;
+    return (uint8_t)(row + rpg_wrap(left, row, (uint8_t)(RPG_COLS - 2 * left), (uint8_t)(RPG_ROWS - row), RPG_LINE(line)));
+}
+static void rpg_adv_mark(const char *mark) { RPG_PRINT(RPG_NARROW ? 0 : 1, rpg_adv_row[rpg_cur], mark); }
+static void rpg_adv_show(void) {
+    const RpgDiskDef *d = &RPG_DISKS[rpg_adv];
+    const RpgSceneDef *s = &RPG_SCENES[d->scene + rpg_adv_scene];
+    uint8_t i, row = RPG_TOP + 2;
+    uint16_t at;
+    RPG_CLEAR();
+    rpg_b(); rpg_s(d->name); rpg_out(1, RPG_TOP, RPG_COLS - 2);
+    rpg_rule(RPG_TOP + 1);
+    if (rpg_adv_phase == 0) {
+        row = rpg_adv_text(row, d->line);
+        rpg_adv_text((uint8_t)(row + 1), (uint16_t)(d->line + 1));
+    } else if (rpg_adv_phase == 1) {
+        for (i = 0; i < d->code_n; ++i) {
+            row = (uint8_t)(row + rpg_wrap(1, row, RPG_COLS - 2, (uint8_t)(RPG_ROWS - row), RPG_LINE(d->line + 4 + i)));
+        }
+        if (row < RPG_ROWS) RPG_PRINT(1, row, "RUN");
+    } else if (rpg_adv_phase == 2) {
+        row = rpg_adv_text(row, s->line);
+        if (!RPG_NARROW) ++row;
+        for (i = 0; i < s->n; ++i) {
+            rpg_adv_row[i] = row;
+            row = rpg_adv_text(row, (uint16_t)(s->line + 1 + 3 * i));
+        }
+        rpg_adv_mark(">");
+    } else if (rpg_adv_phase == 3) {
+        at = (uint16_t)(s->line + 2 + 3 * rpg_cur);
+        row = (uint8_t)(rpg_adv_text(row, at) + 1);
+        if (*RPG_LINE(at + 1)) {
+            rpg_b(); rpg_s(RPG_PARTY[0].name); rpg_s(" THINKS:");
+            rpg_out(RPG_NARROW ? 1 : 2, row, RPG_COLS - 4);
+            rpg_adv_text((uint8_t)(row + 1), (uint16_t)(at + 1));
+        }
+    } else {
+        row = rpg_adv_text(row, (uint16_t)(d->line + 2));
+        rpg_adv_text((uint8_t)(row + 1), (uint16_t)(d->line + 3));
+    }
+    RPG_BEEP();
+}
+RPG_FAR static void rpg_adv_start(uint8_t disk, uint8_t replay) {
+    rpg_adv = disk;
+    rpg_adv_replay = replay;
+    rpg_adv_phase = 0;
+    rpg_adv_scene = 0;
+    rpg_cur = 0;
+    rpg_mode = RPG_DISK;
+    RPG_OAM_BEGIN(); RPG_OAM_END();
+    rpg_adv_show();
+}
 RPG_FAR static void rpg_continue_story(void) {
     const RpgDialogDef *d;
     rpg_note_n = 0;
@@ -375,6 +437,13 @@ RPG_FAR static void rpg_continue_story(void) {
     }
     rpg_after = 0;
     d = &RPG_DIALOGS[rpg_dlg];
+    if (d->disk >= 0 && !rpg_flag(RPG_DISKS[d->disk].flag)) {
+        /* Safe here: the disk is in the bag already, so it can be played from the menu too. */
+        if (d->enc < 0 && !d->win) rpg_checkpoint();
+        rpg_after = 1;
+        rpg_adv_start((uint8_t)d->disk, 0);
+        return;
+    }
     if (d->win) { rpg_mode = RPG_EXPLORE; rpg_ck_on = 0; RPG_WIN(); return; }
     /* No safe point between a dialog and its battle, so a lost fight can be started again. */
     if (d->enc >= 0) { rpg_goto(RPG_GO_FIGHT, d->enc); return; }
@@ -390,6 +459,41 @@ static void rpg_notices(void) {
     rpg_place_box();
     RPG_DRAW_ACTORS();
     rpg_show_note();
+}
+RPG_FAR static void rpg_adv_frame(uint16_t pressed) {
+    const RpgDiskDef *d = &RPG_DISKS[rpg_adv];
+    const RpgSceneDef *s = &RPG_SCENES[d->scene + rpg_adv_scene];
+    if (rpg_adv_phase == 2) {
+        if (pressed & (RPG_UP | RPG_DOWN)) {
+            rpg_adv_mark(" ");
+            if (pressed & RPG_DOWN) rpg_cur = (rpg_cur + 1 < s->n) ? (uint8_t)(rpg_cur + 1) : 0;
+            else rpg_cur = rpg_cur ? (uint8_t)(rpg_cur - 1) : (uint8_t)(s->n - 1);
+            rpg_adv_mark(">");
+            return;
+        }
+        if (rpg_adv_replay && (pressed & RPG_B)) { rpg_close(); return; }
+    }
+    if (!(pressed & (RPG_A | RPG_START))) return;
+    if (rpg_adv_phase == 4) {
+        rpg_after = rpg_adv_replay ? 0 : 1;
+        rpg_then = -1;
+        rpg_note_n = 0;
+        if (!rpg_flag(d->flag)) { rpg_set_flag(d->flag); rpg_add_gold(100); rpg_note(10, rpg_adv, 0); }
+        rpg_mode = RPG_EXPLORE;
+        RPG_REDRAW_ROOM();
+        rpg_notices();
+        return;
+    }
+    if (rpg_adv_phase != 3) ++rpg_adv_phase;
+    else {
+        /* A wrong choice starts over from the first scene. */
+        rpg_adv_phase = 2;
+        if (!(s->wins & (uint8_t)(1 << rpg_cur))) rpg_adv_scene = 0;
+        else if (rpg_adv_scene + 1 < d->scene_n) ++rpg_adv_scene;
+        else rpg_adv_phase = 4;
+        rpg_cur = 0;
+    }
+    rpg_adv_show();
 }
 RPG_FAR static void rpg_finish_dialog(uint8_t yes) {
     const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
@@ -410,11 +514,6 @@ RPG_FAR static void rpg_finish_dialog(uint8_t yes) {
         else if (rpg.gold >= (uint16_t)d->inn) { rpg.gold = (uint16_t)(rpg.gold - d->inn); rpg_heal_all(9999, 9999); rpg_note(4, 0, 0); }
         else rpg_note(5, 0, 0);
     } else if (d->heal) { rpg_heal_all(9999, 9999); rpg_note(7, 0, 0); }
-    if (d->disk >= 0 && !rpg_flag(RPG_DISKS[d->disk].flag)) {
-        rpg_set_flag(RPG_DISKS[d->disk].flag);
-        rpg_add_gold(100);
-        rpg_note(10, (uint8_t)d->disk, 0);
-    }
     rpg_refresh_actors();
     rpg_after = 1;
     rpg_notices();
@@ -1033,6 +1132,7 @@ static void rpg_describe(void) {
             else if (RPG_ITEMS[v].kind == 1) { rpg_s("RESTORES "); rpg_n((int16_t)RPG_ITEMS[v].power); rpg_s(" MP"); }
             else if (RPG_ITEMS[v].kind == 2) rpg_s("BRINGS BACK A K.O. FRIEND");
             else if (RPG_ITEMS[v].kind == 3) rpg_s("RESTS THE WHOLE PARTY");
+            else if (RPG_ITEMS[v].disk != RPG_NONE) rpg_s(RPG_BTN_A ": PLAY IT");
             else rpg_s("SAVE IT FOR THE RIGHT MOMENT");
             if (RPG_NARROW && rpg_mode == RPG_SHOP) { rpg_s(" (YOU HAVE "); rpg_n(rpg.qty[v]); rpg_ch(')'); }
         } else if (!rpg_list_n) rpg_s("NOTHING HERE YET");
@@ -1171,6 +1271,7 @@ static void rpg_menu_pick(void) {
         else rpg_menu_say("EQUIPPED ", RPG_ITEMS[v].name);
         return;
     } else if (rpg_stage == 0) {
+        if (RPG_ITEMS[v].disk != RPG_NONE) { rpg_goto(RPG_GO_DISK, RPG_ITEMS[v].disk); return; }
         if (RPG_ITEMS[v].kind == 4) return;
         if (RPG_ITEMS[v].kind == 3) {
             --rpg.qty[v];
@@ -1229,6 +1330,7 @@ static void rpg_run(void) {
         if (go == RPG_GO_FIGHT) { RPG_BANK_FIGHT(); rpg_start_battle(rpg_go_id); RPG_BANK_HOME(); }
         else if (go == RPG_GO_SCREEN) { RPG_BANK_MENUS(); rpg_open_screen((uint8_t)rpg_go_id); RPG_BANK_HOME(); }
         else if (go == RPG_GO_OVER) rpg_battle_over((uint8_t)rpg_go_id);
+        else if (go == RPG_GO_DISK) rpg_adv_start((uint8_t)rpg_go_id, 1);
         else if (go == RPG_GO_LOSE) { rpg_mode = RPG_EXPLORE; RPG_LOSE(); }
         else rpg_close();
     }
@@ -1252,7 +1354,8 @@ static uint8_t rpg_frame(uint16_t pressed) {
             if (rpg_note_i >= rpg_note_n) rpg_continue_story();
             else rpg_show_note();
         }
-    } else if (rpg_mode == RPG_BATTLE) { RPG_BANK_FIGHT(); rpg_battle_frame(pressed); RPG_BANK_HOME(); }
+    } else if (rpg_mode == RPG_DISK) { if (pressed) rpg_adv_frame(pressed); }
+    else if (rpg_mode == RPG_BATTLE) { RPG_BANK_FIGHT(); rpg_battle_frame(pressed); RPG_BANK_HOME(); }
     else { RPG_BANK_MENUS(); rpg_menu_frame(pressed); RPG_BANK_HOME(); }
     rpg_run();
     return 1;
