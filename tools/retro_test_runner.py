@@ -300,7 +300,7 @@ def map_button_for_target(btn: str, target: str) -> str:
         return "a"
     if b == "back":
         return "b"
-    if target == "atari2600":
+    if target in ("atari2600", "c64"):
         # Libretro Stella core: the joystick's only button is B (0)
         return "b" if b in ("a", "btn_1") else b
     if target == "sms":

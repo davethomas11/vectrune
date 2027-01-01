@@ -1,11 +1,12 @@
 //! Tier 1 (`llvm-mos` 6502 family) codegen & ROM build driver:
 //! - Atari 2600 (`atari2600` -> `.a26`, see `atari2600_codegen`)
-//! - Commodore 64 (`c64` -> `.prg`, `mos-c64-clang`)
+//! - Commodore 64 (`c64` -> `.prg`, see `c64_codegen`)
 //! - PC Engine / TurboGrafx-16 (`pce` -> `.pce`, `mos-pce-clang`)
 //! - Atari 7800 (`atari7800` -> `.a78`, `mos-atari7800-clang`)
 //! - Atari 800 / XL / XE (`atari800` -> `.xex`, `mos-atari8-dos-clang`)
 
 use crate::apps::retro::atari2600_codegen;
+use crate::apps::retro::c64_codegen;
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, NesRuleAction, BEHAV_PLATFORMER_PLAYER,
@@ -144,37 +145,6 @@ fn emit_shared_header(chipset: Chipset, ir: &NesCompiledGame) -> String {
 
 fn target_hal_snippet(chipset: Chipset) -> &'static str {
     match chipset {
-        Chipset::C64 => r#"/* Commodore 64 VIC-II ($0400 screen, $D800 color, $D020/$D021 border/bg, $DC00 joy2) */
-#define VIC_BORDER (*(volatile uint8_t *)0xD020)
-#define VIC_BG     (*(volatile uint8_t *)0xD021)
-#define VIC_RASTER (*(volatile uint8_t *)0xD012)
-#define CIA1_PRA   (*(volatile uint8_t *)0xDC00)
-#define SCREEN_RAM ((volatile uint8_t *)0x0400)
-#define COLOR_RAM  ((volatile uint8_t *)0xD800)
-
-static void target_init(void) {
-    uint16_t i;
-    VIC_BORDER = 0; VIC_BG = 0;
-    for (i = 0; i < 1000; ++i) { SCREEN_RAM[i] = 32; COLOR_RAM[i] = 14; }
-}
-static void target_wait_vblank(void) { while (VIC_RASTER != 250) {} }
-static uint8_t target_read_input(void) {
-    uint8_t j = (uint8_t)(~CIA1_PRA);
-    uint8_t pad = 0;
-    if (j & 0x01) pad |= 0x08; /* UP */
-    if (j & 0x02) pad |= 0x04; /* DOWN */
-    if (j & 0x04) pad |= 0x02; /* LEFT */
-    if (j & 0x08) pad |= 0x01; /* RIGHT */
-    if (j & 0x10) pad |= 0x80; /* FIRE / A */
-    return pad;
-}
-static void target_plot_tile(uint8_t tx, uint8_t ty, uint8_t ch, uint8_t color) {
-    if (tx < 40 && ty < 25) {
-        uint16_t off = (uint16_t)ty * 40u + tx;
-        SCREEN_RAM[off] = ch;
-        COLOR_RAM[off] = color;
-    }
-}"#,
         Chipset::Pce => r#"/* PC Engine / TurboGrafx-16 HuC6280 VDC ($0000-$0003) & I/O Pad ($1000) */
 #define PCE_VDC_STAT (*(volatile uint8_t *)0x0000)
 #define PCE_IO_PORT  (*(volatile uint8_t *)0x1000)
@@ -254,7 +224,7 @@ static void target_plot_tile(uint8_t tx, uint8_t ty, uint8_t ch, uint8_t color) 
     }
 }
 
-/// Emit C sources for a Tier 1 `llvm-mos` target (`c64`, `pce`, `atari7800`, `atari800`).
+/// Emit C sources for a Tier 1 `llvm-mos` target (`pce`, `atari7800`, `atari800`).
 pub fn emit_tier1_c_project(
     doc: &RuneDocument,
     chipset: Chipset,
@@ -262,6 +232,9 @@ pub fn emit_tier1_c_project(
 ) -> Result<PathBuf> {
     if chipset == Chipset::Atari2600 {
         return atari2600_codegen::emit_atari2600_c_project(doc, dir);
+    }
+    if chipset == Chipset::C64 {
+        return c64_codegen::emit_c64_c_project(doc, dir);
     }
     let project = parse_and_validate(doc)?;
     ensure!(
@@ -380,7 +353,7 @@ int main(void) {{
     Ok(main_path)
 }
 
-/// Build a Tier 1 ROM/binary (`.prg`, `.pce`, `.a78`, `.xex`) via `llvm-mos`.
+/// Build a Tier 1 ROM/binary (`.pce`, `.a78`, `.xex`) via `llvm-mos`.
 pub fn build_tier1_rom(
     doc: &RuneDocument,
     chipset: Chipset,
@@ -390,6 +363,9 @@ pub fn build_tier1_rom(
 ) -> Result<()> {
     if chipset == Chipset::Atari2600 {
         return atari2600_codegen::build_atari2600_rom(doc, toolchain, output, emit_c_dir);
+    }
+    if chipset == Chipset::C64 {
+        return c64_codegen::build_c64_prg(doc, toolchain, output, emit_c_dir);
     }
     let temp_dir;
     let work_dir: &Path = match emit_c_dir {

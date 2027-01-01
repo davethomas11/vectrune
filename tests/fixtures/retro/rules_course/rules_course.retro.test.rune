@@ -5,7 +5,7 @@
 
 @RetroTest/rules_course
 game = "rules_course.rune"
-targets = [nes, gb, gbc, sms, gg, pce, genesis, snes, gba, atari2600, web]
+targets = [nes, gb, gbc, sms, gg, pce, genesis, snes, gba, c64, atari2600, web]
 timeout = 45
 
 @Step/title
@@ -43,7 +43,7 @@ min_diff = 0.0005
 
 @Step/coin_scores
 # Only the HUD is this high up.
-hold = right:45
+hold = right:50
 wait_frames = 20
 region = [0, 0, 100, 18]
 expect_screen_changed = true

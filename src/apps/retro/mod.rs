@@ -3,6 +3,7 @@
 
 pub mod assets;
 pub mod atari2600_codegen;
+pub mod c64_codegen;
 pub mod chipset;
 pub mod emulator;
 pub mod gbdk_codegen;

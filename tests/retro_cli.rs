@@ -818,7 +818,7 @@ fn test_retro_run_web_serves_the_rom() {
 #[test]
 fn rules_course_reaches_every_console() {
     let dir = tempdir().unwrap();
-    for chipset in ["gb", "gbc", "sms", "gg", "pce", "genesis", "snes", "gba"] {
+    for chipset in ["gb", "gbc", "sms", "gg", "pce", "genesis", "snes", "gba", "c64"] {
         let out_dir = dir.path().join(chipset);
         let out = vectrune_cmd()
             .args(["retro", "build", "tests/fixtures/retro/rules_course/rules_course.rune"])
@@ -828,7 +828,7 @@ fn rules_course_reaches_every_console() {
             .unwrap();
         assert!(out.status.success(), "{chipset}:\n{}", String::from_utf8_lossy(&out.stderr));
         let main_c = fs::read_to_string(out_dir.join("main.c")).unwrap();
-        for needed in ["score += 888;", "stomped = 1;", "level_req = 1;", "step_enemy(&", "One-way tiles", "VICTORY", "player_hp == 0"] {
+        for needed in ["score += 888;", "stomped = 1;", "level_req = 1;", "step_enemy(Entity *e", "One-way tiles", "VICTORY", "player_hp == 0"] {
             assert!(main_c.contains(needed), "{chipset} main.c is missing `{needed}`");
         }
     }

@@ -102,6 +102,17 @@ left off the cartridge, and a game with none fails to build with a message sayin
 The build prints the ROM and RAM used, and an oversized game stops with
 `Over the Atari 2600 budget: N bytes over its 4096-byte ROM`.
 
+## Commodore 64
+
+The C64 has its own runtime (`runtime/retro/c64`) and plays the same levels, rules, enemies, music,
+sound effects, title, victory, and game-over screens as the other consoles. Use a joystick in port 2;
+fire jumps and starts the game. Role-playing games (`@Party`, `@Dialog`) do not build for it yet.
+
+- Actors that move are hardware sprites, one sprite per color. A room may hold up to 8 of them, and the build stops with a message if it holds more. Extra colors are dropped first when a room is full.
+- Tiles and actors that stand still are characters. Art with one light color stays sharp; art with more uses pixels twice as wide.
+- Give a tile, sprite, or palette its own C64 version with `@Tile/<name>/c64`, `@Sprite/<name>/c64`, or `@Palette/<name>/c64`.
+- Everything moves one step per frame, so the game runs a sixth slower on 50 Hz (PAL) machines. Music keeps its speed.
+
 ## Frame-Rate-Independent Timing & Game Speed
 
 `@App` accepts optional timing configuration:
@@ -137,6 +148,11 @@ caught even on a slow emulator. Use `min_diff` (the fraction of pixels `expect_s
 `max_diff` (the most a step may change, for a control step without input), and `region = [left, top, right,
 bottom]` (percent) to watch only the part of the screen the player is in. Otherwise, animated enemies can
 make a broken control look like it works.
+
+`tests/fixtures/retro/rules_course/rules_course.retro.test.rune` is a three-room game that is won, and then
+lost, by following a fixed script. It fails if bridges, stomps, coins, moving enemies, exit doors, victory,
+or spikes stop working on a console, so run it after changing a backend. Its timing needs a computer that is not
+busy: if a step fails with a low FPS, run that target again on its own.
 
 The run ends with a summary of every requested target as `PASSED`, `FAILED`, `BUILD FAILED`, `SKIPPED`
 (toolchain not installed) or `NOT RUN` (compiled, but EmulatorJS has no core for it, such as `atari800`).
