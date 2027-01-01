@@ -162,7 +162,7 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
     write_u8_array(&mut hdr, &ir.tile_flags[..128]);
     hdr.push_str("};\n\n");
 
-    hdr.push_str("typedef struct { u8 sprite_tile; u8 is_16x16; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; } RetroActorDef;\n");
+    hdr.push_str("typedef struct { u8 sprite_tile; u8 is_16x16; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; u8 gravity_interval; u8 max_fall; } RetroActorDef;\n");
     let actor_count = ir.actors.len().max(1);
     let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
@@ -171,12 +171,13 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
         let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
         let _ = writeln!(
             hdr,
-            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
-            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp, a.name
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp,
+            a.gravity_interval, a.max_fall, a.name
         );
     }
     if ir.actors.is_empty() {
-        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
+        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3, 4, 4 },\n");
     }
     hdr.push_str("};\n\n");
 
@@ -351,6 +352,8 @@ static u16 score = 0, prev_pad = 0;
 static s8 active_music = -1;
 static u8 cam_x = 0, cam_y = 0, pad_x = 4, pad_y = 2, room_w = 20, room_h = 18;
 static u8 room_tiles[40 * 26];
+static u16 hud_score = 0;
+static u8 hud_hp = 0;
 
 static void select_music(s8 idx) {{
     if (idx == active_music) return;
@@ -442,6 +445,7 @@ static u8 tile_flags_at(s16 px, s16 py) {{
     {{ u8 t = room_tiles[vy * 40 + vx]; return (t < 128) ? RETRO_TILE_FLAGS[t] : 0; }}
 }}
 
+{platformer_step}
 static void center_camera(s16 px, s16 py) {{
     u8 ptx = (u8)(px >> 3), pty = (u8)(py >> 3);
     pad_x = (room_w < 40) ? (u8)((40 - room_w) >> 1) : 0;
@@ -458,7 +462,12 @@ static void center_camera(s16 px, s16 py) {{
 
 static void draw_hud(void) {{
     char line[40];
+#if RETRO_HAS_RPG
     sprintf(line, "HP:%03u  LV:%02u  G:%04u   SC:%04u", player_hp, rpg_lv, rpg_gold, score);
+#else
+    sprintf(line, "HP:%02u                  SC:%05u", player_hp, score);
+#endif
+    hud_score = score; hud_hp = player_hp;
     retro_gen_print(2, 0, line);
 }}
 
@@ -522,6 +531,17 @@ static void load_room(u8 rid) {{
         entities[i].y = (s16)sp[i].ty << 3;
         entities[i].vx = 0; entities[i].vy = 0; entities[i].grounded = 0;
     }}
+    /* The player always lives in slot 0 (camera and respawn rely on it). */
+    for (i = 1; i < entity_count; ++i) {{
+        u8 b = RETRO_ACTOR_DEFS[entities[i].def].behavior;
+        if (b == BEHAV_PLATFORMER_PLAYER || b == BEHAV_TOPDOWN_PLAYER) {{
+            u8 b0 = RETRO_ACTOR_DEFS[entities[0].def].behavior;
+            if (b0 != BEHAV_PLATFORMER_PLAYER && b0 != BEHAV_TOPDOWN_PLAYER) {{
+                Entity tmp = entities[0]; entities[0] = entities[i]; entities[i] = tmp;
+            }}
+            break;
+        }}
+    }}
     if (entity_count > 0) {{
         spawn_x = entities[0].x; spawn_y = entities[0].y;
         center_camera(entities[0].x, entities[0].y);
@@ -547,7 +567,7 @@ static void render_sprites(void) {{
     retro_gen_oam_end();
 }}
 
-static void step_gameplay(u16 pad) {{
+static void step_gameplay(u16 pad, u16 pressed) {{
     u8 i, j;
     if (invuln > 0) --invuln;
     for (i = 0; i < entity_count; ++i) {{
@@ -557,10 +577,15 @@ static void step_gameplay(u16 pad) {{
         if (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER) {{
             s16 nx = entities[i].x, ny = entities[i].y;
             u8 spd = def->speed ? def->speed : 2;
-            if (pad & RETRO_BTN_LEFT)  nx -= spd;
-            if (pad & RETRO_BTN_RIGHT) nx += spd;
-            if (pad & RETRO_BTN_UP)    ny -= spd;
-            if (pad & RETRO_BTN_DOWN)  ny += spd;
+            if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
+                step_platformer(&entities[i], def, (pad & RETRO_BTN_LEFT) != 0, (pad & RETRO_BTN_RIGHT) != 0, (pressed & RETRO_BTN_A) != 0);
+                nx = entities[i].x; ny = entities[i].y;
+            }} else {{
+                if (pad & RETRO_BTN_LEFT)  nx -= spd;
+                if (pad & RETRO_BTN_RIGHT) nx += spd;
+                if (pad & RETRO_BTN_UP)    ny -= spd;
+                if (pad & RETRO_BTN_DOWN)  ny += spd;
+            }}
             if (nx != entities[i].x &&
                 !(tile_flags_at(nx + 2, entities[i].y + 2) & COLL_SOLID) &&
                 !(tile_flags_at(nx + def->hitbox_w - 2, entities[i].y + def->hitbox_h - 2) & COLL_SOLID)) {{
@@ -588,6 +613,7 @@ static void step_gameplay(u16 pad) {{
 {rules_actor_c}            }}
         }}
     }}
+    if (score != hud_score || player_hp != hud_hp) draw_hud();
     render_sprites();
 }}
 
@@ -613,7 +639,9 @@ int main(bool hard) {{
                 rpg_cut_scene = 0;
                 draw_cutscene();
 #else
+                score = 0;
                 load_room(RETRO_MENU_TARGET_ROOM);
+                player_hp = RETRO_ACTOR_DEFS[entities[0].def].hp;
 #endif
             }}
         }} else if (screen_mode == 7) {{
@@ -624,7 +652,7 @@ int main(bool hard) {{
                 else draw_cutscene();
             }}
         }} else {{
-            step_gameplay(pad);
+            step_gameplay(pad, pressed);
         }}
 
         retro_gen_music_step();
@@ -638,6 +666,7 @@ int main(bool hard) {{
         coll_hazard = COLL_HAZARD,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
+        platformer_step = crate::apps::retro::platformer::platformer_step_c("u8", "s8", "s16"),
         rules_hazard_c = rules_hazard_c,
         rules_actor_c = rules_actor_c,
     );

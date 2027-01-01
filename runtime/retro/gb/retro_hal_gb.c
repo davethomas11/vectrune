@@ -85,7 +85,8 @@ static void retro_gb_oam_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal_
     move_sprite(retro_gb_oam_cursor, (uint8_t)(x + 8), (uint8_t)(y + 16));
 #else
     (void)pal_slot;
-    move_sprite(retro_gb_oam_cursor, x, y);
+    /* Game Gear shows a 160x144 window inside the SMS frame, so sprites need the device offset. */
+    move_sprite(retro_gb_oam_cursor, (uint8_t)(x + DEVICE_SPRITE_PX_OFFSET_X), (uint8_t)(y + DEVICE_SPRITE_PX_OFFSET_Y));
 #endif
     retro_gb_oam_cursor++;
 }

@@ -27,6 +27,9 @@ pub struct RetroTestStep {
     pub expect_min_colors: Option<u32>,
     pub expect_screen_changed: bool,
     pub min_diff: Option<f64>,
+    pub max_diff: Option<f64>,
+    /// Percent rectangle `[left, top, right, bottom]` of the screen that diffs are limited to.
+    pub region: Option<[f64; 4]>,
     pub expect_audio: Option<String>,
     pub expect_min_fps: Option<u32>,
     pub screenshot: Option<String>,
@@ -49,13 +52,31 @@ struct TargetPlan {
     rom_size_bytes: u64,
 }
 
+/// A requested target that never reached an emulator, so the report cannot mistake it for a pass.
+#[derive(Debug, Clone, Serialize)]
+struct UnbuiltTarget {
+    target: String,
+    status: String, // "skipped" or "build_failed"
+    reason: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 struct RunnerManifest {
     suite_name: String,
     timeout_secs: u64,
     artifacts_dir: String,
+    strict: bool,
     targets: Vec<TargetPlan>,
+    unbuilt: Vec<UnbuiltTarget>,
     steps: Vec<RetroTestStep>,
+}
+
+fn val_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) if n.is_finite() && *n >= 0.0 => Some(*n),
+        Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    }
 }
 
 fn val_str(v: &Value) -> Option<String> {
@@ -167,11 +188,22 @@ pub fn parse_retro_test_suite(doc: &RuneDocument, test_file: &Path) -> Result<Re
             .get("expect_screen_changed")
             .map(val_bool)
             .unwrap_or(false);
-        let min_diff = sec.kv.get("min_diff").and_then(|v| match v {
-            Value::Number(n) if n.is_finite() && *n >= 0.0 => Some(*n),
-            Value::String(s) => s.trim().parse::<f64>().ok(),
-            _ => None,
-        });
+        let min_diff = sec.kv.get("min_diff").and_then(val_f64);
+        let max_diff = sec.kv.get("max_diff").and_then(val_f64);
+        let region = match sec.kv.get("region") {
+            None => None,
+            Some(v) => {
+                let nums: Vec<f64> = val_str_list(v).iter().filter_map(|s| s.parse().ok()).collect();
+                let [l, t, r, b] = nums[..] else {
+                    bail!("@Step/{step_name}: region must be [left, top, right, bottom] in percent");
+                };
+                ensure!(
+                    0.0 <= l && l < r && r <= 100.0 && 0.0 <= t && t < b && b <= 100.0,
+                    "@Step/{step_name}: region must satisfy 0 <= left < right <= 100 and 0 <= top < bottom <= 100"
+                );
+                Some([l, t, r, b])
+            }
+        };
         let expect_audio = sec
             .kv
             .get("expect_audio")
@@ -193,6 +225,8 @@ pub fn parse_retro_test_suite(doc: &RuneDocument, test_file: &Path) -> Result<Re
             expect_min_colors,
             expect_screen_changed,
             min_diff,
+            max_diff,
+            region,
             expect_audio,
             expect_min_fps,
             screenshot,
@@ -230,13 +264,16 @@ fn compile_rom_for_chipset(
         Chipset::Snes => snes_codegen::build_snes_rom(doc, tc, out_rom, None),
         Chipset::Genesis => genesis_codegen::build_genesis_rom(doc, tc, out_rom, None),
         Chipset::Pce => pce_codegen::build_pce_rom(doc, tc, out_rom, None),
-        Chipset::C64 | Chipset::Atari7800 | Chipset::Atari800 => {
+        Chipset::Atari2600
+        | Chipset::C64
+        | Chipset::ZxSpectrum
+        | Chipset::Atari7800
+        | Chipset::Atari800 => {
             tier1_codegen::build_tier1_rom(doc, chipset, tc, out_rom, None)
         }
         Chipset::Gba | Chipset::Neogeo | Chipset::Amiga => {
             tier3_codegen::build_tier3_rom(doc, chipset, tc, out_rom, None)
         }
-        _ => bail!("ROM compilation is not yet implemented for {}", chipset.id()),
     }
 }
 
@@ -369,8 +406,7 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
     println!("  Artifacts  : {}\n", artifacts_dir.display());
 
     let mut target_plans = Vec::new();
-    let mut skipped = Vec::new();
-    let mut build_failures: Vec<(String, String)> = Vec::new();
+    let mut unbuilt: Vec<UnbuiltTarget> = Vec::new();
 
     for t in &raw_targets {
         let t_lower = t.trim().to_ascii_lowercase();
@@ -410,7 +446,11 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
                 chipset.id(),
                 chipset.id()
             );
-            skipped.push(chipset.id().to_string());
+            unbuilt.push(UnbuiltTarget {
+                target: chipset.id().to_string(),
+                status: "skipped".to_string(),
+                reason: "toolchain not installed".to_string(),
+            });
             continue;
         };
 
@@ -418,14 +458,13 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
         let rom_path = tmp_dir.path().join(&rom_name);
         if let Err(err) = compile_rom_for_chipset(&game_doc, chipset, &tc, &rom_path) {
             let msg = format!("{err:#}");
-            if msg.contains("not yet implemented") {
-                println!("  [skip]  {:10} -> no ROM backend yet", chipset.id());
-                skipped.push(chipset.id().to_string());
-            } else {
-                let first = msg.lines().next().unwrap_or("build failed").to_string();
-                println!("  [FAIL]  {:10} -> build error: {first}", chipset.id());
-                build_failures.push((chipset.id().to_string(), first));
-            }
+            let first = msg.lines().next().unwrap_or("build failed").to_string();
+            println!("  [FAIL]  {:10} -> build error: {first}", chipset.id());
+            unbuilt.push(UnbuiltTarget {
+                target: chipset.id().to_string(),
+                status: "build_failed".to_string(),
+                reason: first,
+            });
             continue;
         }
         let rom_bytes = fs::read(&rom_path)
@@ -454,11 +493,15 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
         });
     }
 
+    let build_failures = unbuilt.iter().filter(|u| u.status == "build_failed").count();
     ensure!(
         !target_plans.is_empty(),
-        "No runnable targets found (skipped: {}, build failures: {}). Install a toolchain or include `web`.",
-        skipped.join(", "),
-        build_failures.len()
+        "No runnable targets found ({}). Install a toolchain or include `web`.",
+        unbuilt
+            .iter()
+            .map(|u| format!("{}: {}", u.target, u.reason))
+            .collect::<Vec<_>>()
+            .join(", ")
     );
 
     let manifest = RunnerManifest {
@@ -468,7 +511,9 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
             .unwrap_or_else(|_| artifacts_dir.clone())
             .to_string_lossy()
             .into_owned(),
+        strict: opts.strict,
         targets: target_plans,
+        unbuilt,
         steps: suite.steps.clone(),
     };
     let manifest_path = tmp_dir.path().join("manifest.json");
@@ -490,20 +535,11 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
         .status()
         .with_context(|| format!("launching Playwright retro test runner ({})", runner.display()))?;
     println!();
-    if !skipped.is_empty() {
-        println!("Skipped targets : {}", skipped.join(", "));
-    }
-    if !build_failures.is_empty() {
-        println!("Build failures  :");
-        for (id, why) in &build_failures {
-            println!("  - {id}: {why}");
-        }
-    }
     if !status.success() {
         bail!("Retro integration tests failed (exit status {:?})", status.code());
     }
-    if !build_failures.is_empty() {
-        bail!("{} target(s) failed to build", build_failures.len());
+    if build_failures > 0 {
+        bail!("{build_failures} target(s) failed to build");
     }
     Ok(())
 }
@@ -528,6 +564,11 @@ expect_colors = 3
 expect_audio = active
 screenshot = "title.png"
 
+@Step/idle
+wait_frames = 30
+max_diff = 0.0001
+region = [0, 25, 27, 100]
+
 @Step/move
 press = [a]
 hold = right:20
@@ -538,11 +579,14 @@ expect_screen_changed = true
         assert_eq!(suite.name, "smoke");
         assert_eq!(suite.targets, vec!["gb", "sms", "web"]);
         assert_eq!(suite.timeout_secs, 40);
-        assert_eq!(suite.steps.len(), 2);
+        assert_eq!(suite.steps.len(), 3);
         assert_eq!(suite.steps[0].wait_frames, 90);
         assert_eq!(suite.steps[0].expect_min_colors, Some(3));
         assert_eq!(suite.steps[0].expect_audio.as_deref(), Some("active"));
-        assert_eq!(suite.steps[1].hold, Some(("right".to_string(), 20)));
-        assert!(suite.steps[1].expect_screen_changed);
+        assert_eq!(suite.steps[1].max_diff, Some(0.0001));
+        assert_eq!(suite.steps[1].region, Some([0.0, 25.0, 27.0, 100.0]));
+        assert_eq!(suite.steps[2].hold, Some(("right".to_string(), 20)));
+        assert!(suite.steps[2].expect_screen_changed);
+        assert_eq!(suite.steps[2].max_diff, None);
     }
 }

@@ -1,6 +1,10 @@
 #!RUNE
 # Cavern Hop — Cross-Target Retro Integration Smoke Test
 # Run with: vectrune retro test examples/games/retro/cavern_hop/cavern_hop.retro.test.rune --cdn
+#
+# The idle, jump, and walk steps only watch the spawn column on the left of level 1
+# (region = [left, top, right, bottom] in percent). Nothing but the player enters it, so
+# animated coins and enemies elsewhere cannot make a broken jump or walk look like a pass.
 
 @RetroTest/cavern_hop_smoke
 game = "cavern_hop.rune"
@@ -15,21 +19,39 @@ screenshot = "01_title.png"
 
 @Step/start_game
 press = [a]
-wait_frames = 60
+wait_frames = 150
 expect_screen_changed = true
+min_diff = 0.03
+expect_audio = active
 screenshot = "02_level.png"
+
+@Step/idle
+# Control step: with no input only the player's own walk cycle may show (0.14% on NES).
+# The limit sits below the min_diff that jump and walk need, which in turn sits below
+# what one 8x8 hero moves on the widest screen (0.17% on Genesis at 320x224).
+wait_frames = 30
+max_diff = 0.0015
+region = [0, 25, 27, 100]
+
+@Step/jump
+# Jump from the spawn column, which has open sky above it. Walking first can
+# leave the player under the low brick ledge, where the ceiling blocks the jump.
+# Hold A briefly then sample mid-air (before the player lands again).
+hold = a:12
+wait_frames = 2
+expect_screen_changed = true
+min_diff = 0.0016
+region = [0, 25, 27, 100]
+screenshot = "03_jump.png"
+
+@Step/land
+# Let the jump finish so the walk below starts from the ground.
+wait_frames = 60
 
 @Step/walk_right
 hold = right:30
 wait_frames = 15
 expect_screen_changed = true
-min_diff = 0.0005
-screenshot = "03_walk.png"
-
-@Step/jump
-# Hold A briefly then sample mid-air (before the player lands again).
-hold = a:12
-wait_frames = 2
-expect_screen_changed = true
-min_diff = 0.0003
-screenshot = "04_jump.png"
+min_diff = 0.0016
+region = [0, 25, 27, 100]
+screenshot = "04_walk.png"

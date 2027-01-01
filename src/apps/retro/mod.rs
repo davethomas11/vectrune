@@ -10,6 +10,7 @@ pub mod nes_assets;
 pub mod nes_codegen;
 pub mod pce_codegen;
 pub mod rpg;
+pub mod platformer;
 pub mod snes_codegen;
 pub mod targets;
 pub mod test_runner;

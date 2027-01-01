@@ -127,7 +127,7 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     write_u8_array(&mut hdr, &ir.tile_flags[..128]);
     hdr.push_str("};\n\n");
 
-    hdr.push_str("typedef struct { uint8_t sprite_tile; uint8_t is_16x16; uint8_t pal_slot; uint8_t behavior; uint8_t hitbox_w; uint8_t hitbox_h; uint8_t speed; uint8_t gravity; uint8_t jump; uint8_t hp; } RetroActorDef;\n");
+    hdr.push_str("typedef struct { uint8_t sprite_tile; uint8_t is_16x16; uint8_t pal_slot; uint8_t behavior; uint8_t hitbox_w; uint8_t hitbox_h; uint8_t speed; uint8_t gravity; uint8_t jump; uint8_t hp; uint8_t gravity_interval; uint8_t max_fall; } RetroActorDef;\n");
     let actor_count = ir.actors.len().max(1);
     let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
@@ -136,12 +136,13 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
         let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
         let _ = writeln!(
             hdr,
-            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
-            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp, a.name
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp,
+            a.gravity_interval, a.max_fall, a.name
         );
     }
     if ir.actors.is_empty() {
-        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
+        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3, 4, 4 },\n");
     }
     hdr.push_str("};\n\n");
 
@@ -347,6 +348,7 @@ static uint8_t prev_pad = 0;
 static uint16_t score = 0;
 static uint8_t player_hp = 3;
 static uint8_t invuln_timer = 0;
+static uint8_t grav_tick = 0;
 static int16_t spawn_x = 16, spawn_y = 16;
 static uint16_t frame_count = 0;
 static int8_t active_music = -1;
@@ -748,6 +750,14 @@ static void load_room(uint8_t rid) {{
         entities[i].vy = 0;
         entities[i].grounded = 0;
     }}
+    /* The player always lives in slot 0 (camera, respawn, and RPG interaction rely on it). */
+    for (i = 0; i < entity_count; ++i) {{
+        uint8_t b = RETRO_ACTOR_DEFS[entities[i].def].behavior;
+        if (b == BEHAV_PLATFORMER_PLAYER || b == BEHAV_TOPDOWN_PLAYER) {{
+            if (i != 0) {{ Entity tmp = entities[0]; entities[0] = entities[i]; entities[i] = tmp; }}
+            break;
+        }}
+    }}
     if (entity_count > 0) {{
         spawn_x = entities[0].x;
         spawn_y = entities[0].y;
@@ -792,8 +802,10 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
             uint8_t spd = def->speed ? def->speed : 2u;
             if (pad & RETRO_BTN_LEFT)  nx -= spd;
             if (pad & RETRO_BTN_RIGHT) nx += spd;
-            if (pad & RETRO_BTN_UP)    ny -= spd;
-            if (pad & RETRO_BTN_DOWN)  ny += spd;
+            if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
+                if (pad & RETRO_BTN_UP)    ny -= spd;
+                if (pad & RETRO_BTN_DOWN)  ny += spd;
+            }}
             if (nx != entities[i].x) {{
                 if (!(tile_flags_at(nx + 2, entities[i].y + 2) & COLL_SOLID) &&
                     !(tile_flags_at(nx + def->hitbox_w - 2, entities[i].y + def->hitbox_h - 2) & COLL_SOLID)) {{
@@ -804,6 +816,36 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
                 if (!(tile_flags_at(entities[i].x + 2, ny + 2) & COLL_SOLID) &&
                     !(tile_flags_at(entities[i].x + def->hitbox_w - 2, ny + def->hitbox_h - 2) & COLL_SOLID)) {{
                     entities[i].y = ny;
+                }}
+            }}
+            if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
+                uint8_t pbw = def->hitbox_w ? def->hitbox_w : 8u, pbh = def->hitbox_h ? def->hitbox_h : 8u;
+                int16_t px = entities[i].x;
+                if ((pressed & RETRO_BTN_A) && entities[i].grounded) {{ entities[i].vy = (int8_t)(-(int8_t)def->jump); entities[i].grounded = 0; }}
+                if (++grav_tick >= (def->gravity_interval ? def->gravity_interval : 1u)) {{
+                    grav_tick = 0;
+                    if (entities[i].vy < (int8_t)(def->max_fall ? def->max_fall : 4u)) entities[i].vy += (int8_t)(def->gravity ? def->gravity : 1u);
+                }}
+                ny = entities[i].y + entities[i].vy;
+                entities[i].grounded = 0;
+                if (entities[i].vy >= 0) {{
+                    int16_t top = (int16_t)((ny + pbh) & ~7);
+                    uint8_t under = tile_flags_at(px + 1, ny + pbh) | tile_flags_at(px + pbw - 2, ny + pbh);
+                    /* One-way tiles (0x04) only catch feet that were above them. */
+                    if ((under & COLL_SOLID) || ((under & 0x04u) && entities[i].y + pbh <= top)) {{
+                        entities[i].y = (int16_t)(top - pbh);
+                        entities[i].vy = 0; entities[i].grounded = 1;
+                    }} else {{
+                        entities[i].y = ny;
+                    }}
+                }} else {{
+                    if (ny < 0) ny = 0;
+                    if ((tile_flags_at(px + 1, ny) & COLL_SOLID) ||
+                        (tile_flags_at(px + pbw - 2, ny) & COLL_SOLID)) {{
+                        entities[i].vy = 0;
+                    }} else {{
+                        entities[i].y = ny;
+                    }}
                 }}
             }}
             if (i == 0) {{
@@ -899,7 +941,10 @@ int main(void) {{
                 rpg_init_party();
                 rpg_start_opening();
 #else
+                score = 0;
                 load_room(RETRO_MENU_TARGET_ROOM);
+                player_hp = RETRO_ACTOR_DEFS[entities[0].def].hp;
+                draw_hud();
 #endif
             }}
 #if RETRO_HAS_RPG

@@ -188,14 +188,12 @@ ANALYZE_CANVAS_JS = r"""
   }
   const data = ctx.getImageData(0, 0, w, h).data;
   const colors = new Set();
-  const sample = [];
   let nonBlack = 0;
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i] >> 3, g = data[i + 1] >> 3, b = data[i + 2] >> 3;
     const key = (r << 10) | (g << 5) | b;
     colors.add(key);
     if (r > 1 || g > 1 || b > 1) nonBlack++;
-    if ((i & 15) === 0) sample.push(key);
   }
   return {
     ok: true,
@@ -203,8 +201,50 @@ ANALYZE_CANVAS_JS = r"""
     height: canvas.height,
     uniqueColors: colors.size,
     nonBlackRatio: nonBlack / (w * h),
-    sample,
   };
+}
+"""
+
+# Watches the canvas (or a percent region of it) for a whole step and keeps the largest difference from
+# the frame the step started on. A single before/after capture misses short motion such as a jump that
+# has already landed by the time a slow emulator returns the screenshot.
+WATCH_START_JS = r"""
+([selector, region]) => {
+  const canvas = Array.from(document.querySelectorAll(selector)).find(c => c.width > 16 && c.height > 16);
+  const [l, t, r, b] = (region || [0, 0, 100, 100]).map(v => v / 100);
+  const w = 320, h = 240;
+  const tmp = document.createElement("canvas");
+  tmp.width = w;
+  tmp.height = h;
+  const ctx = tmp.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  const grab = () => {
+    ctx.drawImage(canvas, l * canvas.width, t * canvas.height, (r - l) * canvas.width, (b - t) * canvas.height, 0, 0, w, h);
+    return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+  };
+  const watch = { peak: 0, frames: 0, error: canvas ? null : "no canvas" };
+  window.__VECTRUNE_SCREEN_WATCH__ = watch;
+  if (!canvas) return;
+  const base = grab();
+  watch.sample = () => {
+    try {
+      const cur = grab();
+      let n = 0;
+      for (let i = 0; i < cur.length; i++) if (cur[i] !== base[i]) n++;
+      watch.peak = Math.max(watch.peak, n / cur.length);
+      watch.frames++;
+    } catch (e) { watch.error = String(e); }
+  };
+  watch.timer = setInterval(watch.sample, 30);
+}
+"""
+
+WATCH_STOP_JS = r"""
+() => {
+  const w = window.__VECTRUNE_SCREEN_WATCH__;
+  clearInterval(w.timer);
+  if (w.sample) w.sample();
+  return { peak: w.peak, frames: w.frames, error: w.error };
 }
 """
 
@@ -221,6 +261,20 @@ LIBRETRO_BUTTON_IDS: dict[str, int] = {
     "right": 7,
     "a": 8,
     "x": 9,
+}
+
+# retro-web preview default cabinet binds (see DEFAULT_KEY_BINDS in runtime/rune-web/src/retro/preview.js).
+# Keyboard input is used for web targets because the on-screen D-pad resolves direction from
+# pointer coordinates, which synthetic element events do not carry.
+WEB_KEYS: dict[str, str] = {
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "a": "Space",
+    "b": "KeyX",
+    "start": "Enter",
+    "select": "KeyP",
 }
 
 # Fallback keyboard map if simulateInput is unavailable
@@ -286,33 +340,6 @@ def start_http_server(serve_dir: Path, emu_data_dir: Path | None):
     return httpd, port
 
 
-def sample_diff_ratio(prev: list[int] | None, cur: list[int]) -> float:
-    if not prev or len(prev) != len(cur):
-        return 1.0
-    diff = sum(1 for a, b in zip(prev, cur) if a != b)
-    return diff / max(1, len(cur))
-
-
-def capture_screen_sample(page: Page, selector: str):
-    """Element screenshot downsampled (nearest) to 160x120 RGB for sprite-level diffing; None if PIL missing."""
-    try:
-        from PIL import Image  # type: ignore
-        import io
-
-        raw = page.locator(selector).first.screenshot()
-        img = Image.open(io.BytesIO(raw)).convert("RGB").resize((160, 120), Image.NEAREST)
-        return list(img.getdata())
-    except Exception:
-        return None
-
-
-def image_diff_ratio(prev, cur) -> float:
-    if not prev or not cur or len(prev) != len(cur):
-        return 1.0
-    diff = sum(1 for a, b in zip(prev, cur) if a != b)
-    return diff / max(1, len(cur))
-
-
 def wait_for_boot(page: Page, kind: str, timeout_secs: float) -> dict[str, Any]:
     selector = "#screen" if kind == "web" else "#game canvas"
     deadline = time.monotonic() + timeout_secs
@@ -322,6 +349,10 @@ def wait_for_boot(page: Page, kind: str, timeout_secs: float) -> dict[str, Any]:
         # Click EmulatorJS "Start Game" button if it appears
         if kind == "rom":
             try:
+        if kind == "rom":
+            missing = page.locator("text=/Error downloading core/")
+            if missing.count() > 0:
+                return {"ok": False, "reason": "no_core", "detail": (missing.first.text_content() or "").strip()}
                 start_btn = page.locator(".ejs_start_button, button:has-text('Start Game')")
                 if start_btn.count() > 0 and start_btn.first.is_visible():
                     start_btn.first.click(force=True)
@@ -403,6 +434,12 @@ def press_button(page: Page, kind: str, target: str, btn: str, hold_ms: int = 12
     if kind == "web":
         loc = page.locator(f"[data-btn='{mapped}']")
         if loc.count() > 0:
+    if kind == "web" and mapped in WEB_KEYS:
+        key = WEB_KEYS[mapped]
+        page.keyboard.down(key)
+        page.wait_for_timeout(hold_ms)
+        page.keyboard.up(key)
+        return
             loc.first.dispatch_event("pointerdown")
             page.wait_for_timeout(hold_ms)
             loc.first.dispatch_event("pointerup")
@@ -455,6 +492,9 @@ def run_target(
     boot_info = wait_for_boot(page, kind, timeout_secs)
     if not boot_info.get("ok") or boot_info.get("uniqueColors", 0) < 2:
         # Capture failure screenshot for debugging
+    if kind == "rom":
+        # The EmulatorJS toolbar fades in and out over the canvas and would count as a screen change.
+        page.add_style_tag(content=".ejs_menu_bar { display: none !important; }")
         fail_shot = out_dir / "boot_failure.png"
         try:
             page.screenshot(path=str(fail_shot))
@@ -463,9 +503,16 @@ def run_target(
         return {
             "target": target,
             "passed": False,
+        if boot_info.get("reason") == "no_core":
+            reason = f"compiled, but no emulator core to run it ({boot_info.get('detail')})"
+            print(f"    [NOT RUN] {target}: {reason}")
+            return {"target": target, "passed": False, "status": "not_run", "reason": reason, "steps": []}
+        print(f"    [FAIL] {target:6} / boot               blank or missing screen  -> {fail_shot}")
             "error": f"Boot failed or blank screen ({boot_info})",
             "steps": [],
         }
+            "status": "failed",
+            "reason": "did not boot",
 
     # Click canvas once to ensure focus + audio unlock
     try:
@@ -473,8 +520,6 @@ def run_target(
     except Exception:
         pass
 
-    prev_sample: list[int] | None = boot_info.get("sample")
-    prev_img = None
     step_results = []
     all_passed = True
 
@@ -484,6 +529,7 @@ def run_target(
 
         for b in step.get("press") or []:
             press_button(page, kind, target, b, hold_ms=110)
+        page.evaluate(WATCH_START_JS, [selector, step.get("region")])
             page.wait_for_timeout(120)
 
         hold = step.get("hold")
@@ -498,17 +544,15 @@ def run_target(
         frame = page.evaluate(ANALYZE_CANVAS_JS, selector)
         audio = page.evaluate("() => window.__VECTRUNE_AUDIO_PROBE__.summary()")
         fps = float(page.evaluate("() => window.__VECTRUNE_FPS_PROBE__.fps()"))
-        diff_ratio = sample_diff_ratio(prev_sample, frame.get("sample") or [])
-        # Prefer a real element screenshot diff (full compositor output) over the 64x48 canvas readback.
-        cur_img = capture_screen_sample(page, selector)
-        if cur_img is not None:
-            diff_ratio = image_diff_ratio(prev_img, cur_img)
-            prev_img = cur_img
+        watch = page.evaluate(WATCH_STOP_JS)
+        diff_ratio = float(watch["peak"])
 
         failures: list[str] = []
         if not frame.get("ok"):
             failures.append(f"canvas readback failed: {frame.get('reason')}")
         else:
+        if watch.get("error"):
+            failures.append(f"screen watch failed: {watch['error']}")
             if step.get("expect_screen") == "non_blank" and frame.get("uniqueColors", 0) < 2:
                 failures.append(f"screen is blank (uniqueColors={frame.get('uniqueColors')})")
             min_colors = step.get("expect_min_colors")
@@ -521,6 +565,9 @@ def run_target(
 
         exp_audio = step.get("expect_audio")
         if exp_audio in ("active", "melody"):
+            max_diff = step.get("max_diff")
+            if max_diff is not None and diff_ratio > float(max_diff):
+                failures.append(f"screen changed without input (diff={diff_ratio:.3%}, allowed <= {float(max_diff):.3%})")
             if audio.get("peakRms", 0.0) < 0.002 or audio.get("activeFrames", 0) < 2:
                 failures.append(
                     f"expected {exp_audio} audio, got peakRms={audio.get('peakRms', 0.0):.4f} activeFrames={audio.get('activeFrames', 0)}"
@@ -570,8 +617,6 @@ def run_target(
                 "screenshot": shot_path,
             }
         )
-        if frame.get("ok"):
-            prev_sample = frame.get("sample")
 
     return {
         "target": target,
@@ -579,6 +624,8 @@ def run_target(
         "steps": step_results,
     }
 
+        "status": "passed" if all_passed else "failed",
+        "reason": "" if all_passed else "failed: " + ", ".join(s["name"] for s in step_results if not s["passed"]),
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -596,7 +643,7 @@ def main() -> int:
     httpd, port = start_http_server(serve_dir, emu_data_dir)
     base_url = f"http://127.0.0.1:{port}"
     results = []
-    overall_ok = True
+    unbuilt = manifest.get("unbuilt") or []
 
     try:
         with sync_playwright() as p:
@@ -633,8 +680,6 @@ def main() -> int:
                     float(manifest.get("timeout_secs", 45)),
                 )
                 results.append(res)
-                if not res["passed"]:
-                    overall_ok = False
                 context.close()
             browser.close()
     finally:
@@ -642,7 +687,30 @@ def main() -> int:
 
     report_path = artifacts_dir / "report.json"
     report_path.write_text(
-        json.dumps({"suite": manifest["suite_name"], "passed": overall_ok, "results": results}, indent=2),
+        json.dumps(
+            {
+                "suite": manifest["suite_name"],
+                "passed": overall_ok,
+                "complete": untested == 0,
+                "outcomes": outcomes,
+                "results": results,
+            },
+            indent=2,
+        ),
+    # Targets that were skipped or never ran are listed separately and never counted as passing.
+    outcomes = [{"target": r["target"], "status": r["status"], "reason": r["reason"]} for r in results] + unbuilt
+    count = lambda *kinds: sum(1 for o in outcomes if o["status"] in kinds)
+    untested = count("skipped", "not_run")
+    overall_ok = count("failed", "build_failed") == 0 and not (manifest.get("strict") and untested)
+    print("\n  Target summary")
+    for o in outcomes:
+        label = o["status"].replace("_", " ").upper()
+        print(f"    {o['target']:10} {label:13}{o['reason']}".rstrip())
+    print(
+        f"  {count('passed')} of {len(outcomes)} targets passed, "
+        f"{count('failed', 'build_failed')} failed, {untested} not tested"
+    )
+
         encoding="utf-8",
     )
     print(f"\nReport written to {report_path}")

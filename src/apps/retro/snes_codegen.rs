@@ -214,7 +214,7 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     write_u8_array(&mut hdr, &ir.tile_flags[..128]);
     hdr.push_str("};\n\n");
 
-    hdr.push_str("typedef struct { u8 sprite_tile; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; u8 is_16x16; } RetroActorDef;\n");
+    hdr.push_str("typedef struct { u8 sprite_tile; u8 pal_slot; u8 behavior; u8 hitbox_w; u8 hitbox_h; u8 speed; u8 gravity; u8 jump; u8 hp; u8 is_16x16; u8 gravity_interval; u8 max_fall; } RetroActorDef;\n");
     let actor_count = ir.actors.len().max(1);
     let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
@@ -223,7 +223,7 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
         let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
         let _ = writeln!(
             hdr,
-            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
             stile,
             a.palette_slot,
             a.behavior,
@@ -234,11 +234,13 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
             a.jump,
             a.hp,
             is16,
+            a.gravity_interval,
+            a.max_fall,
             a.name
         );
     }
     if ir.actors.is_empty() {
-        hdr.push_str("    { 1, 0, 0, 8, 8, 2, 1, 5, 3, 0 },\n");
+        hdr.push_str("    { 1, 0, 0, 8, 8, 2, 1, 5, 3, 0, 4, 4 },\n");
     }
     hdr.push_str("};\n\n");
 
@@ -452,6 +454,8 @@ static s16 spawn_x = 16, spawn_y = 16;
 static u8 invuln = 0;
 static u16 score = 0, prev_pad = 0;
 static s8 active_music = -2;
+static u16 hud_score = 0;
+static u8 hud_hp = 0;
 
 static void select_music(s8 idx) {{
     if (idx == active_music) return;
@@ -505,6 +509,7 @@ static void draw_sprite_entry(s16 sx, s16 sy, u8 tile, u8 pal, u8 is16) {{
 
 static void draw_hud(void) {{
     retro_snes_print(1, 1, "HP:");
+#if RETRO_HAS_RPG
     retro_snes_print_u16(4, 1, player_hp, 3);
     retro_snes_print(9, 1, "LV:");
     retro_snes_print_u16(12, 1, player_lv, 2);
@@ -512,6 +517,12 @@ static void draw_hud(void) {{
     retro_snes_print_u16(18, 1, player_gold, 4);
     retro_snes_print(24, 1, "SC:");
     retro_snes_print_u16(27, 1, score, 4);
+#else
+    retro_snes_print_u16(4, 1, player_hp, 2);
+    retro_snes_print(22, 1, "SC:");
+    retro_snes_print_u16(25, 1, score, 5);
+#endif
+    hud_score = score; hud_hp = player_hp;
 }}
 
 static void draw_title_screen(void) {{
@@ -580,6 +591,16 @@ static void draw_cutscene_frame(void) {{
     draw_sprite_entry(120, 72, pdef->sprite_tile, 0, pdef->is_16x16);
     retro_snes_oam_end();
 #endif
+}}
+
+{platformer_step}
+static u8 player_start_hp(void) {{
+    u8 k;
+    for (k = 0; k < RETRO_ACTOR_DEF_COUNT; ++k) {{
+        if (RETRO_ACTOR_DEFS[k].behavior == BEHAV_PLATFORMER_PLAYER ||
+            RETRO_ACTOR_DEFS[k].behavior == BEHAV_TOPDOWN_PLAYER) return RETRO_ACTOR_DEFS[k].hp;
+    }}
+    return 3;
 }}
 
 static void load_room(u8 idx, s16 ov_x, s16 ov_y) {{
@@ -685,6 +706,8 @@ int main(void) {{
                 cutscene_idx = 0;
                 draw_cutscene_frame();
 #else
+                score = 0;
+                player_hp = player_start_hp();
                 load_room(0, -1, -1);
 #endif
             }}
@@ -710,16 +733,7 @@ int main(void) {{
                 if (!entities[i].active) continue;
                 def = &RETRO_ACTOR_DEFS[entities[i].def];
                 if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
-                    if ((pad & RETRO_BTN_LEFT) && !(tile_flags_at(entities[i].x - def->speed, entities[i].y + 4) & COLL_SOLID)) entities[i].x -= def->speed;
-                    if ((pad & RETRO_BTN_RIGHT) && !(tile_flags_at(entities[i].x + def->hitbox_w + def->speed, entities[i].y + 4) & COLL_SOLID)) entities[i].x += def->speed;
-                    if ((pressed & RETRO_BTN_A) && entities[i].grounded) {{ entities[i].vy = -(s8)def->jump; entities[i].grounded = 0; }}
-                    if (entities[i].vy < 4) entities[i].vy += (def->gravity ? def->gravity : 1);
-                    if (entities[i].vy >= 0 && (tile_flags_at(entities[i].x + 2, entities[i].y + def->hitbox_h + entities[i].vy) & COLL_SOLID)) {{
-                        entities[i].y = ((entities[i].y + def->hitbox_h + entities[i].vy) & ~7) - def->hitbox_h;
-                        entities[i].vy = 0; entities[i].grounded = 1;
-                    }} else {{
-                        entities[i].y += entities[i].vy; entities[i].grounded = 0;
-                    }}
+                    step_platformer(&entities[i], def, (pad & RETRO_BTN_LEFT) ? 1 : 0, (pad & RETRO_BTN_RIGHT) ? 1 : 0, (pressed & RETRO_BTN_A) ? 1 : 0);
                 }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
                     s16 nx = entities[i].x;
                     s16 ny = entities[i].y;
@@ -749,6 +763,7 @@ int main(void) {{
                 }}
             }}
 
+            if (score != hud_score || player_hp != hud_hp) draw_hud();
             retro_snes_oam_begin();
             for (i = 0; i < MAX_ENTITIES; ++i) {{
                 const RetroActorDef *def;
@@ -771,6 +786,7 @@ int main(void) {{
         coll_hazard = COLL_HAZARD,
         behav_plat = BEHAV_PLATFORMER_PLAYER,
         behav_top = BEHAV_TOPDOWN_PLAYER,
+        platformer_step = crate::apps::retro::platformer::platformer_step_c("u8", "s8", "s16"),
         rules_hazard_c = rules_hazard_c,
         rules_actor_c = rules_actor_c,
     );

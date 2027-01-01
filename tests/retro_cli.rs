@@ -23,7 +23,7 @@ fn retro_check_validates_cavern_hop_example() {
         output.status.success(),
         "retro check failed:\nstdout:\n{stdout}\nstderr:\n{stderr}"
     );
-    assert!(stdout.contains("Retro check OK: Cavern Hop"), "{stdout}");
+    assert!(stdout.contains("Retro check: Cavern Hop"), "{stdout}");
     assert!(
         stdout.contains("Supported chipsets : atari2600, atari800, c64, zxspectrum, nes, amiga, sms, atari7800, pce, genesis, gb, gg, neogeo, snes, gbc, gba"),
         "{stdout}"
@@ -43,6 +43,30 @@ fn retro_check_validates_cavern_hop_example() {
     assert!(stdout.contains("@Sprite/hero/idle/16bit"), "{stdout}");
     assert!(stdout.contains("@Sprite/hero/idle/c64"), "{stdout}");
     assert!(stdout.contains("@Sprite/hero/idle/atari800"), "{stdout}");
+}
+
+/// The emulator suite must name every chipset Cavern Hop claims to support, plus the web preview,
+/// so a newly supported target cannot be left untested without anyone noticing.
+#[test]
+fn cavern_hop_retro_suite_covers_every_supported_target() {
+    fn list_after(src: &str, key: &str) -> std::collections::BTreeSet<String> {
+        let line = src
+            .lines()
+            .find(|l| l.trim_start().starts_with(key))
+            .unwrap_or_else(|| panic!("missing `{key}`"));
+        let (_, list) = line.split_once('[').unwrap();
+        list.trim_end()
+            .trim_end_matches(']')
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .collect()
+    }
+    let dir = "examples/games/retro/cavern_hop";
+    let game = fs::read_to_string(format!("{dir}/cavern_hop.rune")).unwrap();
+    let suite = fs::read_to_string(format!("{dir}/cavern_hop.retro.test.rune")).unwrap();
+    let mut expected = list_after(&game, "supported =");
+    expected.insert("web".to_string());
+    assert_eq!(list_after(&suite, "targets ="), expected);
 }
 
 #[test]
@@ -332,11 +356,10 @@ fn retro_build_genesis_and_snes_emit_c_generate_complete_projects() {
     );
     let gen_data = fs::read_to_string(gen_dir.join("game_data.h")).unwrap();
     let gen_main = fs::read_to_string(gen_dir.join("main.c")).unwrap();
-    let gen_mk = fs::read_to_string(gen_dir.join("Makefile")).unwrap();
     assert!(gen_data.contains("RETRO_GEN_BG_TILES"));
     assert!(gen_main.contains("SYS_doVBlankProcess()"));
     assert!(gen_main.contains("score += 10;"));
-    assert!(gen_mk.contains("makefile.gen"));
+    assert!(gen_dir.join("retro_hal_genesis.c").is_file());
 
     // 2. SNES (--emit-c on a 3-chipset game)
     let snes_proj = dir.path().join("snes_proj");
@@ -375,7 +398,8 @@ fn retro_build_genesis_and_snes_emit_c_generate_complete_projects() {
     let snes_main = fs::read_to_string(snes_dir.join("main.c")).unwrap();
     let snes_mk = fs::read_to_string(snes_dir.join("Makefile")).unwrap();
     assert!(snes_data.contains("RETRO_SNES_BG_TILES"));
-    assert!(snes_main.contains("WaitForVBlank()"));
+    let snes_hal = fs::read_to_string(snes_dir.join("retro_hal_snes.c")).unwrap();
+    assert!(snes_hal.contains("WaitForVBlank()"));
     assert!(snes_main.contains("score += 10;"));
     assert!(snes_mk.contains("snes_rules"));
 }
@@ -427,7 +451,7 @@ fn retro_tiers_1_2_3_emit_c_and_gbdk_installer_gate() {
         ("atari2600", "TIA_WSYNC"),
         ("c64", "VIC_BORDER"),
         ("zxspectrum", "ZX_ATTR_RAM"),
-        ("pce", "PCE_VDC_STAT"),
+        ("pce", "retro_pce_wait_vblank()"),
         ("atari7800", "MARIA_MSTAT"),
         ("atari800", "ANTIC_VCOUNT"),
         ("gb", "wait_vbl_done()"),

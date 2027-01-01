@@ -237,7 +237,7 @@ pub fn emit_tier3_c_project(
     write_u8_array(&mut hdr, &ir.tile_flags[..128]);
     hdr.push_str("};\n\n");
 
-    hdr.push_str("typedef struct { uint8_t sprite_tile; uint8_t is_16x16; uint8_t pal_slot; uint8_t behavior; uint8_t hitbox_w; uint8_t hitbox_h; uint8_t speed; uint8_t gravity; uint8_t jump; uint8_t hp; } RetroActorDef;\n");
+    hdr.push_str("typedef struct { uint8_t sprite_tile; uint8_t is_16x16; uint8_t pal_slot; uint8_t behavior; uint8_t hitbox_w; uint8_t hitbox_h; uint8_t speed; uint8_t gravity; uint8_t jump; uint8_t hp; uint8_t gravity_interval; uint8_t max_fall; } RetroActorDef;\n");
     let actor_count = ir.actors.len().max(1);
     let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
@@ -246,12 +246,13 @@ pub fn emit_tier3_c_project(
         let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
         let _ = writeln!(
             hdr,
-            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }},",
-            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }},",
+            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp,
+            a.gravity_interval, a.max_fall
         );
     }
     if ir.actors.is_empty() {
-        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
+        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3, 4, 4 },\n");
     }
     hdr.push_str("};\n\n");
 
@@ -420,6 +421,8 @@ static uint8_t room_w = 20;
 static uint8_t room_h = 18;
 static uint8_t room_off_x = 0;
 static uint8_t room_off_y = 0;
+static uint8_t cam_x = 0;
+static uint8_t cam_y = 0;
 static uint8_t game_mode = RETRO_START_IS_MENU ? 0 : 2;
 static uint8_t cutscene_idx = 0;
 static uint8_t player_hp = 58;
@@ -594,6 +597,7 @@ static uint8_t tile_flags_at(int16_t px, int16_t py) {{
 
 static void draw_hud(void) {{
     print_at(0, 0, "HP:");
+#if RETRO_HAS_RPG
     print_u16(3, 0, player_hp, 3);
     print_at(7, 0, "LV:");
     print_u16(10, 0, player_lv, 2);
@@ -601,6 +605,11 @@ static void draw_hud(void) {{
     print_u16(15, 0, player_gold, 4);
     print_at(21, 0, "SC:");
     print_u16(24, 0, score, 4);
+#else
+    print_u16(3, 0, player_hp, 2);
+    print_at(21, 0, "SC:");
+    print_u16(24, 0, score, 5);
+#endif
 }}
 
 static void draw_title_screen(void) {{
@@ -662,30 +671,62 @@ static void draw_cutscene_frame(void) {{
 #endif
 }}
 
+{platformer_step}
+static uint8_t player_start_hp(void) {{
+    uint8_t k;
+    for (k = 0; k < RETRO_ACTOR_DEF_COUNT; ++k) {{
+        if (RETRO_ACTOR_DEFS[k].behavior == BEHAV_PLATFORMER_PLAYER ||
+            RETRO_ACTOR_DEFS[k].behavior == BEHAV_TOPDOWN_PLAYER) return RETRO_ACTOR_DEFS[k].hp;
+    }}
+    return 3;
+}}
+
+/* Follow the player in rooms larger than the 30x19 tile view. */
+static uint8_t center_camera(int16_t px, int16_t py) {{
+    int16_t cx = 0, cy = 0;
+    uint8_t moved;
+    if (room_w > 30) {{
+        cx = (int16_t)((px >> 3) - 15);
+        if (cx < 0) cx = 0;
+        if (cx > room_w - 30) cx = (int16_t)(room_w - 30);
+    }}
+    if (room_h > 19) {{
+        cy = (int16_t)((py >> 3) - 10);
+        if (cy < 0) cy = 0;
+        if (cy > room_h - 19) cy = (int16_t)(room_h - 19);
+    }}
+    moved = (cx != cam_x || cy != cam_y);
+    cam_x = (uint8_t)cx;
+    cam_y = (uint8_t)cy;
+    return moved;
+}}
+
+static void draw_room(void) {{
+    uint8_t r, c;
+    for (r = 0; r + cam_y < room_h && (room_off_y + r) < 20; ++r) {{
+        for (c = 0; c + cam_x < room_w && (room_off_x + c) < 30; ++c) {{
+            uint8_t t = room_tiles[(uint16_t)(r + cam_y) * (uint16_t)room_w + (uint16_t)(c + cam_x)];
+            MEM_BG0_MAP[((uint16_t)(room_off_y + r) << 5) + (uint16_t)(room_off_x + c)] = t;
+        }}
+    }}
+}}
+
 static void load_room(uint8_t idx) {{
-    uint8_t i, r, c;
+    uint8_t i;
     uint16_t total;
     if (idx >= RETRO_ROOM_COUNT) idx = 0;
     game_mode = 2;
     room_w = RETRO_ROOM_W[idx];
     room_h = RETRO_ROOM_H[idx];
-    if (room_w == 0 || room_w > 30) room_w = 20;
-    if (room_h == 0 || room_h > 19) room_h = 18;
+    if (room_w == 0 || room_h == 0 || (uint16_t)room_w * (uint16_t)room_h > 1024) {{ room_w = 20; room_h = 18; }}
     total = (uint16_t)room_w * (uint16_t)room_h;
     if (total > 1024) total = 1024;
     rle_unpack(RETRO_ROOM_MAPS[idx], room_tiles, total);
     room_off_x = (room_w < 30) ? (uint8_t)((30 - room_w) >> 1) : 0;
     room_off_y = (room_h < 19) ? (uint8_t)(1 + ((19 - room_h) >> 1)) : 1;
 
-    clear_screen();
-    draw_hud();
-    for (r = 0; r < room_h && (room_off_y + r) < 20; ++r) {{
-        for (c = 0; c < room_w && (room_off_x + c) < 30; ++c) {{
-            uint8_t t = room_tiles[(uint16_t)r * (uint16_t)room_w + (uint16_t)c];
-            MEM_BG0_MAP[((uint16_t)(room_off_y + r) << 5) + (uint16_t)(room_off_x + c)] = t;
-        }}
-    }}
-
+    cam_x = 0;
+    cam_y = 0;
     for (i = 0; i < MAX_ENTITIES; ++i) entities[i].active = 0;
     for (i = 0; i < RETRO_ROOM_SPAWN_COUNTS[idx] && i < MAX_ENTITIES; ++i) {{
         const RetroSpawn *sp = &RETRO_ROOM_SPAWNS[idx][i];
@@ -696,7 +737,12 @@ static void load_room(uint8_t idx) {{
         entities[i].vx = 0;
         entities[i].vy = 0;
         entities[i].grounded = 0;
+        if (RETRO_ACTOR_DEFS[sp->actor_def].behavior == BEHAV_PLATFORMER_PLAYER ||
+            RETRO_ACTOR_DEFS[sp->actor_def].behavior == BEHAV_TOPDOWN_PLAYER) center_camera(entities[i].x, entities[i].y);
     }}
+    clear_screen();
+    draw_hud();
+    draw_room();
     if (RETRO_ROOM_MUSIC[idx] >= 0) select_music(RETRO_ROOM_MUSIC[idx]);
     else if (RETRO_MUSIC_COUNT > 0) select_music(0);
 }}
@@ -735,6 +781,8 @@ int main(void) {{
                 cutscene_idx = 0;
                 draw_cutscene_frame();
 #else
+                score = 0;
+                player_hp = player_start_hp();
                 load_room(0);
 #endif
             }}
@@ -753,7 +801,10 @@ int main(void) {{
             for (idx = 0; idx < MAX_ENTITIES; ++idx) {{
                 if (!entities[idx].active) continue;
                 const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[idx].def];
-                if (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER) {{
+                if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
+                    step_platformer(&entities[idx], def, (keys & KEY_LEFT) != 0, (keys & KEY_RIGHT) != 0, (pressed & KEY_A) != 0);
+                    if (center_camera(entities[idx].x, entities[idx].y)) draw_room();
+                }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
                     int16_t nx = entities[idx].x;
                     int16_t ny = entities[idx].y;
                     uint8_t spd = def->speed ? def->speed : 1;
@@ -769,14 +820,15 @@ int main(void) {{
                         !(tile_flags_at(entities[idx].x + 12, ny + 8) & COLL_SOLID)) {{
                         entities[idx].y = ny;
                     }}
+                    if (center_camera(entities[idx].x, entities[idx].y)) draw_room();
                 }}
             }}
             oam_begin();
             for (idx = 0; idx < MAX_ENTITIES; ++idx) {{
                 if (!entities[idx].active) continue;
                 const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[idx].def];
-                int16_t sx = (int16_t)(entities[idx].x + ((int16_t)room_off_x << 3));
-                int16_t sy = (int16_t)(entities[idx].y + ((int16_t)room_off_y << 3));
+                int16_t sx = (int16_t)(entities[idx].x + (((int16_t)room_off_x - cam_x) << 3));
+                int16_t sy = (int16_t)(entities[idx].y + (((int16_t)room_off_y - cam_y) << 3));
                 draw_sprite_entry(sx, sy, def->sprite_tile, def->is_16x16);
             }}
             oam_end();
@@ -791,6 +843,7 @@ int main(void) {{
                     coll_hazard = COLL_HAZARD,
                     behav_plat = BEHAV_PLATFORMER_PLAYER,
                     behav_top = BEHAV_TOPDOWN_PLAYER,
+                    platformer_step = crate::apps::retro::platformer::platformer_step_c("uint8_t", "int8_t", "int16_t"),
                 ),
                 "CC := arm-none-eabi-gcc\nOBJCOPY := arm-none-eabi-objcopy\n\
                  all: game.gba\n\
