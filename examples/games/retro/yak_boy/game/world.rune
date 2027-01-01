@@ -86,8 +86,8 @@ encounter_rate = 18
 legend = {"#": "wall", "d": "drain_floor", "s": "drain_slime", "~": "water", "P": "player", "G": "tape_goth", "B": "boss_roomba", "O": "warp_drains_out"}
 grid:
     "########################################"
-    "#dddddd#dddddddddddddddd#dddddddddGdddd#"
-    "#ddBsdd#dd~~~~~~dd~~~~dd#ddssssdddddddd#"
+    "#ddddddddddddddddddddddd#dddddddddBdddd#"
+    "#ddGsdd#dd~~~~~~dd~~~~dd#ddssssdddddddd#"
     "#ddssdd#dd~~~~~~dd~~~~dd#ddssssddddd####"
     "#dddddd#dddddddddddddddd#dddddddddd#ddd#"
     "#dd#####ddd##########ddd#######dd###ddd#"
@@ -453,7 +453,7 @@ encounter_rate = 19
 legend = {"^": "mountain", "i": "ice_floor", "x": "ice_crystal", "~": "water", "P": "player", "Y": "boss_yeti_dj", "O": "warp_cavern_out"}
 grid:
     "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
-    "^iiiiiii^iiiiiiiiiiiiiiiii^iiiiiiiiiiiiii^"
+    "^iiiiiii^iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii^"
     "^iixxxii^iii~~~~~~~iiiiiii^iiiixxxxiiiiii^"
     "^iixxxii^iii~~~~~~~iiiiiii^iiiiixYiiiiiii^"
     "^iiiiiii^iiiiiiiiiiiiiiiii^iiiiiiiiiiiiii^"
