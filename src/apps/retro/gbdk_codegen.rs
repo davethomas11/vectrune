@@ -258,7 +258,7 @@ pub fn emit_gbdk_c_project(
     hdr.push_str("};\n\n");
 
     // Actor definitions
-    hdr.push_str("typedef struct { uint8_t sprite_tile; uint8_t is_16x16; uint8_t pal_slot; uint8_t behavior; uint8_t hitbox_w; uint8_t hitbox_h; uint8_t speed; uint8_t gravity; uint8_t jump; uint8_t hp; } RetroActorDef;\n");
+    hdr.push_str("typedef struct { uint8_t sprite_tile; uint8_t is_16x16; uint8_t pal_slot; uint8_t behavior; uint8_t hitbox_w; uint8_t hitbox_h; uint8_t speed; uint8_t gravity; uint8_t jump; uint8_t hp; uint8_t gravity_interval; uint8_t max_fall; } RetroActorDef;\n");
     let actor_count = ir.actors.len().max(1);
     let _ = writeln!(hdr, "#define RETRO_ACTOR_DEF_COUNT {actor_count}");
     hdr.push_str("static const RetroActorDef RETRO_ACTOR_DEFS[RETRO_ACTOR_DEF_COUNT] = {\n");
@@ -267,12 +267,13 @@ pub fn emit_gbdk_c_project(
         let is16 = if a.is_16x16 && ((stile as usize) + 3) < spr_tile_count { 1 } else { 0 };
         let _ = writeln!(
             hdr,
-            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
-            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp, a.name
+            "    {{ {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            stile, is16, a.palette_slot, a.behavior, a.hitbox_w, a.hitbox_h, a.speed, a.gravity, a.jump, a.hp,
+            a.gravity_interval, a.max_fall, a.name
         );
     }
     if ir.actors.is_empty() {
-        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3 },\n");
+        hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3, 4, 4 },\n");
     }
     hdr.push_str("};\n\n");
 
@@ -727,6 +728,7 @@ pub fn emit_gbdk_c_project(
 #define BEHAV_TOPDOWN_PLAYER    {behav_top}
 
 typedef struct {{ uint8_t active; uint8_t def; uint16_t x; uint16_t y; int8_t vy; uint8_t grounded; }} Entity;
+static uint8_t grav_tick = 0;
 static Entity entities[MAX_ENTITIES];
 static uint8_t entity_count = 0;
 static uint8_t current_room = 0;
@@ -1511,14 +1513,44 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
         if (!entities[i].active) continue;
         def = &RETRO_ACTOR_DEFS[entities[i].def];
         if (def->behavior == BEHAV_PLATFORMER_PLAYER) {{
-            if ((pad & J_LEFT) && entities[i].x > def->speed) entities[i].x -= def->speed;
-            if ((pad & J_RIGHT) && entities[i].x + def->hitbox_w < max_px) entities[i].x += def->speed;
-            if ((pressed & J_A) && entities[i].grounded) {{ entities[i].vy = -(int8_t)def->jump; entities[i].grounded = 0; }}
-            if (entities[i].vy < 4) entities[i].vy += (def->gravity ? def->gravity : 1);
-            entities[i].y = (uint16_t)((int16_t)entities[i].y + entities[i].vy);
-            if (tile_flags_at(entities[i].x + 2, entities[i].y + def->hitbox_h) & COLL_SOLID) {{
-                entities[i].vy = 0; entities[i].grounded = 1;
+            uint8_t pbw = def->hitbox_w ? def->hitbox_w : 8, pbh = def->hitbox_h ? def->hitbox_h : 8;
+            uint8_t pspd = def->speed ? def->speed : 1;
+            if ((pad & J_LEFT) && entities[i].x >= pspd) {{
+                uint16_t c = entities[i].x - pspd;
+                if (!(tile_flags_at(c, entities[i].y + 1) & COLL_SOLID) &&
+                    !(tile_flags_at(c, entities[i].y + pbh - 2) & COLL_SOLID)) entities[i].x = c;
             }}
+            if ((pad & J_RIGHT) && entities[i].x + pbw + pspd <= max_px) {{
+                uint16_t c = entities[i].x + pspd;
+                if (!(tile_flags_at(c + pbw - 1, entities[i].y + 1) & COLL_SOLID) &&
+                    !(tile_flags_at(c + pbw - 1, entities[i].y + pbh - 2) & COLL_SOLID)) entities[i].x = c;
+            }}
+            if ((pressed & J_A) && entities[i].grounded) {{ entities[i].vy = -(int8_t)def->jump; entities[i].grounded = 0; }}
+            if (++grav_tick >= (def->gravity_interval ? def->gravity_interval : 1)) {{
+                grav_tick = 0;
+                if (entities[i].vy < (int8_t)(def->max_fall ? def->max_fall : 4)) entities[i].vy += (def->gravity ? def->gravity : 1);
+            }}
+            if (entities[i].vy >= 0) {{
+                uint16_t ny = entities[i].y + (uint16_t)entities[i].vy;
+                if ((tile_flags_at(entities[i].x + 1, ny + pbh) & COLL_SOLID) ||
+                    (tile_flags_at(entities[i].x + pbw - 2, ny + pbh) & COLL_SOLID)) {{
+                    entities[i].y = (uint16_t)(((ny + pbh) & (uint16_t)0xFFF8u) - pbh);
+                    entities[i].vy = 0; entities[i].grounded = 1;
+                }} else {{
+                    entities[i].y = ny; entities[i].grounded = 0;
+                }}
+            }} else {{
+                int16_t ny = (int16_t)entities[i].y + entities[i].vy;
+                if (ny < 0) ny = 0;
+                if ((tile_flags_at(entities[i].x + 1, (uint16_t)ny) & COLL_SOLID) ||
+                    (tile_flags_at(entities[i].x + pbw - 2, (uint16_t)ny) & COLL_SOLID)) {{
+                    entities[i].vy = 0;
+                }} else {{
+                    entities[i].y = (uint16_t)ny;
+                }}
+                entities[i].grounded = 0;
+            }}
+            update_camera_for(entities[i].x, entities[i].y, 0);
         }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
             uint8_t moved = 0, bw = def->hitbox_w ? def->hitbox_w : 8, bh = def->hitbox_h ? def->hitbox_h : 8;
             uint8_t spd = def->speed ? def->speed : 1;

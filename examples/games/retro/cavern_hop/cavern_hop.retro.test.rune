@@ -1,0 +1,35 @@
+#!RUNE
+# Cavern Hop — Cross-Target Retro Integration Smoke Test
+# Run with: vectrune retro test examples/games/retro/cavern_hop/cavern_hop.retro.test.rune --cdn
+
+@RetroTest/cavern_hop_smoke
+game = "cavern_hop.rune"
+targets = [nes, gb, gbc, sms, gg, pce, genesis, snes, gba, c64, atari2600, atari7800, atari800, zxspectrum, amiga, neogeo, web]
+timeout = 45
+
+@Step/title
+wait_frames = 120
+expect_screen = non_blank
+expect_audio = active
+screenshot = "01_title.png"
+
+@Step/start_game
+press = [a]
+wait_frames = 60
+expect_screen_changed = true
+screenshot = "02_level.png"
+
+@Step/walk_right
+hold = right:30
+wait_frames = 15
+expect_screen_changed = true
+min_diff = 0.0005
+screenshot = "03_walk.png"
+
+@Step/jump
+# Hold A briefly then sample mid-air (before the player lands again).
+hold = a:12
+wait_frames = 2
+expect_screen_changed = true
+min_diff = 0.0003
+screenshot = "04_jump.png"

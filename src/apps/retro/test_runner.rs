@@ -26,6 +26,7 @@ pub struct RetroTestStep {
     pub expect_screen: Option<String>,
     pub expect_min_colors: Option<u32>,
     pub expect_screen_changed: bool,
+    pub min_diff: Option<f64>,
     pub expect_audio: Option<String>,
     pub expect_min_fps: Option<u32>,
     pub screenshot: Option<String>,
@@ -166,6 +167,11 @@ pub fn parse_retro_test_suite(doc: &RuneDocument, test_file: &Path) -> Result<Re
             .get("expect_screen_changed")
             .map(val_bool)
             .unwrap_or(false);
+        let min_diff = sec.kv.get("min_diff").and_then(|v| match v {
+            Value::Number(n) if n.is_finite() && *n >= 0.0 => Some(*n),
+            Value::String(s) => s.trim().parse::<f64>().ok(),
+            _ => None,
+        });
         let expect_audio = sec
             .kv
             .get("expect_audio")
@@ -186,6 +192,7 @@ pub fn parse_retro_test_suite(doc: &RuneDocument, test_file: &Path) -> Result<Re
             expect_screen,
             expect_min_colors,
             expect_screen_changed,
+            min_diff,
             expect_audio,
             expect_min_fps,
             screenshot,
@@ -363,6 +370,7 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
 
     let mut target_plans = Vec::new();
     let mut skipped = Vec::new();
+    let mut build_failures: Vec<(String, String)> = Vec::new();
 
     for t in &raw_targets {
         let t_lower = t.trim().to_ascii_lowercase();
@@ -408,7 +416,18 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
 
         let rom_name = format!("{}.{}", suite.name, chipset.default_rom_extension());
         let rom_path = tmp_dir.path().join(&rom_name);
-        compile_rom_for_chipset(&game_doc, chipset, &tc, &rom_path)?;
+        if let Err(err) = compile_rom_for_chipset(&game_doc, chipset, &tc, &rom_path) {
+            let msg = format!("{err:#}");
+            if msg.contains("not yet implemented") {
+                println!("  [skip]  {:10} -> no ROM backend yet", chipset.id());
+                skipped.push(chipset.id().to_string());
+            } else {
+                let first = msg.lines().next().unwrap_or("build failed").to_string();
+                println!("  [FAIL]  {:10} -> build error: {first}", chipset.id());
+                build_failures.push((chipset.id().to_string(), first));
+            }
+            continue;
+        }
         let rom_bytes = fs::read(&rom_path)
             .with_context(|| format!("reading compiled ROM {}", rom_path.display()))?;
         let html = web_emu::render_web_emu_html(
@@ -437,8 +456,9 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
 
     ensure!(
         !target_plans.is_empty(),
-        "No runnable targets found (skipped: {}). Install a toolchain or include `web`.",
-        skipped.join(", ")
+        "No runnable targets found (skipped: {}, build failures: {}). Install a toolchain or include `web`.",
+        skipped.join(", "),
+        build_failures.len()
     );
 
     let manifest = RunnerManifest {
@@ -469,8 +489,21 @@ pub fn run_retro_test(test_file: &Path, opts: &RunRetroTestOptions) -> Result<()
     let status = cmd
         .status()
         .with_context(|| format!("launching Playwright retro test runner ({})", runner.display()))?;
+    println!();
+    if !skipped.is_empty() {
+        println!("Skipped targets : {}", skipped.join(", "));
+    }
+    if !build_failures.is_empty() {
+        println!("Build failures  :");
+        for (id, why) in &build_failures {
+            println!("  - {id}: {why}");
+        }
+    }
     if !status.success() {
         bail!("Retro integration tests failed (exit status {:?})", status.code());
+    }
+    if !build_failures.is_empty() {
+        bail!("{} target(s) failed to build", build_failures.len());
     }
     Ok(())
 }

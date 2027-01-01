@@ -293,6 +293,26 @@ def sample_diff_ratio(prev: list[int] | None, cur: list[int]) -> float:
     return diff / max(1, len(cur))
 
 
+def capture_screen_sample(page: Page, selector: str):
+    """Element screenshot downsampled (nearest) to 160x120 RGB for sprite-level diffing; None if PIL missing."""
+    try:
+        from PIL import Image  # type: ignore
+        import io
+
+        raw = page.locator(selector).first.screenshot()
+        img = Image.open(io.BytesIO(raw)).convert("RGB").resize((160, 120), Image.NEAREST)
+        return list(img.getdata())
+    except Exception:
+        return None
+
+
+def image_diff_ratio(prev, cur) -> float:
+    if not prev or not cur or len(prev) != len(cur):
+        return 1.0
+    diff = sum(1 for a, b in zip(prev, cur) if a != b)
+    return diff / max(1, len(cur))
+
+
 def wait_for_boot(page: Page, kind: str, timeout_secs: float) -> dict[str, Any]:
     selector = "#screen" if kind == "web" else "#game canvas"
     deadline = time.monotonic() + timeout_secs
@@ -454,6 +474,7 @@ def run_target(
         pass
 
     prev_sample: list[int] | None = boot_info.get("sample")
+    prev_img = None
     step_results = []
     all_passed = True
 
@@ -471,13 +492,18 @@ def run_target(
             press_button(page, kind, target, h_btn, hold_ms=max(100, int(h_frames * 16.7)))
 
         wait_frames = int(step.get("wait_frames") or 0)
-        wait_ms = max(250, int(wait_frames * 16.7))
+        wait_ms = max(250, int(wait_frames * 16.7)) if wait_frames >= 10 else max(30, int(wait_frames * 16.7))
         page.wait_for_timeout(wait_ms)
 
         frame = page.evaluate(ANALYZE_CANVAS_JS, selector)
         audio = page.evaluate("() => window.__VECTRUNE_AUDIO_PROBE__.summary()")
         fps = float(page.evaluate("() => window.__VECTRUNE_FPS_PROBE__.fps()"))
         diff_ratio = sample_diff_ratio(prev_sample, frame.get("sample") or [])
+        # Prefer a real element screenshot diff (full compositor output) over the 64x48 canvas readback.
+        cur_img = capture_screen_sample(page, selector)
+        if cur_img is not None:
+            diff_ratio = image_diff_ratio(prev_img, cur_img)
+            prev_img = cur_img
 
         failures: list[str] = []
         if not frame.get("ok"):
@@ -488,8 +514,10 @@ def run_target(
             min_colors = step.get("expect_min_colors")
             if min_colors is not None and frame.get("uniqueColors", 0) < int(min_colors):
                 failures.append(f"expected >= {min_colors} colors, got {frame.get('uniqueColors')}")
-            if step.get("expect_screen_changed") and diff_ratio < 0.003:
-                failures.append(f"screen did not change (diff={diff_ratio:.3%})")
+            min_diff = step.get("min_diff")
+            min_diff = float(min_diff) if min_diff is not None else 0.003
+            if step.get("expect_screen_changed") and diff_ratio < min_diff:
+                failures.append(f"screen did not change (diff={diff_ratio:.3%}, need >= {min_diff:.3%})")
 
         exp_audio = step.get("expect_audio")
         if exp_audio in ("active", "melody"):
