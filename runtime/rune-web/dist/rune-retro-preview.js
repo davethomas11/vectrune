@@ -3496,6 +3496,10 @@ const btnMobileUnlock = document.getElementById("btn-mobile-unlock");
 if (btnMobileLock) btnMobileLock.onclick = () => setMobilePlayLock(true);
 if (btnMobileUnlock) btnMobileUnlock.onclick = () => setMobilePlayLock(false);
 window.addEventListener("pointerdown", () => {
+  if (!audioCtx && !muted) try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  } catch (_) {
+  }
   if (pendingVoiceText) {
     const t = pendingVoiceText;
     pendingVoiceText = null;

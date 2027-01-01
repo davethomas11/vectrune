@@ -3661,6 +3661,8 @@ const btnMobileUnlock = document.getElementById("btn-mobile-unlock");
 if (btnMobileLock) btnMobileLock.onclick = () => setMobilePlayLock(true);
 if (btnMobileUnlock) btnMobileUnlock.onclick = () => setMobilePlayLock(false);
 window.addEventListener("pointerdown", () => {
+  // Browsers block audio until a gesture; cabinets without a power button have no other unlock on the title screen.
+  if (!audioCtx && !muted) try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
   if (pendingVoiceText) { const t = pendingVoiceText; pendingVoiceText = null; playRetroVoice(t); }
 });
 function rebootConsole() {
