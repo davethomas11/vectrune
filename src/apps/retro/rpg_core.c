@@ -284,7 +284,7 @@ static void rpg_place_box(void) {
 static void rpg_show_line(void) {
     const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
     uint8_t last = (rpg_dlg_line + 1 >= d->n) ? 1 : 0;
-    rpg_box(RPG_LINES[d->line + rpg_dlg_line], (last && d->inn > 0) ? " A:REST B:NO " : " A ");
+    rpg_box(RPG_LINE(d->line + rpg_dlg_line), (last && d->inn > 0) ? " A:REST B:NO " : " A ");
 }
 static void rpg_open_dialog(int16_t id) {
     const RpgDialogDef *d = &RPG_DIALOGS[id];
@@ -484,7 +484,7 @@ static void rpg_battle_sprites(void) {
         x = (int16_t)(24 + (int16_t)n * 20);
         y = (int16_t)(base - (int16_t)n * 15 - (rpg_foe_n == 1 ? 16 : 0));
         if (!f->is16) y = (int16_t)(y + 8);
-        RPG_SPRITE(x, y, f->tile, f->is16);
+        RPG_SPRITE(x, y, f->tile, f->is16, f->pal);
     }
     for (i = 0; i < rpg_ally_n; ++i) {
         const RpgHeroDef *p = &RPG_PARTY[rpg_ally[i].who];
@@ -493,7 +493,7 @@ static void rpg_battle_sprites(void) {
         x = (int16_t)(((int16_t)RPG_COLS << 3) - 40 - (int16_t)n * 12 - (rpg_active == i ? 8 : 0));
         y = (int16_t)(base - (int16_t)n * 15 - (rpg_ally_n == 1 ? 16 : 0));
         if (!p->is16) y = (int16_t)(y + 8);
-        RPG_SPRITE(x, y, p->tile, p->is16);
+        RPG_SPRITE(x, y, p->tile, p->is16, p->pal);
     }
     RPG_OAM_END();
 }

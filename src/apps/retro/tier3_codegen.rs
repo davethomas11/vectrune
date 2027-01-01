@@ -816,7 +816,7 @@ static void draw_actors(void) {{
 #define RPG_TILE_UNDER(x, y) room_tiles[(uint16_t)((y) >> 3) * (uint16_t)room_w + (uint16_t)((x) >> 3)]
 #define RPG_CLEAR() clear_screen()
 #define RPG_OAM_BEGIN() oam_begin()
-#define RPG_SPRITE(x, y, t, big) draw_sprite_entry(x, y, t, big)
+#define RPG_SPRITE(x, y, t, big, pal) draw_sprite_entry(x, y, t, big)
 #define RPG_OAM_END() oam_end()
 #define RPG_BEEP() gba_beep()
 #define RPG_MUSIC(m) select_music(m)

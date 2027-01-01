@@ -615,7 +615,7 @@ static void rpg_print(u16 col, u16 row, const char *txt) {{
 #define RPG_CLEAR() retro_gen_clear_screen()
 #define RPG_OAM_BEGIN() retro_gen_oam_begin()
 /* draw_actor_sprite takes the map position a 16x16 character stands on. */
-#define RPG_SPRITE(x, y, t, big) draw_actor_sprite((s16)((x) + ((big) ? 4 : 0)), (s16)((y) + ((big) ? 8 : 0)), t, 0, big)
+#define RPG_SPRITE(x, y, t, big, pal) draw_actor_sprite((s16)((x) + ((big) ? 4 : 0)), (s16)((y) + ((big) ? 8 : 0)), t, 0, big)
 #define RPG_OAM_END() retro_gen_oam_end()
 #define RPG_BEEP() retro_gen_beep()
 #define RPG_MUSIC(m) select_music(m)

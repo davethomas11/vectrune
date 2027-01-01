@@ -188,14 +188,31 @@ static inline void pce_vram_write16(uint16_t w) {
     *IO_VDC_DATA_HI = (uint8_t)(w >> 8);
 }
 
+/* Data past the 48 KB that stay mapped: the build appends it to the HuCard from bank 6 on. */
+#define PCE_FAR_BANK 6u
+
+/* Copy far data to RAM through the windows at 0x4000-0x7FFF. It runs from RAM, because code
+ * and constants of any size may sit in that window. Interrupts are always off. */
+__attribute__((noinline, section(".data.pce_far"))) static void pce_far_copy(uint8_t *dst, uint16_t off, uint8_t n) {
+    const volatile uint8_t *src = (const volatile uint8_t *)(0x4000u + (off & 0x1FFFu));
+    uint8_t bank = (uint8_t)(PCE_FAR_BANK + (uint8_t)(off >> 13));
+    uint8_t i;
+    __asm__ volatile("lda %0\n\ttam #4\n\tinc\n\ttam #8" : : "r"(bank) : "a", "p");
+    for (i = 0; i != n; ++i) ((volatile uint8_t *)dst)[i] = src[i];
+    __asm__ volatile("lda #1\n\ttam #4\n\tinc\n\ttam #8" : : : "a", "p");
+}
+
+static uint8_t pce_tile_buf[16];
+
 /* Upload NES-style 2bpp BG tiles (16 bytes each: 8B plane0 + 8B plane1) into PCE 4bpp BG VRAM */
-static void retro_pce_upload_bg_tiles(const uint8_t *chr, uint16_t count) {
+static void retro_pce_upload_bg_tiles(uint16_t far, uint16_t count) {
     uint16_t t;
     uint8_t r;
     vdc_reg(VDC_REG_VRAM_WRITE_ADDR, PCE_VRAM_BG);
     *IO_VDC_INDEX = VDC_REG_VRAM_DATA;
     for (t = 0; t < count; ++t) {
-        const uint8_t *src = chr + (t << 4);
+        const uint8_t *src = pce_tile_buf;
+        pce_far_copy(pce_tile_buf, (uint16_t)(far + (t << 4)), 16);
         /* PCE BG tile: 8 words of interleaved (p0, p1), followed by 8 words of (p2, p3)=0 */
         for (r = 0; r < 8; ++r) {
             pce_vram_write16((uint16_t)src[r] | ((uint16_t)src[r + 8] << 8));
@@ -207,13 +224,14 @@ static void retro_pce_upload_bg_tiles(const uint8_t *chr, uint16_t count) {
 }
 
 /* Upload NES-style 2bpp 8x8 sprite tiles into PCE 16x16 4bpp sprite patterns (top-left 8x8) */
-static void retro_pce_upload_spr_tiles(const uint8_t *chr, uint16_t count) {
+static void retro_pce_upload_spr_tiles(uint16_t far, uint16_t count) {
     uint16_t t;
     uint8_t r;
     vdc_reg(VDC_REG_VRAM_WRITE_ADDR, PCE_VRAM_SPR);
     *IO_VDC_INDEX = VDC_REG_VRAM_DATA;
     for (t = 0; t < count; ++t) {
-        const uint8_t *src = chr + (t << 4);
+        const uint8_t *src = pce_tile_buf;
+        pce_far_copy(pce_tile_buf, (uint16_t)(far + (t << 4)), 16);
         /* Plane 0: 16 words (bit 15..8 = left 8 px) */
         for (r = 0; r < 8; ++r) pce_vram_write16((uint16_t)src[r] << 8);
         for (r = 0; r < 8; ++r) pce_vram_write16(0x0000u);
@@ -330,6 +348,12 @@ static void retro_pce_hide_sprites(void) {
 static void retro_pce_wait_vblank(void) {
     while (((*IO_VDC_STATUS) & VDC_FLAG_VBLANK) == 0u) {}
     pce_music_vbl_step();
+}
+
+/* Give initialized variables (and pce_far_copy) their contents. Call this first in main: the
+ * llvm-mos PC Engine startup has the source and destination of this copy swapped. */
+static inline void retro_pce_init_data(void) {
+    __asm__ volatile("tii __data_load_start, __data_start, #__data_size" : : : "memory");
 }
 
 static void retro_pce_init(void) {

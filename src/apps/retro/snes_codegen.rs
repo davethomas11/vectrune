@@ -702,7 +702,7 @@ static void draw_actors(void) {{
 #define RPG_TILE_UNDER(x, y) room_tiles[(u16)((y) >> 3) * (u16)room_w + (u16)((x) >> 3)]
 #define RPG_CLEAR() retro_snes_clear_screen()
 #define RPG_OAM_BEGIN() retro_snes_oam_begin()
-#define RPG_SPRITE(x, y, t, big) draw_sprite_entry(x, y, t, 0, big)
+#define RPG_SPRITE(x, y, t, big, pal) draw_sprite_entry(x, y, t, 0, big)
 #define RPG_OAM_END() retro_snes_oam_end()
 #define RPG_BEEP() retro_snes_beep()
 #define RPG_MUSIC(m) select_music(m)

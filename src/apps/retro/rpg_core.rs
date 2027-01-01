@@ -81,6 +81,17 @@ fn index<'a>(ids: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
 
 /// Emit all RPG tables for [`core_c`], plus the opening cutscene table.
 pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
+    emit(out, game, None);
+}
+
+/// Like [`emit_tables`], but dialog text goes to `far` as NUL-terminated ASCII instead of the
+/// C header, for consoles that keep it in a switched ROM bank. The header gets `RPG_LINE_AT[]`
+/// (offsets into `far`) and `RPG_LINE_SIZE`, and the backend defines `RPG_LINE(n)`.
+pub fn emit_tables_far(out: &mut String, game: &NesCompiledGame, far: &mut Vec<u8>) {
+    emit(out, game, Some(far));
+}
+
+fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>) {
     let Some(ref rpg) = game.rpg else {
         out.push_str("#define RETRO_HAS_RPG 0\n\n");
         return;
@@ -117,10 +128,11 @@ pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
         }
         s
     };
-    let sprite = |name: &str| -> (u8, u8) {
+    let sprite = |name: &str| -> (u8, u8, u8) {
         (
             game.sprite_tile_map.get(name).map_or(1, |t| t.0),
             game.sprite_16x16_map.contains(name) as u8,
+            game.sprite_tile_map.get(name).map_or(0, |t| t.1),
         )
     };
 
@@ -149,19 +161,19 @@ pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
     let _ = writeln!(out, "    {{ \"BASE\", \"SKILL\", {{ 0, 0, 0, 0, 0 }}, 1, {{ {} }} }}\n}};", skill_list(&[]));
 
     let _ = writeln!(out, "#define RPG_PARTY_N {}", rpg.party.len().max(1));
-    out.push_str("typedef struct { const char *name; int16_t st[5]; uint8_t level; uint8_t on; uint8_t job; uint8_t sub; uint8_t tile; uint8_t is16; } RpgHeroDef;\n");
+    out.push_str("typedef struct { const char *name; int16_t st[5]; uint8_t level; uint8_t on; uint8_t job; uint8_t sub; uint8_t tile; uint8_t is16; uint8_t pal; } RpgHeroDef;\n");
     let _ = writeln!(out, "static const RpgHeroDef RPG_PARTY[{}] = {{", rpg.party.len() + 1);
     for m in &rpg.party {
-        let (tile, is16) = sprite(&m.sprite);
+        let (tile, is16, pal) = sprite(&m.sprite);
         let job = job_ix.get(m.job.as_str()).copied().unwrap_or(0);
         let sub = m.sub_job.as_deref().and_then(|j| job_ix.get(j)).copied().unwrap_or(NONE_U8);
         let _ = writeln!(
             out,
-            "    {{ \"{}\", {{ {}, {}, {}, {}, {} }}, {}, {}, {job}, {sub}, {tile}, {is16} }},",
+            "    {{ \"{}\", {{ {}, {}, {}, {}, {} }}, {}, {}, {job}, {sub}, {tile}, {is16}, {pal} }},",
             text(&m.name), m.hp, m.mp, m.atk, m.def, m.spd, m.level.clamp(1, 99), m.recruited as u8
         );
     }
-    out.push_str("    { \"HERO\", { 40, 10, 8, 5, 6 }, 1, 1, 0, 255, 1, 0 }\n};\n");
+    out.push_str("    { \"HERO\", { 40, 10, 8, 5, 6 }, 1, 1, 0, 255, 1, 0, 0 }\n};\n");
 
     let _ = writeln!(out, "#define RPG_ITEM_N {}", rpg.items.len());
     let _ = writeln!(out, "#define RPG_LIST_MAX {}", rpg.items.len().max(rpg.jobs.len()) + 2);
@@ -180,21 +192,21 @@ pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
     }
     out.push_str("    { \"\", 4, 0, 0, 0, { 0, 0, 0, 0, 0 }, 0 }\n};\n");
 
-    let _ = writeln!(out, "typedef struct {{ const char *name; int16_t hp; uint8_t atk; uint8_t def; uint8_t spd; uint16_t xp; uint16_t jp; uint16_t gold; uint8_t tile; uint8_t is16; uint8_t skills[{SKILL_SLOTS}]; uint8_t guard_item; int16_t guard_flag; const char *hint; const char *brk; }} RpgFoeDef;");
+    let _ = writeln!(out, "typedef struct {{ const char *name; int16_t hp; uint8_t atk; uint8_t def; uint8_t spd; uint16_t xp; uint16_t jp; uint16_t gold; uint8_t tile; uint8_t is16; uint8_t pal; uint8_t skills[{SKILL_SLOTS}]; uint8_t guard_item; int16_t guard_flag; const char *hint; const char *brk; }} RpgFoeDef;");
     let _ = writeln!(out, "static const RpgFoeDef RPG_FOES[{}] = {{", rpg.enemies.len() + 1);
     for e in rpg.enemies.values() {
-        let (tile, is16) = sprite(&e.sprite);
+        let (tile, is16, pal) = sprite(&e.sprite);
         let guard_item = e.guard_item.as_deref().and_then(|g| item_ix.get(g)).copied().unwrap_or(NONE_U8);
         let _ = writeln!(
             out,
-            "    {{ \"{}\", {}, {}, {}, {}, {}, {}, {}, {tile}, {is16}, {{ {} }}, {guard_item}, {}, \"{}\", \"{}\" }},",
+            "    {{ \"{}\", {}, {}, {}, {}, {}, {}, {}, {tile}, {is16}, {pal}, {{ {} }}, {guard_item}, {}, \"{}\", \"{}\" }},",
             text(&e.name), e.hp.clamp(1, 30000), e.atk.clamp(0, 255), e.def.clamp(0, 255), e.spd.clamp(0, 255),
             e.xp.clamp(0, 9999), e.jp.clamp(0, 250), e.gold.clamp(0, 9999), skill_list(&e.skills), flag(&e.guard_flag),
             text(e.guard_hint.as_deref().unwrap_or("ITS GUARD SHRUGS OFF HITS!")),
             text(e.guard_break.as_deref().unwrap_or("THE GUARD IS DOWN!")),
         );
     }
-    let _ = writeln!(out, "    {{ \"\", 1, 0, 0, 0, 0, 0, 0, 1, 0, {{ {} }}, 255, -1, \"\", \"\" }}\n}};", skill_list(&[]));
+    let _ = writeln!(out, "    {{ \"\", 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, {{ {} }}, 255, -1, \"\", \"\" }}\n}};", skill_list(&[]));
 
     let _ = writeln!(out, "typedef struct {{ uint8_t n; uint8_t foes[{FOE_SLOTS}]; int8_t music; uint8_t flee; int16_t dialog; int16_t flag; int16_t item; int16_t job; }} RpgEncDef;");
     let _ = writeln!(out, "static const RpgEncDef RPG_ENCS[{}] = {{", rpg.encounters.len() + 1);
@@ -238,29 +250,42 @@ pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
     }
     out.push_str("    { \"\", -1 }\n};\n");
 
-    let mut lines = String::new();
-    let mut line_count = 0usize;
+    let mut lines: Vec<String> = Vec::new();
     let mut dialogs = String::new();
     for d in rpg.dialogs.values() {
-        let start = line_count;
-        for l in &d.lines {
-            let _ = writeln!(lines, "    \"{}\",", text(l));
-            line_count += 1;
-        }
+        let start = lines.len();
+        lines.extend(d.lines.iter().map(|l| text(l)));
         if d.lines.is_empty() {
-            lines.push_str("    \"...\",\n");
-            line_count += 1;
+            lines.push("...".to_string());
         }
         let _ = writeln!(
             dialogs,
             "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
-            line_count - start, d.heal_party as u8, d.victory as u8, d.give_gold.clamp(0, 30000), d.inn_cost.clamp(0, 30000),
+            lines.len() - start, d.heal_party as u8, d.victory as u8, d.give_gold.clamp(0, 30000), d.inn_cost.clamp(0, 30000),
             find(&party_ix, &d.recruit), find(&job_ix, &d.unlock_job), find(&item_ix, &d.give_item), find(&enc_ix, &d.start_battle),
             flag(&d.set_flag), flag(&d.requires_flag), find(&dlg_ix, &d.alt_dialog), find(&room_ix, &d.goto_room),
             find(&shop_ix, &d.open_shop), find(&disk_ix, &d.play_adventure), d.id
         );
     }
-    let _ = writeln!(out, "static const char * const RPG_LINES[{}] = {{\n{lines}    \"\"\n}};", line_count + 1);
+    lines.push(String::new());
+    if let Some(far) = far {
+        let _ = write!(out, "static const uint16_t RPG_LINE_AT[{}] = {{", lines.len());
+        let mut longest = 0;
+        for l in &lines {
+            let _ = write!(out, " {},", far.len());
+            let raw = l.replace("\\\\", "\u{1}").replace('\\', "").replace('\u{1}', "\\");
+            longest = longest.max(raw.len() + 1);
+            far.extend_from_slice(raw.as_bytes());
+            far.push(0);
+        }
+        let _ = writeln!(out, " }};\n#define RPG_LINE_SIZE {}", longest.min(250));
+    } else {
+        let _ = writeln!(out, "static const char * const RPG_LINES[{}] = {{", lines.len());
+        for l in &lines {
+            let _ = writeln!(out, "    \"{l}\",");
+        }
+        out.push_str("};\n#define RPG_LINE(n) RPG_LINES[n]\n");
+    }
     out.push_str(
         "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; } RpgDialogDef;\n",
     );
@@ -322,10 +347,11 @@ static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 /// - `RPG_COLS`, `RPG_ROWS`, `RPG_TOP`: text grid size and first usable row
 /// - `RPG_PRINT(col,row,str)`, `RPG_TILE(col,row,tile)`, `RPG_CLEAR()`
 /// - `RPG_TILE_UNDER(x,y)`: room tile at a pixel position, used as the battle ground
-/// - `RPG_OAM_BEGIN()`, `RPG_SPRITE(x,y,tile,is16)` (top-left corner), `RPG_OAM_END()`
+/// - `RPG_OAM_BEGIN()`, `RPG_SPRITE(x,y,tile,is16,palette)` (top-left corner), `RPG_OAM_END()`
 /// - `RPG_BEEP()`, `RPG_MUSIC(index)`
 /// - `RPG_LOAD_ROOM(room,px,py)` (pixels, or -1 for the room's own spawn), `RPG_REDRAW_ROOM()`,
 ///   `RPG_DRAW_ACTORS()`, `RPG_PLAYER_SY(y)` (room pixel row to screen pixel row)
+/// - `RPG_LINE(n)`: dialog line `n` in readable memory; only with [`emit_tables_far`]
 /// - `RPG_WIN()`, `RPG_LOSE()`: end screens
 /// - `RPG_UP`, `RPG_DOWN`, `RPG_LEFT`, `RPG_RIGHT`, `RPG_A`, `RPG_B`, `RPG_START`: pad bits
 pub fn core_c() -> &'static str {
