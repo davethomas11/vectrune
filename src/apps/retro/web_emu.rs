@@ -269,7 +269,9 @@ const EMU_CONTROLS = {controls_json};
   window.EJS_gameName = "game.{rom_ext}";
   window.EJS_pathtodata = "{data_path}";
   window.EJS_color = "#73eff7";
-  window.EJS_startOnLoaded = true;
+  // Wait for a click on "Start Game": Safari blocks sound until then, and the emulator
+  // freezes on a black screen while it waits for the sound to play.
+  window.EJS_startOnLoaded = false;
   {rom_setup_js}
 </script>
 <script src="{data_path}loader.js"></script>
@@ -571,6 +573,7 @@ mod tests {
             assert!(keys.contains(&"Space"), "{chipset:?} has no main action key");
             let html = render_web_emu_html("Game", chipset, "/game", None, EMULATORJS_CDN_DATA, false);
             assert!(html.contains("id=\"btn-settings\"") && html.contains("EMU_CONTROLS = {"));
+            assert!(html.contains("EJS_startOnLoaded = false"), "Safari freezes without a click to start");
         }
     }
 }

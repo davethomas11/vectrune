@@ -590,17 +590,20 @@ pub fn build_c64_prg(
     if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
+    // The linker leaves an .elf beside its output, so it writes to the temporary folder.
+    let prg = temp.path().join("game.prg");
     let status = Command::new(&toolchain.compiler_path)
         .args(["-O2", "-fnonreentrant", "-I"])
         .arg(work_dir)
         .arg(&main_c)
         .arg("-o")
-        .arg(output)
+        .arg(&prg)
         .status()
         .with_context(|| format!("invoking {}", toolchain.compiler_path.display()))?;
     if !status.success() {
         bail!("{} failed with exit status {:?}", toolchain.name, status.code());
     }
+    fs::copy(&prg, output).with_context(|| format!("writing {}", output.display()))?;
     Ok(())
 }
 
