@@ -1133,7 +1133,7 @@ pub fn compile_retro_web_html(
       <button class="era-btn" id="btn-prev-era" title="Shift + Left Arrow">◀ Shift+◀</button>
       <button class="era-btn" id="btn-toggle-tl" title="Expand or collapse staggered timeline">▼ TIMELINE</button>
       <button class="era-btn" id="btn-next-era" title="Shift + Right Arrow">Shift+▶ ▶</button>
-      <button class="era-btn settings-gear-btn" id="btn-settings" title="Cabinet Settings &amp; Key Bindings" aria-label="Settings">⚙</button>
+      <button class="era-btn settings-gear-btn" id="btn-settings" title="Cabinet Settings, Keys &amp; Gamepad" aria-label="Settings">⚙</button>
     </div>
   </div>
   <div class="timeline-wrap" id="timeline-wrap">
@@ -1264,6 +1264,9 @@ function runActorRules(ent, other) {{
 {rpg_engine_js}
 </script>
 <script>
+{gamepad_js}
+</script>
+<script>
 {preview_js}
 </script>
 </body>
@@ -1312,6 +1315,7 @@ function runActorRules(ent, other) {{
         side_tabs_hint = side_tabs_hint,
         cabinet_css = crate::util::runtime_assets::rune_retro_cabinet_css(),
         cab_footnote_html = cab_footnote_html,
+        gamepad_js = crate::util::runtime_assets::rune_retro_gamepad(),
         preview_js = crate::util::runtime_assets::rune_retro_preview(),
     ))
 }

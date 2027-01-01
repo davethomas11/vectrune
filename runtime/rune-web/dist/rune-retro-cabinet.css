@@ -4181,6 +4181,28 @@ canvas {
   border-radius: 8px;
   font-size: 11px;
 }
+.settings-kb-row > span:first-child {
+  flex: 1;
+}
+.settings-kb-row > button,
+.settings-kb-row > b {
+  width: 128px;
+  flex: 0 1 128px;
+}
+.settings-kb-head {
+  background: none;
+  border-color: transparent;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #9eb0d6;
+  text-align: center;
+}
+.settings-pad-status {
+  font-size: 10px;
+  color: #9eb0d6;
+}
 .settings-kb-btn {
   background: #1b2744;
   color: #edf2ff;

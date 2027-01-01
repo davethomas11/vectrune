@@ -72,8 +72,9 @@ pub fn emulatorjs_core(chipset: Chipset) -> &'static str {
 const CONTROLS_JS: &str = include_str!("../../../runtime/retro/web_emu/controls.js");
 const CONTROLS_CSS: &str = include_str!("../../../runtime/retro/web_emu/controls.css");
 
-/// The buttons a console's pad has, for the page's key settings: label, libretro joypad ids,
-/// and default keys. The main action button (jump, confirm) always gets Space.
+/// The buttons a console's pad has, for the page's control settings: label, libretro
+/// joypad ids, default keys and default gamepad buttons. The main action button (jump, confirm)
+/// always gets Space and the gamepad's south button.
 fn controls_json(chipset: Chipset) -> String {
     const B: u8 = 0;
     const Y: u8 = 1;
@@ -83,22 +84,28 @@ fn controls_json(chipset: Chipset) -> String {
     const X: u8 = 9;
     const L: u8 = 10;
     const R: u8 = 11;
-    type Button = (&'static str, u8, &'static [&'static str]);
-    const MAIN: &[&str] = &["Space", "KeyZ"];
-    const SECOND: &[&str] = &["KeyX"];
-    const THIRD: &[&str] = &["KeyC"];
-    const FOURTH: &[&str] = &["KeyV"];
-    const ENTER: &[&str] = &["Enter", "KeyM"];
-    const PAUSE: &[&str] = &["KeyP", "Tab"];
+    /// Default keys and default gamepad button (standard layout: 0-3 are the south, east, west
+    /// and north face buttons, 4/5 the shoulders, 8 select, 9 start).
+    type Inputs = (&'static [&'static str], &'static [&'static str]);
+    type Button = (&'static str, u8, Inputs);
+    const MAIN: Inputs = (&["Space", "KeyZ"], &["Button0"]);
+    const SECOND: Inputs = (&["KeyX"], &["Button1"]);
+    const THIRD: Inputs = (&["KeyC"], &["Button2"]);
+    const FOURTH: Inputs = (&["KeyV"], &["Button3"]);
+    const LEFT: Inputs = (&["KeyQ"], &["Button4"]);
+    const RIGHT: Inputs = (&["KeyE"], &["Button5"]);
+    const ENTER: Inputs = (&["Enter", "KeyM"], &["Button9"]);
+    const PAUSE: Inputs = (&["KeyP", "Tab"], &["Button8"]);
+    // Machines with one button, so it answers to both of the usual action keys.
+    const ONLY: Inputs = (&["Space", "KeyX"], &["Button0", "Button1"]);
     let buttons: &[Button] = match chipset {
-        // One button, so it answers to both of the usual action keys.
         Chipset::Atari2600 => &[
-            ("FIRE BUTTON", B, &["Space", "KeyX"]),
+            ("FIRE BUTTON", B, ONLY),
             ("RESET SWITCH", START, ENTER),
             ("SELECT SWITCH", SELECT, PAUSE),
         ],
         Chipset::C64 | Chipset::ZxSpectrum | Chipset::Atari800 => {
-            &[("FIRE BUTTON", B, &["Space", "KeyX"]), ("START", START, ENTER), ("SELECT", SELECT, PAUSE)]
+            &[("FIRE BUTTON", B, ONLY), ("START", START, ENTER), ("SELECT", SELECT, PAUSE)]
         }
         Chipset::Amiga => &[("FIRE BUTTON", B, MAIN), ("SECOND BUTTON", A, SECOND), ("START", START, ENTER)],
         Chipset::Atari7800 => {
@@ -118,8 +125,8 @@ fn controls_json(chipset: Chipset) -> String {
         Chipset::Gba => &[
             ("A BUTTON", A, MAIN),
             ("B BUTTON", B, SECOND),
-            ("L BUTTON", L, &["KeyQ"]),
-            ("R BUTTON", R, &["KeyE"]),
+            ("L BUTTON", L, LEFT),
+            ("R BUTTON", R, RIGHT),
             ("START", START, ENTER),
             ("SELECT", SELECT, PAUSE),
         ],
@@ -128,8 +135,8 @@ fn controls_json(chipset: Chipset) -> String {
             ("B BUTTON", B, SECOND),
             ("X BUTTON", X, THIRD),
             ("Y BUTTON", Y, FOURTH),
-            ("L BUTTON", L, &["KeyQ"]),
-            ("R BUTTON", R, &["KeyE"]),
+            ("L BUTTON", L, LEFT),
+            ("R BUTTON", R, RIGHT),
             ("START", START, ENTER),
             ("SELECT", SELECT, PAUSE),
         ],
@@ -143,16 +150,16 @@ fn controls_json(chipset: Chipset) -> String {
         ],
     };
     let dpad: [Button; 4] = [
-        ("MOVE UP", 4, &["ArrowUp", "KeyW"]),
-        ("MOVE DOWN", 5, &["ArrowDown", "KeyS"]),
-        ("MOVE LEFT", 6, &["ArrowLeft", "KeyA"]),
-        ("MOVE RIGHT", 7, &["ArrowRight", "KeyD"]),
+        ("MOVE UP", 4, (&["ArrowUp", "KeyW"], &["DpadUp", "Axis1-"])),
+        ("MOVE DOWN", 5, (&["ArrowDown", "KeyS"], &["DpadDown", "Axis1+"])),
+        ("MOVE LEFT", 6, (&["ArrowLeft", "KeyA"], &["DpadLeft", "Axis0-"])),
+        ("MOVE RIGHT", 7, (&["ArrowRight", "KeyD"], &["DpadRight", "Axis0+"])),
     ];
     let actions: Vec<_> = dpad
         .iter()
         .chain(buttons)
-        .map(|(label, pad, keys)| {
-            serde_json::json!({ "id": format!("pad{pad}"), "label": label, "pad": [pad], "keys": keys })
+        .map(|(label, pad, (keys, buttons))| {
+            serde_json::json!({ "id": format!("pad{pad}"), "label": label, "pad": [pad], "keys": keys, "buttons": buttons })
         })
         .collect();
     serde_json::json!({ "chipset": chipset.id(), "actions": actions }).to_string()
@@ -243,7 +250,7 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
   </div>
   <div class="head-right">
     <span class="badge">{source_badge}</span>
-    <button type="button" class="era-btn" id="btn-settings">⚙ KEYS</button>
+    <button type="button" class="era-btn" id="btn-settings">⚙ CONTROLS</button>
   </div>
 </header>
 <div id="emu-wrap"><div id="game"></div></div>
@@ -252,14 +259,18 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
 <div class="settings-backdrop" id="settings-modal" aria-hidden="true">
   <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="settings-head">
-      <span id="settings-title">⚙ KEY BINDINGS</span>
+      <span id="settings-title">⚙ CONTROLS</span>
       <button type="button" class="era-btn" id="btn-settings-close">✕ CLOSE</button>
     </div>
-    <p class="settings-hint">Click a button, then press the key you want. Esc cancels.</p>
+    <p class="settings-hint">Click a box, then press the key or gamepad button you want. Esc cancels.</p>
+    <p class="settings-hint" id="pad-status"></p>
+    <div class="settings-row"><span></span><b>KEYBOARD</b><b>GAMEPAD</b></div>
     <div id="settings-rows"></div>
     <div class="settings-foot"><button type="button" class="era-btn" id="btn-reset-binds">↺ RESET DEFAULTS</button></div>
   </div>
 </div>
+<script>
+{gamepad_js}</script>
 <script>
 const EMU_CONTROLS = {controls_json};
 {controls_js}</script>
@@ -288,6 +299,7 @@ const EMU_CONTROLS = {controls_json};
         data_path = data_path,
         rom_setup_js = rom_setup_js,
         controls_css = CONTROLS_CSS,
+        gamepad_js = crate::util::runtime_assets::rune_retro_gamepad(),
         controls_js = CONTROLS_JS,
         controls_json = controls_json(chipset),
     )
@@ -570,6 +582,15 @@ mod tests {
                 .collect();
             let unique: std::collections::BTreeSet<_> = keys.iter().collect();
             assert_eq!(unique.len(), keys.len(), "{chipset:?} binds a key twice");
+            let pad: Vec<&str> = actions
+                .iter()
+                .flat_map(|a| a["buttons"].as_array().unwrap())
+                .map(|b| b.as_str().unwrap())
+                .collect();
+            let unique: std::collections::BTreeSet<_> = pad.iter().collect();
+            assert_eq!(unique.len(), pad.len(), "{chipset:?} binds a gamepad button twice");
+            assert!(actions.iter().all(|a| !a["buttons"].as_array().unwrap().is_empty()));
+            assert!(pad.contains(&"Button0"), "{chipset:?} has no main gamepad button");
             assert!(keys.contains(&"Space"), "{chipset:?} has no main action key");
             let html = render_web_emu_html("Game", chipset, "/game", None, EMULATORJS_CDN_DATA, false);
             assert!(html.contains("id=\"btn-settings\"") && html.contains("EMU_CONTROLS = {"));

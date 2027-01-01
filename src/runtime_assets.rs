@@ -35,5 +35,6 @@ embedded_js!(rune_pixel, RUNE_PIXEL, "rune-pixel.js");
 embedded_js!(rune_logic_test, RUNE_LOGIC_TEST, "rune-logic-test.js");
 embedded_js!(rune_guppie_audio, RUNE_GUPPIE_AUDIO, "rune-guppie-audio.js");
 embedded_js!(rune_retro_rpg, RUNE_RETRO_RPG, "rune-retro-rpg.js");
+embedded_js!(rune_retro_gamepad, RUNE_RETRO_GAMEPAD, "rune-retro-gamepad.js");
 embedded_js!(rune_retro_preview, RUNE_RETRO_PREVIEW, "rune-retro-preview.js");
 embedded_js!(rune_retro_cabinet_css, RUNE_RETRO_CABINET_CSS, "rune-retro-cabinet.css");

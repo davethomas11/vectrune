@@ -42,8 +42,16 @@ vectrune retro run cavern_hop.nes --web --cdn       # instant via cdn.emulatorjs
 vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset nes -o web-emu
 ```
 
-The emulator page lists its keys under the game. **⚙ KEYS** rebinds them, and each console
-remembers its own set in the browser. Space is the main action button on every console.
+The emulator page lists its keys under the game. **⚙ CONTROLS** rebinds keys and gamepad buttons,
+and each console remembers its own set in the browser. Space is the main action button on every
+console, and so is the bottom face button of a gamepad.
+
+Both web players take a gamepad through the browser's Gamepad API, with the D-pad and the left
+stick for movement. Press any button once after connecting it, because browsers hide a gamepad
+until then. Rebind it in the GAMEPAD column of the settings (**⚙** in the web preview). Every
+connected gamepad plays as player 1. The shared code is `runtime/rune-web/src/retro/gamepad.js`.
+The emulator page still needs a click on **Start Game**, which a gamepad press cannot replace in
+Safari.
 
 ## Toolchains & Emulators
 

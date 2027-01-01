@@ -513,6 +513,10 @@
   .settings-switch.on { background: #1e7a56; border-color: #4ae396; }
   .settings-switch.on::after { transform: translateX(19px); background: #ffffff; }
   .settings-kb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; font-size: 11px; }
+  .settings-kb-row > span:first-child { flex: 1; }
+  .settings-kb-row > button, .settings-kb-row > b { width: 128px; flex: 0 1 128px; }
+  .settings-kb-head { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; font-size: 9px; letter-spacing: 0.08em; color: #9eb0d6; text-align: center; }
+  .settings-pad-status { font-size: 10px; color: #9eb0d6; }
   .settings-kb-btn { background: #1b2744; color: #edf2ff; border: 1px solid #4e6394; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; min-width: 96px; text-align: center; transition: border-color 0.14s ease, background 0.14s ease; }
   .settings-kb-btn:hover { border-color: var(--accent); }
   .settings-kb-btn.listening { background: #4a2a12; border-color: #ffd166; color: #ffd166; animation: pulseListen 0.7s ease-in-out infinite alternate; }

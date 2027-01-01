@@ -3010,6 +3010,16 @@ const DEFAULT_KEY_BINDS = {
   start: ["Enter", "KeyM"],
   select: ["KeyP", "Tab"]
 };
+const DEFAULT_PAD_BINDS = {
+  up: ["DpadUp", "Axis1-"],
+  down: ["DpadDown", "Axis1+"],
+  left: ["DpadLeft", "Axis0-"],
+  right: ["DpadRight", "Axis0+"],
+  a: ["Button0"],
+  b: ["Button1"],
+  start: ["Button9"],
+  select: ["Button8"]
+};
 const KEY_BIND_LABELS = [
   { id: "up", label: "MOVE UP" },
   { id: "down", label: "MOVE DOWN" },
@@ -3027,8 +3037,21 @@ function formatKeyCode(code) {
   const map = { ArrowUp: "\u2191", ArrowDown: "\u2193", ArrowLeft: "\u2190", ArrowRight: "\u2192", Space: "SPACE", Enter: "ENTER", Escape: "ESC", Backspace: "BKSP", Tab: "TAB", ShiftLeft: "L-SHIFT", ShiftRight: "R-SHIFT" };
   return map[code] || code;
 }
+const gamepad = createRetroGamepad({
+  binds: () => cabSettings.pads,
+  onAction: (act, down) => {
+    if (down && pendingVoiceText) {
+      const t = pendingVoiceText;
+      pendingVoiceText = null;
+      playRetroVoice(t);
+    }
+    state.keys[act] = down;
+  },
+  active: () => !windowAutoPaused && !document.getElementById("settings-modal").classList.contains("open"),
+  onChange: () => renderSettingsModal()
+});
 function loadCabSettings() {
-  const def = { noResetOnSwitch: false, saveBoxState: true, binds: JSON.parse(JSON.stringify(DEFAULT_KEY_BINDS)) };
+  const def = { noResetOnSwitch: false, saveBoxState: true, binds: JSON.parse(JSON.stringify(DEFAULT_KEY_BINDS)), pads: gamepad.loadBinds(DEFAULT_PAD_BINDS) };
   try {
     const raw = localStorage.getItem(CAB_SETTINGS_KEY);
     if (!raw) return def;
@@ -3036,7 +3059,8 @@ function loadCabSettings() {
     const out = {
       noResetOnSwitch: !!p.noResetOnSwitch,
       saveBoxState: p.saveBoxState !== false,
-      binds: JSON.parse(JSON.stringify(DEFAULT_KEY_BINDS))
+      binds: JSON.parse(JSON.stringify(DEFAULT_KEY_BINDS)),
+      pads: gamepad.loadBinds(DEFAULT_PAD_BINDS, p.pads)
     };
     if (p.binds && typeof p.binds === "object") {
       for (const k of Object.keys(DEFAULT_KEY_BINDS)) {
@@ -3080,15 +3104,21 @@ function renderKeybindsDrawer() {
     return "<div class='kb-item'><span class='kb-act'>" + item.label + "</span><span class='kb-caps'>" + caps + "</span></div>";
   }).join("");
   const sysHtml = "<div class='kb-item'><span class='kb-act'>PREV / NEXT SYSTEM</span><span class='kb-caps'><kbd class='kb-cap'>SHIFT+\u2190</kbd><kbd class='kb-cap'>SHIFT+\u2192</kbd></span></div>";
-  body.innerHTML = "<div class='kb-grid'>" + rowsHtml + sysHtml + "</div><div class='kb-foot'><span>Tip: Customize controls &amp; seamless cart-switch mode in Settings</span><button type='button' class='era-btn' id='btn-kb-customize'>\u2699 CUSTOMIZE KEYS</button></div>";
+  body.innerHTML = "<div class='kb-grid'>" + rowsHtml + sysHtml + "</div><div class='kb-foot'><span>Tip: Customize keys, gamepad buttons &amp; seamless cart-switch mode in Settings</span><button type='button' class='era-btn' id='btn-kb-customize'>\u2699 CUSTOMIZE CONTROLS</button></div>";
   const custBtn = document.getElementById("btn-kb-customize");
   if (custBtn) custBtn.onclick = () => openSettingsModal();
 }
 let listeningBindAct = null;
+let listeningPadAct = null;
+function stopListening() {
+  listeningBindAct = null;
+  listeningPadAct = null;
+  gamepad.cancelListen();
+}
 function openSettingsModal() {
   const modal = document.getElementById("settings-modal");
   if (!modal) return;
-  listeningBindAct = null;
+  stopListening();
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   renderSettingsModal();
@@ -3096,7 +3126,7 @@ function openSettingsModal() {
 function closeSettingsModal() {
   const modal = document.getElementById("settings-modal");
   if (!modal) return;
-  listeningBindAct = null;
+  stopListening();
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden", "true");
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -3134,9 +3164,12 @@ function renderSettingsModal() {
     const codes = cabSettings.binds[item.id] || [];
     const isListen = listeningBindAct === item.id;
     const btnText = isListen ? "PRESS ANY KEY..." : codes.map(formatKeyCode).join(" / ");
-    return "<div class='settings-kb-row'><span>" + item.label + "</span><button type='button' class='settings-kb-btn" + (isListen ? " listening" : "") + "' data-rebind='" + item.id + "'>" + btnText + "</button></div>";
+    const isPadListen = listeningPadAct === item.id;
+    const padText = isPadListen ? "PRESS A BUTTON..." : cabSettings.pads[item.id].map(gamepad.codeName).join(" / ") || "\u2014";
+    return "<div class='settings-kb-row'><span>" + item.label + "</span><button type='button' class='settings-kb-btn" + (isListen ? " listening" : "") + "' data-rebind='" + item.id + "'>" + btnText + "</button><button type='button' class='settings-kb-btn" + (isPadListen ? " listening" : "") + "' data-rebind-pad='" + item.id + "'>" + padText + "</button></div>";
   }).join("");
-  body.innerHTML = cartSection + "<div class='settings-sec'><div class='settings-sec-title'>KEY BINDINGS (CLICK TO REBIND PRIMARY KEY)</div>" + kbRows + "<div class='settings-foot-row'><button type='button' class='era-btn' id='btn-reset-binds'>\u21BA RESET DEFAULTS</button></div></div>";
+  body.innerHTML = cartSection + "<div class='settings-sec'><div class='settings-sec-title'>CONTROLS (CLICK ONE TO CHANGE IT)</div><div class='settings-pad-status' id='settings-pad-status'></div><div class='settings-kb-row settings-kb-head'><span></span><b>KEYBOARD</b><b>GAMEPAD</b></div>" + kbRows + "<div class='settings-foot-row'><button type='button' class='era-btn' id='btn-reset-binds'>\u21BA RESET DEFAULTS</button></div></div>";
+  document.getElementById("settings-pad-status").textContent = gamepad.status();
   const nr = document.getElementById("set-toggle-noreset");
   if (nr) {
     const flip = () => {
@@ -3184,7 +3217,24 @@ function renderSettingsModal() {
   }
   body.querySelectorAll("[data-rebind]").forEach((btn) => {
     btn.onclick = () => {
-      listeningBindAct = listeningBindAct === btn.dataset.rebind ? null : btn.dataset.rebind;
+      const next = listeningBindAct === btn.dataset.rebind ? null : btn.dataset.rebind;
+      stopListening();
+      listeningBindAct = next;
+      renderSettingsModal();
+    };
+  });
+  body.querySelectorAll("[data-rebind-pad]").forEach((btn) => {
+    btn.onclick = () => {
+      const act = btn.dataset.rebindPad;
+      const next = listeningPadAct === act ? null : act;
+      stopListening();
+      listeningPadAct = next;
+      if (next) gamepad.listen((code) => {
+        listeningPadAct = null;
+        cabSettings.pads = gamepad.rebind(cabSettings.pads, act, code);
+        saveCabSettings();
+        renderSettingsModal();
+      });
       renderSettingsModal();
     };
   });
@@ -3192,7 +3242,8 @@ function renderSettingsModal() {
   if (rst) {
     rst.onclick = () => {
       cabSettings.binds = JSON.parse(JSON.stringify(DEFAULT_KEY_BINDS));
-      listeningBindAct = null;
+      cabSettings.pads = gamepad.loadBinds(DEFAULT_PAD_BINDS);
+      stopListening();
       saveCabSettings();
       rebuildKeyMap();
       renderSettingsModal();
@@ -3302,7 +3353,12 @@ window.addEventListener("keydown", (e) => {
       renderSettingsModal();
       return;
     }
-    if (e.code === "Escape") closeSettingsModal();
+    if (e.code === "Escape") {
+      if (listeningPadAct) {
+        stopListening();
+        renderSettingsModal();
+      } else closeSettingsModal();
+    }
     return;
   }
   if (pendingVoiceText) {

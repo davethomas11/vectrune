@@ -118,6 +118,17 @@ await build({
 console.log('Built dist/rune-retro-rpg.js');
 
 await build({
+  entryPoints: ['src/retro/gamepad.js'],
+  bundle: false,
+  minifyWhitespace: isMin,
+  minifySyntax: isMin,
+  minifyIdentifiers: false,
+  outfile: 'dist/rune-retro-gamepad.js',
+  target: ['es2020'],
+});
+console.log('Built dist/rune-retro-gamepad.js');
+
+await build({
   entryPoints: ['src/retro/preview.js'],
   bundle: false,
   minifyWhitespace: isMin,

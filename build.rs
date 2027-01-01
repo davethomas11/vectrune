@@ -87,6 +87,7 @@ fn main() {
             "rune-logic-test.js",
             "rune-guppie-audio.js",
             "rune-retro-rpg.js",
+            "rune-retro-gamepad.js",
             "rune-retro-preview.js",
             "rune-retro-cabinet.css",
         ] {
