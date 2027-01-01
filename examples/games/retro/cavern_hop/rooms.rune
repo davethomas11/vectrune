@@ -37,6 +37,26 @@ grid:
     "..P..........^^.............E....G......"
     "########################################"
 
+# The Atari 2600 cartridge holds these three single-screen caves (20x10 tiles). The TIA
+# can show one object, or one run of 1, 2, or 4 spikes, per row besides the hero.
+# --- Level 1, Atari 2600 cut: one jump per ledge ---
+@Room/level_1/atari2600
+scroll = none
+hud = status
+music = cave_theme
+legend = {"#": "brick", "=": "bridge", "^": "spike", "P": "player", "o": "coin", "G": "gem", "H": "heart", "E": "slime", "B": "bat", "D": "door"}
+grid:
+    "...................."
+    "................D..."
+    "..............######"
+    "........o..........."
+    "......=====........."
+    "..............E....."
+    "...........#######.."
+    ".......o............"
+    ".P........^........."
+    "####################"
+
 # --- Level 2: Timber Crossing (one-way wooden bridges & slime patrols) ---
 @Room/level_2
 scroll = horizontal
@@ -73,6 +93,24 @@ grid:
     "..P.....^^.....E......^^....#######....."
     "########################################"
 
+# --- Level 2, Atari 2600 cut: climb past the slime to the door ---
+@Room/level_2/atari2600
+scroll = none
+hud = status
+music = cave_theme
+legend = {"#": "brick", "=": "bridge", "^": "spike", "P": "player", "o": "coin", "G": "gem", "H": "heart", "E": "slime", "B": "bat", "D": "door"}
+grid:
+    "...................."
+    "..G................."
+    "=====..........D...."
+    ".............#######"
+    "........E..........."
+    "......=======......."
+    "................H..."
+    "..............====.."
+    ".P......^^.........."
+    "####################"
+
 # --- Level 3: Bat Hollow (aerial bouncing bats + stomp-bounce rewards + hidden heart) ---
 @Room/level_3
 scroll = horizontal
@@ -92,6 +130,24 @@ grid:
     ".....................=====......"
     "..P...^^........^^........^^...."
     "################################"
+
+# --- Level 3, Atari 2600 cut: a bat patrols the gap ---
+@Room/level_3/atari2600
+scroll = none
+hud = status
+music = cave_theme
+legend = {"#": "brick", "=": "bridge", "^": "spike", "P": "player", "o": "coin", "G": "gem", "H": "heart", "E": "slime", "B": "bat", "D": "door"}
+grid:
+    "...................."
+    "................D..."
+    "..............#####."
+    "...B................"
+    "........====........"
+    "..o................."
+    ".####.......#####..."
+    "..........G........."
+    ".P....^^^^.........."
+    "####################"
 
 # --- Level 4: Crystal Shaft (vertical climb with alternating one-way bridges) ---
 @Room/level_4

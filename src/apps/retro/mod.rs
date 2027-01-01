@@ -2,6 +2,7 @@
 //! toolchain manager, and emulator launcher.
 
 pub mod assets;
+pub mod atari2600_codegen;
 pub mod chipset;
 pub mod emulator;
 pub mod gbdk_codegen;
@@ -9,8 +10,8 @@ pub mod genesis_codegen;
 pub mod nes_assets;
 pub mod nes_codegen;
 pub mod pce_codegen;
-pub mod rpg;
 pub mod platformer;
+pub mod rpg;
 pub mod snes_codegen;
 pub mod targets;
 pub mod test_runner;

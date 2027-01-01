@@ -300,6 +300,9 @@ def map_button_for_target(btn: str, target: str) -> str:
         return "a"
     if b == "back":
         return "b"
+    if target == "atari2600":
+        # Libretro Stella core: the joystick's only button is B (0)
+        return "b" if b in ("a", "btn_1") else b
     if target == "sms":
         # Libretro SMS core (Genesis Plus GX): Button 1 = B (0), Button 2 = A (8)
         if b in ("a", "btn_1"):
@@ -346,13 +349,13 @@ def wait_for_boot(page: Page, kind: str, timeout_secs: float) -> dict[str, Any]:
     last_info: dict[str, Any] = {"ok": False, "reason": "timeout"}
 
     while time.monotonic() < deadline:
-        # Click EmulatorJS "Start Game" button if it appears
-        if kind == "rom":
-            try:
         if kind == "rom":
             missing = page.locator("text=/Error downloading core/")
             if missing.count() > 0:
                 return {"ok": False, "reason": "no_core", "detail": (missing.first.text_content() or "").strip()}
+        # Click EmulatorJS "Start Game" button if it appears
+        if kind == "rom":
+            try:
                 start_btn = page.locator(".ejs_start_button, button:has-text('Start Game')")
                 if start_btn.count() > 0 and start_btn.first.is_visible():
                     start_btn.first.click(force=True)
@@ -431,15 +434,15 @@ def wait_for_boot(page: Page, kind: str, timeout_secs: float) -> dict[str, Any]:
 
 def press_button(page: Page, kind: str, target: str, btn: str, hold_ms: int = 120) -> None:
     mapped = map_button_for_target(btn, target)
-    if kind == "web":
-        loc = page.locator(f"[data-btn='{mapped}']")
-        if loc.count() > 0:
     if kind == "web" and mapped in WEB_KEYS:
         key = WEB_KEYS[mapped]
         page.keyboard.down(key)
         page.wait_for_timeout(hold_ms)
         page.keyboard.up(key)
         return
+    if kind == "web":
+        loc = page.locator(f"[data-btn='{mapped}']")
+        if loc.count() > 0:
             loc.first.dispatch_event("pointerdown")
             page.wait_for_timeout(hold_ms)
             loc.first.dispatch_event("pointerup")
@@ -489,30 +492,30 @@ def run_target(
 
     url = f"{base_url}/{target_plan['html_file']}"
     page.goto(url, wait_until="domcontentloaded", timeout=int(timeout_secs * 1000))
-    boot_info = wait_for_boot(page, kind, timeout_secs)
-    if not boot_info.get("ok") or boot_info.get("uniqueColors", 0) < 2:
-        # Capture failure screenshot for debugging
     if kind == "rom":
         # The EmulatorJS toolbar fades in and out over the canvas and would count as a screen change.
         page.add_style_tag(content=".ejs_menu_bar { display: none !important; }")
+    boot_info = wait_for_boot(page, kind, timeout_secs)
+    if not boot_info.get("ok") or boot_info.get("uniqueColors", 0) < 2:
+        # Capture failure screenshot for debugging
         fail_shot = out_dir / "boot_failure.png"
         try:
             page.screenshot(path=str(fail_shot))
         except Exception:
             pass
-        return {
-            "target": target,
-            "passed": False,
         if boot_info.get("reason") == "no_core":
             reason = f"compiled, but no emulator core to run it ({boot_info.get('detail')})"
             print(f"    [NOT RUN] {target}: {reason}")
             return {"target": target, "passed": False, "status": "not_run", "reason": reason, "steps": []}
         print(f"    [FAIL] {target:6} / boot               blank or missing screen  -> {fail_shot}")
+        return {
+            "target": target,
+            "passed": False,
+            "status": "failed",
+            "reason": "did not boot",
             "error": f"Boot failed or blank screen ({boot_info})",
             "steps": [],
         }
-            "status": "failed",
-            "reason": "did not boot",
 
     # Click canvas once to ensure focus + audio unlock
     try:
@@ -526,10 +529,10 @@ def run_target(
     for step in steps:
         sname = step["name"]
         page.evaluate("() => { window.__VECTRUNE_AUDIO_PROBE__.resetWindow(); window.__VECTRUNE_FPS_PROBE__.reset(); }")
+        page.evaluate(WATCH_START_JS, [selector, step.get("region")])
 
         for b in step.get("press") or []:
             press_button(page, kind, target, b, hold_ms=110)
-        page.evaluate(WATCH_START_JS, [selector, step.get("region")])
             page.wait_for_timeout(120)
 
         hold = step.get("hold")
@@ -548,11 +551,11 @@ def run_target(
         diff_ratio = float(watch["peak"])
 
         failures: list[str] = []
+        if watch.get("error"):
+            failures.append(f"screen watch failed: {watch['error']}")
         if not frame.get("ok"):
             failures.append(f"canvas readback failed: {frame.get('reason')}")
         else:
-        if watch.get("error"):
-            failures.append(f"screen watch failed: {watch['error']}")
             if step.get("expect_screen") == "non_blank" and frame.get("uniqueColors", 0) < 2:
                 failures.append(f"screen is blank (uniqueColors={frame.get('uniqueColors')})")
             min_colors = step.get("expect_min_colors")
@@ -562,12 +565,12 @@ def run_target(
             min_diff = float(min_diff) if min_diff is not None else 0.003
             if step.get("expect_screen_changed") and diff_ratio < min_diff:
                 failures.append(f"screen did not change (diff={diff_ratio:.3%}, need >= {min_diff:.3%})")
-
-        exp_audio = step.get("expect_audio")
-        if exp_audio in ("active", "melody"):
             max_diff = step.get("max_diff")
             if max_diff is not None and diff_ratio > float(max_diff):
                 failures.append(f"screen changed without input (diff={diff_ratio:.3%}, allowed <= {float(max_diff):.3%})")
+
+        exp_audio = step.get("expect_audio")
+        if exp_audio in ("active", "melody"):
             if audio.get("peakRms", 0.0) < 0.002 or audio.get("activeFrames", 0) < 2:
                 failures.append(
                     f"expected {exp_audio} audio, got peakRms={audio.get('peakRms', 0.0):.4f} activeFrames={audio.get('activeFrames', 0)}"
@@ -621,11 +624,11 @@ def run_target(
     return {
         "target": target,
         "passed": all_passed,
+        "status": "passed" if all_passed else "failed",
+        "reason": "" if all_passed else "failed: " + ", ".join(s["name"] for s in step_results if not s["passed"]),
         "steps": step_results,
     }
 
-        "status": "passed" if all_passed else "failed",
-        "reason": "" if all_passed else "failed: " + ", ".join(s["name"] for s in step_results if not s["passed"]),
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -685,18 +688,6 @@ def main() -> int:
     finally:
         httpd.shutdown()
 
-    report_path = artifacts_dir / "report.json"
-    report_path.write_text(
-        json.dumps(
-            {
-                "suite": manifest["suite_name"],
-                "passed": overall_ok,
-                "complete": untested == 0,
-                "outcomes": outcomes,
-                "results": results,
-            },
-            indent=2,
-        ),
     # Targets that were skipped or never ran are listed separately and never counted as passing.
     outcomes = [{"target": r["target"], "status": r["status"], "reason": r["reason"]} for r in results] + unbuilt
     count = lambda *kinds: sum(1 for o in outcomes if o["status"] in kinds)
@@ -711,6 +702,18 @@ def main() -> int:
         f"{count('failed', 'build_failed')} failed, {untested} not tested"
     )
 
+    report_path = artifacts_dir / "report.json"
+    report_path.write_text(
+        json.dumps(
+            {
+                "suite": manifest["suite_name"],
+                "passed": overall_ok,
+                "complete": untested == 0,
+                "outcomes": outcomes,
+                "results": results,
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
     print(f"\nReport written to {report_path}")

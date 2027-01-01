@@ -85,6 +85,22 @@ archive path-traversal checks, and interactive `[y/N]` confirmation gates (`-y` 
 Multi-track `@Music` supports distinct tracks per `@Menu` and `@Room`, with
 `loop = true | false` for looping themes vs. one-shot Game Over / Victory jingles.
 
+## Atari 2600: Cut-Down Cartridges
+
+The 2600 has 128 bytes of RAM and no framebuffer, so it gets its own 4 KB single-screen
+platformer runtime (`runtime/retro/atari2600`) instead of the one the other consoles share.
+A game opts in per level with a 20x10 `@Room/<name>/atari2600` grid. Levels without one are
+left off the cartridge, and a game with none fails to build with a message saying so.
+
+- One object per row besides the hero. A run of 1, 2, or 4 spikes counts as one object.
+- A row is either solid or one-way tiles, in one color. Rows 1 and 9 (and 2 and 10) cannot both hold moving enemies.
+- Up to 9 kinds of object and 8 levels, if they fit. Sprites are one color and two frames.
+- `@Rule` actions, hearts, a 4-digit score, music (lead voice only), sound effects, and the title, victory, and game-over menus all work. Menu titles show up to 10 characters.
+- Jumping is the joystick button. The Reset switch also starts the game.
+
+The build prints the ROM and RAM used, and an oversized game stops with
+`Over the Atari 2600 budget: N bytes over its 4096-byte ROM`.
+
 ## Frame-Rate-Independent Timing & Game Speed
 
 `@App` accepts optional timing configuration:

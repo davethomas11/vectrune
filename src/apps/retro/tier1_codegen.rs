@@ -1,9 +1,11 @@
 //! Tier 1 (`llvm-mos` 6502 family) codegen & ROM build driver:
+//! - Atari 2600 (`atari2600` -> `.a26`, see `atari2600_codegen`)
 //! - Commodore 64 (`c64` -> `.prg`, `mos-c64-clang`)
 //! - PC Engine / TurboGrafx-16 (`pce` -> `.pce`, `mos-pce-clang`)
 //! - Atari 7800 (`atari7800` -> `.a78`, `mos-atari7800-clang`)
 //! - Atari 800 / XL / XE (`atari800` -> `.xex`, `mos-atari8-dos-clang`)
 
+use crate::apps::retro::atari2600_codegen;
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, NesRuleAction, BEHAV_PLATFORMER_PLAYER,
@@ -195,28 +197,6 @@ static uint8_t target_read_input(void) {
 static void target_plot_tile(uint8_t tx, uint8_t ty, uint8_t ch, uint8_t color) {
     (void)tx; (void)ty; (void)ch; (void)color;
 }"#,
-        Chipset::Atari2600 => r#"/* Atari 2600 / VCS TIA ($0000-$002C) & RIOT Joystick ($0280) */
-#define TIA_VSYNC (*(volatile uint8_t *)0x0000)
-#define TIA_WSYNC (*(volatile uint8_t *)0x0002)
-#define TIA_COLUBK (*(volatile uint8_t *)0x0009)
-#define SWCHA     (*(volatile uint8_t *)0x0280)
-#define INPT4     (*(volatile uint8_t *)0x000C)
-
-static void target_init(void) { TIA_COLUBK = 0x00; }
-static void target_wait_vblank(void) { TIA_WSYNC = 0; }
-static uint8_t target_read_input(void) {
-    uint8_t j = (uint8_t)(~SWCHA);
-    uint8_t pad = 0;
-    if (j & 0x10) pad |= 0x08;
-    if (j & 0x20) pad |= 0x04;
-    if (j & 0x40) pad |= 0x02;
-    if (j & 0x80) pad |= 0x01;
-    if ((INPT4 & 0x80) == 0) pad |= 0x80;
-    return pad;
-}
-static void target_plot_tile(uint8_t tx, uint8_t ty, uint8_t ch, uint8_t color) {
-    (void)tx; (void)ty; (void)ch; (void)color;
-}"#,
         Chipset::ZxSpectrum => r#"/* ZX Spectrum Z80 ULA Bitmap ($4000) & 8x8 Attribute RAM ($5800) */
 #define ZX_ATTR_RAM ((volatile uint8_t *)0x5800)
 
@@ -280,6 +260,9 @@ pub fn emit_tier1_c_project(
     chipset: Chipset,
     dir: &Path,
 ) -> Result<PathBuf> {
+    if chipset == Chipset::Atari2600 {
+        return atari2600_codegen::emit_atari2600_c_project(doc, dir);
+    }
     let project = parse_and_validate(doc)?;
     ensure!(
         project.supported.contains(&chipset),
@@ -405,6 +388,9 @@ pub fn build_tier1_rom(
     output: &Path,
     emit_c_dir: Option<&Path>,
 ) -> Result<()> {
+    if chipset == Chipset::Atari2600 {
+        return atari2600_codegen::build_atari2600_rom(doc, toolchain, output, emit_c_dir);
+    }
     let temp_dir;
     let work_dir: &Path = match emit_c_dir {
         Some(d) => d,

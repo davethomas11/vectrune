@@ -742,6 +742,42 @@ fn retro_web_emu_status_and_install_web_gate() {
 }
 
 #[test]
+fn test_retro_atari2600_needs_its_own_single_screen_rooms() {
+    let dir = tempdir().unwrap();
+    for f in ["art.rune", "music.rune", "actors.rune", "rooms.rune", "cavern_hop.rune"] {
+        fs::copy(format!("examples/games/retro/cavern_hop/{f}"), dir.path().join(f)).unwrap();
+    }
+    let build = |label: &str| {
+        let out_dir = dir.path().join(label);
+        let out = vectrune_cmd()
+            .args(["retro", "build"])
+            .arg(dir.path().join("cavern_hop.rune"))
+            .args(["--chipset", "atari2600", "--emit-c"])
+            .arg(&out_dir)
+            .output()
+            .unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned(), out_dir)
+    };
+    let rooms_path = dir.path().join("rooms.rune");
+    let rooms = fs::read_to_string(&rooms_path).unwrap();
+
+    let (ok, err, out_dir) = build("cut");
+    assert!(ok, "{err}");
+    let data = fs::read_to_string(out_dir.join("game_data.h")).unwrap();
+    assert!(data.contains("#define RETRO_LEVELS 3"), "only the 20x10 levels ship");
+
+    // Two objects in one row cannot be drawn.
+    fs::write(&rooms_path, rooms.replace(".P........^.........", ".P...o....^.........")).unwrap();
+    let (ok, err, _) = build("crowded");
+    assert!(!ok && err.contains("one object per row"), "{err}");
+
+    // Without any Atari 2600 rooms the error says what to add.
+    fs::write(&rooms_path, rooms.replace("/atari2600\n", "/zxspectrum\n")).unwrap();
+    let (ok, err, _) = build("none");
+    assert!(!ok && err.contains("20x10 @Room/<name>/atari2600"), "{err}");
+}
+
+#[test]
 fn test_retro_run_web_serves_the_rom() {
     use std::io::{BufRead, BufReader, Read, Write};
 

@@ -9,7 +9,7 @@ A 3-level declarative retro platformer targeting **NES**, **Game Boy**,
 - `art.rune` — `@Palette/*` (base + `/gb` & `/genesis` overrides), `@Tile/*`, `@Sprite/*`, `@Animation/*`.
 - `actors.rune` — `@Actor/*` (configurable jump, gravity, patrol, invulnerability, SFX), `@Rule/gameplay`, `@Hud/*`.
 - `music.rune` — `@Sound/*` and 4 distinct `@Music` tracks (`title_theme`, `cave_theme`, `gameover_theme`, `victory_theme`).
-- `rooms.rune` — 3 levels (`level_1`, `level_2`, `level_3`) plus `title`, `gameover`, and `victory` screens.
+- `rooms.rune` — 3 levels (`level_1`, `level_2`, `level_3`) plus `title`, `gameover`, and `victory` screens. Each level also has a 20x10 `/atari2600` version for the 4 KB cartridge.
 
 ## Commands
 
