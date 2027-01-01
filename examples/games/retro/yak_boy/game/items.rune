@@ -200,3 +200,28 @@ kind = key
 adventure = yakboy_4
 power = 0
 qty = 0
+
+# --- Boss Tricks (used from ITEM in battle to break a boss's guard) ---
+@Item/gym_sock
+name = "GYM SOCK"
+kind = key
+power = 0
+qty = 0
+
+@Item/yeti_record
+name = "YETI'S LP"
+kind = key
+power = 0
+qty = 0
+
+@Item/giant_slushie
+name = "BIG SLUSHIE"
+kind = key
+power = 0
+qty = 0
+
+@Item/cool_shades
+name = "COOL SHADES"
+kind = key
+power = 0
+qty = 0

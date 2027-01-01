@@ -83,6 +83,37 @@ LAYOUT = """() => {
 }"""
 
 
+# A guarded boss takes 1 damage and always lets the party flee, until its trick is used or its flag is set.
+GUARD = """() => {
+  const out = {}, until = () => { while (!rpg.battle.activeAlly) hold([], 1); };
+  const pick = (id) => {
+    const i = rpgMemberCommands(rpg.battle.activeAlly.member).findIndex(c => c.id === id);
+    for (let n = 0; n < i; n++) press("down");
+    press("a");
+  };
+  for (const m of rpg.party) { m.level = 9; m.hp = rpgEffStats(m).maxHp; }
+  rpgStartBattle("roomba_boss_fight");
+  let boss = rpg.battle.enemies[0];
+  until(); pick("fight"); press("a");
+  out.guardedDamage = boss.maxHp - boss.hp;
+  out.clue = rpg.battle.guardClue === boss;
+  until(); pick("flee");
+  out.fled = rpg.mode === "explore";
+  rpgGetItem("gym_sock").qty = 1;
+  rpgStartBattle("roomba_boss_fight");
+  boss = rpg.battle.enemies[0];
+  until(); pick("item"); press("a");
+  out.broken = !boss.guarded; out.kept = rpgGetItem("gym_sock").qty;
+  until(); pick("fight"); press("a");
+  out.openDamage = boss.maxHp - boss.hp;
+  rpg.flags.stereo_mall_got = true;
+  rpgStartBattle("mall_cop_fight");
+  out.flagBroken = !rpg.battle.enemies[0].guarded;
+  rpg.battle = null; rpg.mode = "explore";
+  return out;
+}"""
+
+
 def main():
     binary = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "target/debug/vectrune")
     html = subprocess.run([binary, str(GAME), "-o", "html"], check=True, capture_output=True, text=True).stdout
@@ -103,6 +134,10 @@ def main():
         assert gear["stillEquipped"] == "flying_v" and gear["unequipped"] is None, gear
         doors = page.evaluate(DOORS)
         assert doors == {"drains": 13, "mall": 13}, doors
+        guard = page.evaluate(GUARD)
+        assert guard["guardedDamage"] == 1 and guard["clue"] and guard["fled"], guard
+        assert guard["broken"] and guard["kept"] == 1 and guard["openDamage"] > 10, guard
+        assert guard["flagBroken"], guard
         bad = page.evaluate(LAYOUT)
         assert not bad, json.dumps(bad[:5])
         assert not errors, errors

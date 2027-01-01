@@ -382,8 +382,9 @@ function rpgFinishDialog(innConfirm) {
   if (d.giveItem) {
     const it = rpg.items.find(i => i.id === d.giveItem);
     if (it) {
-      it.qty = (it.qty || 0) + 1;
-      rpgToast("GOT " + it.name + "!");
+      const have = it.qty || 0;
+      it.qty = it.kind === "key" ? 1 : have + 1;
+      if (it.qty > have) rpgToast("GOT " + it.name + "!");
     }
   }
   if (d.giveGold) {
@@ -458,6 +459,8 @@ function rpgStartBattle(encId) {
       hp: tpl.hp, maxHp: tpl.hp, atk: tpl.atk, def: tpl.def, spd: tpl.spd,
       xp: tpl.xp, jp: tpl.jp, gold: tpl.gold, skills: tpl.skills || [], boss: !!tpl.boss,
       atb: Math.floor(Math.random() * 35), status: null, flash: 0, lunge: 0,
+      guardItem: tpl.guardItem, guardFlag: tpl.guardFlag, guardHint: tpl.guardHint, guardBreak: tpl.guardBreak,
+      guarded: !!(tpl.guardItem || tpl.guardFlag) && !(tpl.guardFlag && rpg.flags[tpl.guardFlag]),
     };
   });
   const allies = rpgRecruitedParty().map((m, idx) => {
@@ -487,6 +490,9 @@ function rpgStartBattle(encId) {
     popups: [],
     rewards: null,
   };
+  for (const e of enemies) {
+    if (e.guardFlag && !e.guarded) rpgBreakGuard(e);
+  }
   if (enc.music >= 0) selectMusic(enc.music);
   rpgPlayBeep(220, 0.12, "sawtooth", 0.08);
 }
@@ -547,6 +553,32 @@ function rpgBattlePopup(x, y, text, color) {
   rpg.battle.popups.push({ x, y, text: String(text), color: color || "#ffffff", life: 42 });
 }
 
+// A guarded enemy takes 1 damage a hit and strikes harder until its guard_item is used or its guard_flag is set.
+const RPG_GUARD_ATTACK = 1.6, RPG_GUARD_STUN = 40;
+
+function rpgBreakGuard(e) {
+  const b = rpg.battle;
+  e.guarded = false;
+  e.atb = -RPG_GUARD_STUN;
+  e.flash = 24;
+  if (b.guardClue === e) b.guardClue = null;
+  b.log = e.guardBreak || (e.name + "'S GUARD IS DOWN!");
+}
+
+function rpgGuardedDamage(e, dmg) {
+  if (!e.guarded) return dmg;
+  rpg.battle.guardClue = e;
+  return 1;
+}
+
+// Guard breakers for the enemies on screen come first, then ordinary battle items.
+function rpgBattleItems() {
+  const breaks = (it) => rpg.battle.enemies.some(e => e.hp > 0 && e.guarded && e.guardItem === it.id);
+  const owned = rpg.items.filter(it => it.qty > 0);
+  return owned.filter(breaks).concat(
+    owned.filter(it => !breaks(it) && it.kind !== "key" && it.kind !== "camp" && !rpgIsGear(it)));
+}
+
 function rpgMemberCommands(m) {
   const cmds = [{ id: "fight", label: "FIGHT" }];
   const pj = rpgGetJob(m.job);
@@ -556,7 +588,7 @@ function rpgMemberCommands(m) {
     if (sj && sj.skills && sj.skills.length) cmds.push({ id: "sub", label: sj.command, jobId: sj.id });
   }
   cmds.push({ id: "item", label: "ITEM" });
-  if (rpg.battle && rpg.battle.enc.canFlee) cmds.push({ id: "flee", label: "FLEE" });
+  if (rpg.battle && (rpg.battle.enc.canFlee || rpg.battle.enemies.some(e => e.hp > 0 && e.guarded))) cmds.push({ id: "flee", label: "FLEE" });
   return cmds;
 }
 
@@ -589,7 +621,7 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
     if (!tgt) return;
     const isCrit = Math.random() < 0.11;
     const rawDmg = Math.max(2, st.atk * 2 - tgt.def + Math.floor(Math.random() * 5));
-    const dmg = isCrit ? Math.floor(rawDmg * 1.55) : rawDmg;
+    const dmg = rpgGuardedDamage(tgt, isCrit ? Math.floor(rawDmg * 1.55) : rawDmg);
     tgt.hp = Math.max(0, tgt.hp - dmg);
     tgt.flash = isCrit ? 20 : 14;
     const p = enemyPos(tgt);
@@ -597,7 +629,7 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
     b.log = m.name + (isCrit ? " CRITS " : (m.id === "yak_boy" ? " RAMS " : " HITS ")) + tgt.name + " FOR " + dmg + "!";
     rpgPlayBeep(isCrit ? 520 : 300, isCrit ? 0.11 : 0.08, "square", 0.075);
   } else if (act.type === "flee") {
-    if (Math.random() < 0.78) {
+    if (aliveEnemies.some(e => e.guarded) || Math.random() < 0.78) {
       b.log = "GOT AWAY SAFELY!";
       rpgPlayBeep(660, 0.08, "triangle", 0.06);
       rpgEndBattle(false);
@@ -609,6 +641,14 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
   } else if (act.type === "item") {
     const it = act.item;
     if (it.qty <= 0) return;
+    const guarded = aliveEnemies.find(e => e.guarded && e.guardItem === it.id);
+    if (guarded) {
+      rpgBreakGuard(guarded);
+      const gp = enemyPos(guarded);
+      rpgBattlePopup(gp.x, gp.y, "GUARD DOWN!", "#ffe46b");
+      [392, 523, 784].forEach((f, i) => setTimeout(() => rpgPlayBeep(f, 0.1, "square", 0.07), i * 80));
+      return;
+    }
     it.qty--;
     const tgt = b.allies[targetIdx] || ally;
     const tst = rpgEffStats(tgt.member);
@@ -670,7 +710,7 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
     } else if (sk.kind === "steal") {
       const e = b.enemies[targetIdx] && b.enemies[targetIdx].hp > 0 ? b.enemies[targetIdx] : aliveEnemies[0];
       if (e) {
-        const dmg = Math.max(2, Math.floor(st.atk * 1.2 + sk.power * 0.4) - e.def);
+        const dmg = rpgGuardedDamage(e, Math.max(2, Math.floor(st.atk * 1.2 + sk.power * 0.4) - e.def));
         e.hp = Math.max(0, e.hp - dmg); e.flash = 12;
         const loot = Math.max(5, Math.floor(e.gold * 0.6));
         rpg.gold += loot;
@@ -683,7 +723,7 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
       const targets = isAoe ? aliveEnemies : [b.enemies[targetIdx] && b.enemies[targetIdx].hp > 0 ? b.enemies[targetIdx] : aliveEnemies[0]].filter(Boolean);
       for (const e of targets) {
         const base = (sk.kind === "magic" || sk.kind === "aoe_magic") ? (sk.power + st.atk * 1.5) : (sk.power + st.atk * 1.8);
-        const dmg = Math.max(3, Math.floor(base - e.def * (sk.kind.includes("magic") ? 0.5 : 0.9) + Math.random() * 5));
+        const dmg = rpgGuardedDamage(e, Math.max(3, Math.floor(base - e.def * (sk.kind.includes("magic") ? 0.5 : 0.9) + Math.random() * 5)));
         e.hp = Math.max(0, e.hp - dmg);
         e.flash = 14;
         const p = enemyPos(e);
@@ -707,6 +747,7 @@ function rpgEnemyAct(enemy) {
   if (!aliveAllies.length) return;
   enemy.atb = 0;
   enemy.lunge = 12;
+  const force = enemy.guarded ? RPG_GUARD_ATTACK : 1;
   const layout = rpgBattleLayout(activeChipset.width, activeChipset.height);
   const hitPopup = (tgt, dmg) => {
     const p = layout.allies[tgt.idx];
@@ -721,7 +762,7 @@ function rpgEnemyAct(enemy) {
   if (isAoe) {
     for (const tgt of aliveAllies) {
       const tst = rpgEffStats(tgt.member);
-      const dmg = Math.max(2, Math.floor((enemy.atk * 1.25 + sk.power * 0.45 - tst.def * 0.65) * 0.78));
+      const dmg = Math.max(2, Math.floor((enemy.atk * 1.25 + sk.power * 0.45 - tst.def * 0.65) * 0.78 * force));
       tgt.member.hp = Math.max(0, tgt.member.hp - dmg);
       tgt.flash = 14;
       hitPopup(tgt, dmg);
@@ -737,6 +778,7 @@ function rpgEnemyAct(enemy) {
       moveName = "USES " + sk.name + " ON";
       dmg = Math.max(2, Math.floor(enemy.atk * 1.4 + sk.power * 0.55 - tst.def * 0.7));
     }
+    dmg = Math.floor(dmg * force);
     tgt.member.hp = Math.max(0, tgt.member.hp - dmg);
     tgt.flash = 14;
     hitPopup(tgt, dmg);
@@ -1219,7 +1261,7 @@ function rpgTick(pressed) {
       }
     } else if (mm.tab === 2) {
       // ITEMS tab (consumables only)
-      const usable = rpg.items.filter(it => it.qty > 0 && (it.kind !== "key" || it.adventure) && !rpgIsGear(it));
+      const usable = rpg.items.filter(it => it.qty > 0 && !rpgIsGear(it));
       if (!mm.itemTarget) {
         if (usable.length) {
           if (mm.cursor >= usable.length) mm.cursor = usable.length - 1;
@@ -1232,7 +1274,10 @@ function rpgTick(pressed) {
               rpgStartAdventure(it.adventure, true);
               return;
             }
-            if (it && it.kind === "camp" && it.qty > 0) {
+            if (it && it.kind === "key") {
+              rpgToast("SAVE IT FOR THE RIGHT MOMENT!");
+              rpgPlayBeep(360, 0.05);
+            } else if (it && it.kind === "camp" && it.qty > 0) {
               it.qty--;
               for (const pm of party) {
                 const pst = rpgEffStats(pm);
@@ -1449,12 +1494,17 @@ function rpgTick(pressed) {
         }
       }
     } else if (b.subMenu === "items") {
-      const usable = rpg.items.filter(it => it.qty > 0 && it.kind !== "key" && it.kind !== "camp" && !rpgIsGear(it));
+      const usable = rpgBattleItems();
       if (pressed.b || !usable.length) { b.subMenu = "main"; rpgPlayBeep(360, 0.04); return; }
       if (pressed.up) { b.subCursor = (b.subCursor + usable.length - 1) % usable.length; rpgPlayBeep(500, 0.03); }
       if (pressed.down) { b.subCursor = (b.subCursor + 1) % usable.length; rpgPlayBeep(500, 0.03); }
       if (pressed.a || pressed.start) {
         b.pendingAction = { type: "item", item: usable[b.subCursor], targetSide: "ally" };
+        if (b.enemies.some(e => e.hp > 0 && e.guarded && e.guardItem === usable[b.subCursor].id)) {
+          rpgExecuteAllyAction(ally, b.pendingAction, 0);
+          b.activeAlly = null; b.subMenu = "main";
+          return;
+        }
         b.subMenu = "target"; b.targetCursor = ally.idx;
         rpgPlayBeep(660, 0.04);
       }
@@ -1995,7 +2045,10 @@ function rpgRenderBattle(cols, vw, vh) {
   ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
   ctx.textAlign = "center";
   const maxLog = Math.max(20, Math.floor((vw - 12) / (compact ? 4.2 : 5.2)));
-  ctx.fillText(b.log.slice(0, maxLog), vw / 2, compact ? 12 : 14);
+  const clue = b.phase === "active" && b.guardClue && b.guardClue.hp > 0 && b.guardClue.guardHint || "";
+  // Short screens have no room for a second bar, so the clue takes turns with the log
+  const logText = clue && shortH && state.frame % 200 >= 100 ? clue : b.log;
+  ctx.fillText(logText.slice(0, maxLog), vw / 2, compact ? 12 : 14);
 
   // Enemies (left) — 16-bit FF4-caliber battle sprites (up to 32x32 bosses!), grounded shadows & aura!
   b.enemies.forEach((e, idx) => {
@@ -2084,6 +2137,15 @@ function rpgRenderBattle(cols, vw, vh) {
     }
   });
 
+  // The clue stays up while the guard holds, so there is time to read it
+  if (clue && !shortH) {
+    rpgDrawBox(3, logH + 4, vw - 6, logH - 1, "#ff9248");
+    ctx.fillStyle = "#edf2ff";
+    ctx.font = compact ? "6px monospace" : "7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(clue.slice(0, maxLog + 4), vw / 2, logH + (compact ? 13 : 14));
+  }
+
   // Popups
   ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
   ctx.textAlign = "center";
@@ -2166,14 +2228,16 @@ function rpgRenderBattle(cols, vw, vh) {
       ctx.fillText((i === b.subCursor ? ">" : " ") + sk.name.slice(0, compact ? 6 : 9) + " " + tag, 6, boxY + 10 + i * cStep);
     });
   } else if (b.subMenu === "items") {
-    const usable = rpg.items.filter(it => it.qty > 0 && it.kind !== "key" && it.kind !== "camp" && !rpgIsGear(it));
+    const usable = rpgBattleItems();
     if (!usable.length) {
       ctx.fillStyle = "#8ea0c4";
       ctx.fillText("EMPTY [B]", 7, boxY + 22);
     } else {
-      usable.slice(0, 4).forEach((it, i) => {
-        ctx.fillStyle = i === b.subCursor ? "#ffcd75" : "#edf2ff";
-        ctx.fillText((i === b.subCursor ? ">" : " ") + it.name.slice(0, compact ? 6 : 9) + "x" + it.qty, 6, boxY + 10 + i * cStep);
+      const first = Math.max(0, b.subCursor - 3);
+      usable.slice(first, first + 4).forEach((it, row) => {
+        const i = first + row, trick = it.kind === "key";
+        ctx.fillStyle = i === b.subCursor ? "#ffcd75" : (trick ? "#73eff7" : "#edf2ff");
+        ctx.fillText((i === b.subCursor ? ">" : " ") + it.name.slice(0, compact ? 9 : 12) + (trick ? "!" : " x" + it.qty), 6, boxY + 10 + row * cStep);
       });
     }
   } else if (b.subMenu === "target") {
@@ -2340,7 +2404,7 @@ function rpgRenderMenu(cols, vw, vh) {
       }
     }
   } else if (mm.tab === 2) {
-    const usable = rpg.items.filter(it => it.qty > 0 && (it.kind !== "key" || it.adventure) && !rpgIsGear(it));
+    const usable = rpg.items.filter(it => it.qty > 0 && !rpgIsGear(it));
     if (!usable.length) {
       ctx.fillStyle = "#8ea0c4";
       ctx.fillText("BACKPACK EMPTY!", 10, 50);
@@ -2353,7 +2417,7 @@ function rpgRenderMenu(cols, vw, vh) {
       usable.slice(scroll, scroll + maxRows).forEach((it, idx) => {
         const i = scroll + idx;
         ctx.fillStyle = i === mm.cursor ? "#ffcd75" : (it.adventure ? "#73eff7" : "#edf2ff");
-        const suffix = it.adventure ? " [PLAY]" : (" x" + it.qty + " (+" + it.power + ")");
+        const suffix = it.adventure ? " [PLAY]" : it.kind === "key" ? " [KEY]" : (" x" + it.qty + " (+" + it.power + ")");
         ctx.fillText((i === mm.cursor ? ">" : " ") + it.name + suffix, 9, 46 + idx * (lineH + 1));
       });
     } else {

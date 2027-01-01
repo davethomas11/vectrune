@@ -132,6 +132,14 @@ pub struct RpgEnemy {
     pub gold: i32,
     pub skills: Vec<String>,
     pub boss: bool,
+    /// Item that breaks this enemy's guard when used in battle.
+    pub guard_item: Option<String>,
+    /// Story flag that means the guard is already broken when the battle starts.
+    pub guard_flag: Option<String>,
+    /// Clue shown while the guard shrugs off hits.
+    pub guard_hint: Option<String>,
+    /// Battle log line shown when the guard breaks.
+    pub guard_break: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -605,6 +613,22 @@ pub fn parse_and_validate_rpg(
             );
         }
         let boss = sec_bool(section, "boss", false);
+        let guard_item = sec_str(section, "guard_item").map(str::to_string);
+        if let Some(ref gi) = guard_item {
+            ensure!(
+                item_ids.contains(gi),
+                "@Enemy/{id}: unknown guard_item @Item/{gi}"
+            );
+        }
+        let guard_flag = sec_str(section, "guard_flag").map(str::to_string);
+        let guard_hint = sec_str(section, "guard_hint").map(str::to_string);
+        let guard_break = sec_str(section, "guard_break").map(str::to_string);
+        ensure!(
+            guard_item.is_some()
+                || guard_flag.is_some()
+                || (guard_hint.is_none() && guard_break.is_none()),
+            "@Enemy/{id}: guard_hint and guard_break need a guard_item or guard_flag"
+        );
         enemies.insert(
             id.clone(),
             RpgEnemy {
@@ -620,6 +644,10 @@ pub fn parse_and_validate_rpg(
                 gold,
                 skills: enemy_skills,
                 boss,
+                guard_item,
+                guard_flag,
+                guard_hint,
+                guard_break,
             },
         );
     }
@@ -1191,6 +1219,10 @@ pub fn rpg_to_json(
                     "gold": e.gold,
                     "skills": e.skills,
                     "boss": e.boss,
+                    "guardItem": e.guard_item,
+                    "guardFlag": e.guard_flag,
+                    "guardHint": e.guard_hint,
+                    "guardBreak": e.guard_break,
                 }),
             )
         })

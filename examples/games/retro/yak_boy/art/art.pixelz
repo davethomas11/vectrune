@@ -170,6 +170,10 @@ sprite garbage_can 8x8 water_sky : 2.4c2. / .6b. / .cb2cbc. / .cb2cbc. / .cb2cbc
 sprite garbage_can/16bit 8x8 water_sky : 2.4a2. / .6s. / .sa2asa. / .sa2asa. / .sa2asa. / .sd2dsd. / .6k. / 8.
 sprite walkman 8x8 town_90s : .2k2.2k. / .k4.k. / .6y. / .yk2yky. / .y4ry. / .yk2yky. / .6y. / 8.
 sprite walkman/16bit 8x8 water_sky : .2s2.2s. / .s4.s. / .6y. / .yk2cky. / .y4by. / .yk2bky. / .6y. / 8.
+sprite gym_sock 8x8 town_90s : 2.4y2. / 2.4r2. / 2.4y2. / 2.4r2. / .5y2. / 6yk. / 2y2k2yk. / .5k2.
+sprite gym_sock/16bit 8x8 town_90s : 2.4w2. / 2.4r2. / 2.4w2. / 2.4r2. / .5w2. / 6wt. / 2w2t2wt. / .5d2.
+sprite slushie_machine 8x8 water_sky : .6c. / .cb2cbc. / .c4bc. / 8b / 2b4k2b / 2bk2ck2b / 2bk2ck2b / 8b
+sprite slushie_machine/16bit 8x8 water_sky : .6w. / .wb2cbw. / .w4cw. / 8s / 2a4k2a / 2ak2ck2a / 2ak2wk2a / 8d
 sprite stereo 8x8 neon_crt : 2.4c2. / 8c / ck2mk2kc / c2m2c2mc / ck2ck2kc / 8c / .6k. / 8.
 sprite stereo/16bit 8x8 water_sky : 2.4a2. / 8s / sk2ak2ks / s2c2y2cs / sk2ak2ks / 8s / .6k. / 8.
 

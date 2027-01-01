@@ -37,6 +37,19 @@ Nobody remembers the original four adventures accurately, so they live on as con
 4. **Floppy #4 — *The Unsaved Horizon* (YakBoy 4)**  
    *Rumor:* The unfinished adventure that ended at a blinking cursor on the edge of the map—leading straight into **The Next Frontier**.
 
+### The floppies are the cheat codes
+
+Yak's old games hold the trick for beating the bosses in his way. You can fight any boss early, but its guard holds until you bring the trick. The clue on screen nudges you, and you can always run.
+
+| Boss | Why go there | The trick | Where it comes from |
+| :--- | :--- | :--- | :--- |
+| **Mega-Roomba** | It ate Yak's room, Floppy #1 included | The 3-week-old gym sock | Yak's own laundry pile, after the South Van kid saw it choke on one |
+| **Mall Cop Mech** | It guards the manifest showing where Floppy #2 went | A mixtape on the mall stereo | YakBoy 1's microwave could not resist one either |
+| **Yeti DJ** | He hid Floppy #2 from Mega-Clean and trusts nobody | His long-lost record | Biker Moose borrowed it in '89; Dex cracks the modem lock |
+| **Mega Zamboni** | It is about to polish Floppy #3 blank | A bathtub-sized slushie | YakBoy 2's frozen escalator |
+| **Director Vance** | Never lost a stare-down | Gordy's cool shades | YakBoy 3's King Turnip |
+| **The Rebooter** | Stuck on "press any key" | Floppy #4 itself | YakBoy 4's final door |
+
 ---
 
 ## 3. The Party (4-Member ATB Squad)

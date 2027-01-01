@@ -6,7 +6,7 @@ label = "YAK BOY'S MESSY ROOM (1996)"
 scroll = free
 hud = rpg_hud
 music = room_theme
-legend = {"#": "room_wall", "w": "wall_window", "p": "wall_poster", "f": "wood_floor", "c": "carpet", "B": "bed_top", "b": "bed_bot", "D": "desk_pc", "L": "laundry", "P": "player", "T": "npc_tv", "G": "npc_gordy", "M": "tape_metal", "O": "warp_to_overworld", "K": "room_door_locked"}
+legend = {"#": "room_wall", "w": "wall_window", "p": "wall_poster", "f": "wood_floor", "c": "carpet", "B": "bed_top", "b": "bed_bot", "D": "desk_pc", "L": "laundry", "S": "laundry_sock", "P": "player", "T": "npc_tv", "G": "npc_gordy", "M": "tape_metal", "O": "warp_to_overworld", "K": "room_door_locked"}
 grid:
     "###ww##pp##ww##pp###"
     "#BffTfffDDDfffffffM#"
@@ -17,7 +17,7 @@ grid:
     "#ffccccccccccccccff#"
     "#ffccccccPcccccccff#"
     "#ffccccccccccccccff#"
-    "#ffccccccccccLLccff#"
+    "#ffccccccccccLSccff#"
     "#ffffffffKfffffffLf#"
     "########fOf#########"
     "####################"
@@ -403,7 +403,7 @@ label = "DOWNTOWN TORONTO, ON"
 scroll = free
 hud = rpg_hud
 music = mall_theme
-legend = {"#": "city_tower", "N": "cn_needle", "m": "mall_tile", "r": "road", "v": "road_v", "+": "road_x", "K": "counter", "P": "player", "C": "npc_toronto_tower", "G": "shop_toronto", "S": "tape_synth_pick", "Z": "can_toronto", "O": "warp_dtoronto_out", "W": "sign_sword", "L": "sign_shield"}
+legend = {"#": "city_tower", "N": "cn_needle", "m": "mall_tile", "r": "road", "v": "road_v", "+": "road_x", "K": "counter", "P": "player", "C": "npc_toronto_tower", "G": "shop_toronto", "S": "tape_synth_pick", "Z": "can_toronto", "F": "slushie_machine", "O": "warp_dtoronto_out", "W": "sign_sword", "L": "sign_shield"}
 grid:
     "#########NNNN#########"
     "#mmmmmm#mmmmmm#mmmmSm#"
@@ -412,7 +412,7 @@ grid:
     "#mmZmmm#mmmmmm#mmGmmm#"
     "#rrrrrrrrr+rrrrrrrrrr#"
     "#mmmmmmmmmvm#mmmmmmmm#"
-    "#mmmmmmmmmvm#mmmmmmmm#"
+    "#mmmmmmmmmvm#mmmFmmmm#"
     "#mmmmmmmmmvm#mmmmmmmm#"
     "#mmmmmmmmPvm#mmmmmmmm#"
     "#mmmmmmmmmvm#mmmmmmmm#"

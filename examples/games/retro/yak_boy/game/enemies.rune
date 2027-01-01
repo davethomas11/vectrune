@@ -46,6 +46,9 @@ xp = 95
 jp = 35
 gold = 110
 boss = true
+guard_item = gym_sock
+guard_hint = "IT EATS IT ALL! MAKE IT CHOKE!"
+guard_break = "IT ATE THE SOCK! IT'S CHOKING!"
 skills = [vacuum_suck, dust_cloud]
 
 @Encounter/hoofdale_wild
@@ -81,6 +84,9 @@ xp = 260
 jp = 75
 gold = 420
 boss = true
+guard_item = giant_slushie
+guard_hint = "ITS ICE INTAKE NEVER STOPS. JAM IT!"
+guard_break = "SLUSHIE JAM! TOTAL BRAIN FREEZE!"
 skills = [ice_polish, vacuum_suck]
 
 @Encounter/prairie_wild
@@ -107,6 +113,9 @@ xp = 210
 jp = 65
 gold = 320
 boss = true
+guard_item = yeti_record
+guard_hint = "HE ONLY TRUSTS HIS OLD FRIENDS!"
+guard_break = "MY LOST RECORD?! MOOSE SENT YOU!"
 skills = [subzero_drop, ice_polish]
 
 @Encounter/cavern_wild
@@ -159,6 +168,9 @@ xp = 140
 jp = 45
 gold = 160
 boss = true
+guard_flag = stereo_mall_got
+guard_hint = "ITS FOOT TAPS. IT WANTS MUSIC."
+guard_break = "STEREO'S ON! IT CAN'T STOP DANCING!"
 skills = [taser_baton, late_fee_beam]
 
 @Enemy/hoa_dozer_boss
@@ -221,6 +233,9 @@ xp = 240
 jp = 80
 gold = 280
 boss = true
+guard_item = cool_shades
+guard_hint = "VANCE NEVER BLINKS! HIDE YOUR EYES!"
+guard_break = "SHADES ON! VANCE BLINKED FIRST!"
 skills = [corporate_memo, taser_baton]
 
 @Enemy/the_rebooter
@@ -234,6 +249,9 @@ xp = 350
 jp = 120
 gold = 500
 boss = true
+guard_item = floppy_4
+guard_hint = "PRESS ANY KEY? CHECK THE WEST WING!"
+guard_break = "YAK BOY PRESSES THE ANY KEY!"
 skills = [format_c_drive, vacuum_suck]
 
 @Encounter/frontier_wild

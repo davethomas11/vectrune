@@ -594,7 +594,6 @@ sprite = stereo
 behavior = collectible
 hitbox = [8, 8]
 dialog = stereo_mall_open
-hide_if_flag = stereo_mall_got
 max_instances = 1
 
 @Actor/can_toronto
@@ -670,4 +669,19 @@ behavior = npc
 hitbox = [8, 8]
 dialog = vance_intro
 hide_if_flag = frontier_saved
+max_instances = 1
+
+@Actor/laundry_sock
+sprite = gym_sock
+behavior = collectible
+hitbox = [8, 8]
+dialog = laundry_sock
+hide_if_flag = got_gym_sock
+max_instances = 1
+
+@Actor/slushie_machine
+sprite = slushie_machine
+behavior = npc
+hitbox = [8, 8]
+dialog = slushie_machine_talk
 max_instances = 1

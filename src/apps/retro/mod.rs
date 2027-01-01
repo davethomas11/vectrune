@@ -683,6 +683,8 @@ mod tests {
         assert!(project.rooms.contains_key("toronto_ice_vault"));
         assert!(project.rooms.contains_key("rockies_cavern"));
         assert!(rpg.encounters.contains_key("roomba_boss_fight"));
+        assert_eq!(rpg.enemies["roomba_boss"].guard_item.as_deref(), Some("gym_sock"));
+        assert_eq!(rpg.enemies["mall_cop_boss"].guard_flag.as_deref(), Some("stereo_mall_got"));
         assert!(rpg.adventures.len() == 4);
         assert!(rpg.scene_arts.contains_key("join_gordy"));
         assert!(rpg.scene_arts.contains_key("boss_roomba"));
