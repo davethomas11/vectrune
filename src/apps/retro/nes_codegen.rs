@@ -507,7 +507,7 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
         r.offset_x = 0;
         r.offset_y = 0;
     }
-    rpg_core::emit_tables_far(&mut rpg_buf, &rpg_game, &mut text);
+    rpg_core::emit_tables_far(&mut rpg_buf, &rpg_game, &mut text, None);
     if is_rpg {
         let _ = write!(out, "RETRO_BANK4_DATA static const uint8_t RPG_TEXT[{}] = {{", text.len());
         write_byte_array(&mut out, &text);

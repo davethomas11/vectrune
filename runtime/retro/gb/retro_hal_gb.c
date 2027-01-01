@@ -24,7 +24,7 @@
 #endif
 #define RETRO_VIEW_H (RETRO_SCR_H - 1u)
 
-static uint8_t retro_gb_oam_cursor = 0;
+static uint8_t retro_gb_oam_cursor = 0, retro_gb_oam_shown = 40;
 
 static void retro_gb_init(void) {
 #if !defined(SEGA)
@@ -79,11 +79,16 @@ static void retro_gb_oam_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal_
     if (retro_gb_oam_cursor >= 40) {
         return;
     }
-    set_sprite_tile(retro_gb_oam_cursor, (uint8_t)(RETRO_SPR_TILE_BASE + tile));
 #if !defined(SEGA)
-    set_sprite_prop(retro_gb_oam_cursor, pal_slot & 0x07);
-    move_sprite(retro_gb_oam_cursor, (uint8_t)(x + 8), (uint8_t)(y + 16));
+    {
+        OAM_item_t *o = &shadow_OAM[retro_gb_oam_cursor];
+        o->y = (uint8_t)(y + 16);
+        o->x = (uint8_t)(x + 8);
+        o->tile = tile;
+        o->prop = pal_slot & 0x07;
+    }
 #else
+    set_sprite_tile(retro_gb_oam_cursor, (uint8_t)(RETRO_SPR_TILE_BASE + tile));
     (void)pal_slot;
     /* Game Gear shows a 160x144 window inside the SMS frame, so sprites need the device offset. */
     move_sprite(retro_gb_oam_cursor, (uint8_t)(x + DEVICE_SPRITE_PX_OFFSET_X), (uint8_t)(y + DEVICE_SPRITE_PX_OFFSET_Y));
@@ -92,7 +97,9 @@ static void retro_gb_oam_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal_
 }
 
 static void retro_gb_oam_end(void) {
-    while (retro_gb_oam_cursor < 40) {
+    uint8_t used = retro_gb_oam_cursor;
+    /* Only sprites shown last time need hiding. */
+    while (retro_gb_oam_cursor < retro_gb_oam_shown) {
 #if defined(SEGA)
         hide_sprite(retro_gb_oam_cursor); /* (0, 0) is on screen here, unlike on the Game Boy */
 #else
@@ -100,6 +107,7 @@ static void retro_gb_oam_end(void) {
 #endif
         retro_gb_oam_cursor++;
     }
+    retro_gb_oam_shown = used;
 }
 
 static void retro_gb_clear_screen(void) {

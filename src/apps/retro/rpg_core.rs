@@ -81,17 +81,51 @@ fn index<'a>(ids: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
 
 /// Emit all RPG tables for [`core_c`], plus the opening cutscene table.
 pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
-    emit(out, game, None);
+    emit(out, game, None, None);
 }
 
 /// Like [`emit_tables`], but dialog text goes to `far` as NUL-terminated ASCII instead of the
 /// C header, for consoles that keep it in a switched ROM bank. The header gets `RPG_LINE_AT[]`
 /// (offsets into `far`) and `RPG_LINE_SIZE`, and the backend defines `RPG_LINE(n)`.
-pub fn emit_tables_far(out: &mut String, game: &NesCompiledGame, far: &mut Vec<u8>) {
-    emit(out, game, Some(far));
+///
+/// `page` is the dialog box in (columns, rows) on a small screen: a line too long for it is
+/// split at a word and continues in the next box.
+pub fn emit_tables_far(out: &mut String, game: &NesCompiledGame, far: &mut Vec<u8>, page: Option<(usize, usize)>) {
+    emit(out, game, Some(far), page);
 }
 
-fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>) {
+/// Split `line` into pieces that each word-wrap into `rows` rows of `cols` characters, after a
+/// sentence where one ends far enough along.
+fn pages(line: &str, cols: usize, rows: usize) -> Vec<String> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let mut out = Vec::new();
+    let mut from = 0;
+    while from < words.len() {
+        let (mut col, mut row, mut to) = (0, 0, from);
+        while to < words.len() {
+            // An escaped quote or backslash is one character on screen.
+            let len = words[to].replace("\\\\", "x").replace('\\', "").len();
+            if col > 0 && col + 1 + len > cols {
+                if row + 1 == rows {
+                    break;
+                }
+                row += 1;
+                col = 0;
+            }
+            col += len + usize::from(col > 0);
+            to += 1;
+        }
+        if to < words.len() {
+            let sentence = |i: &usize| words[*i - 1].ends_with(['.', '!', '?']);
+            to = (from + (to - from) / 2..=to).rev().filter(|&i| i > from).find(sentence).unwrap_or(to);
+        }
+        out.push(words[from..to].join(" "));
+        from = to;
+    }
+    out
+}
+
+fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, page: Option<(usize, usize)>) {
     let Some(ref rpg) = game.rpg else {
         out.push_str("#define RETRO_HAS_RPG 0\n\n");
         return;
@@ -254,17 +288,23 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>) {
     let mut dialogs = String::new();
     for d in rpg.dialogs.values() {
         let start = lines.len();
-        lines.extend(d.lines.iter().map(|l| text(l)));
+        for l in &d.lines {
+            match page {
+                Some((cols, rows)) => lines.extend(pages(&text(l), cols, rows)),
+                None => lines.push(text(l)),
+            }
+        }
         if d.lines.is_empty() {
             lines.push("...".to_string());
         }
         let _ = writeln!(
             dialogs,
-            "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
             lines.len() - start, d.heal_party as u8, d.victory as u8, d.give_gold.clamp(0, 30000), d.inn_cost.clamp(0, 30000),
             find(&party_ix, &d.recruit), find(&job_ix, &d.unlock_job), find(&item_ix, &d.give_item), find(&enc_ix, &d.start_battle),
             flag(&d.set_flag), flag(&d.requires_flag), find(&dlg_ix, &d.alt_dialog), find(&room_ix, &d.goto_room),
-            find(&shop_ix, &d.open_shop), find(&disk_ix, &d.play_adventure), d.id
+            find(&shop_ix, &d.open_shop), find(&disk_ix, &d.play_adventure),
+            flag(&d.until_flags.first().cloned()), flag(&d.until_flags.get(1).cloned()), d.id
         );
     }
     lines.push(String::new());
@@ -287,11 +327,11 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>) {
         out.push_str("};\n#define RPG_LINE(n) RPG_LINES[n]\n");
     }
     out.push_str(
-        "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; } RpgDialogDef;\n",
+        "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; int16_t until; int16_t until2; } RpgDialogDef;\n",
     );
     let _ = writeln!(
         out,
-        "static const RpgDialogDef RPG_DIALOGS[{}] = {{\n{dialogs}    {{ 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }}\n}};",
+        "static const RpgDialogDef RPG_DIALOGS[{}] = {{\n{dialogs}    {{ 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }}\n}};",
         rpg.dialogs.len() + 1
     );
 
@@ -351,6 +391,7 @@ static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 /// - `RPG_BEEP()`, `RPG_MUSIC(index)`
 /// - `RPG_LOAD_ROOM(room,px,py)` (pixels, or -1 for the room's own spawn), `RPG_REDRAW_ROOM()`,
 ///   `RPG_DRAW_ACTORS()`, `RPG_PLAYER_SY(y)` (room pixel row to screen pixel row)
+/// - `RPG_BTN_A`, `RPG_BTN_B`: button names as string literals, if the pad does not say A and B
 /// - `RPG_LINE(n)`: dialog line `n` in readable memory; only with [`emit_tables_far`]
 /// - `RPG_WIN()`, `RPG_LOSE()`: end screens
 /// - `RPG_UP`, `RPG_DOWN`, `RPG_LEFT`, `RPG_RIGHT`, `RPG_A`, `RPG_B`, `RPG_START`: pad bits
@@ -359,3 +400,16 @@ pub fn core_c() -> &'static str {
 }
 
 const CORE_C: &str = include_str!("rpg_core.c");
+
+#[cfg(test)]
+mod tests {
+    use super::pages;
+
+    #[test]
+    fn long_dialog_lines_split_into_boxes_at_words() {
+        assert_eq!(pages("ONE TWO THREE", 20, 2), ["ONE TWO THREE"]);
+        assert_eq!(pages("ONE TWO THREE FOUR", 7, 2), ["ONE TWO THREE", "FOUR"]);
+        assert_eq!(pages("SAY \\\"HI\\\" OK", 8, 1), ["SAY \\\"HI\\\"", "OK"]);
+        assert_eq!(pages("GO ON! NOW WE RUN AWAY", 8, 2), ["GO ON!", "NOW WE RUN AWAY"]);
+    }
+}

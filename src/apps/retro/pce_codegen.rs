@@ -282,7 +282,7 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_0 \"{item0}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_1 \"{item1}\"\n");
 
-    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, &mut far);
+    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, &mut far, None);
     ensure!(far.len() <= 0xFFFF, "PC Engine dialog and art need {} bytes, and 65535 fit", far.len());
     hdr.push_str("#endif /* VECTRUNE_PCE_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing PCE game_data.h")?;
