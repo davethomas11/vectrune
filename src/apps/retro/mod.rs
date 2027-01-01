@@ -719,11 +719,11 @@ mod tests {
         crate::apps::retro::nes_codegen::emit_nes_c_project(&nes_ir, tmp_nes.path()).unwrap();
         let nes_hdr = std::fs::read_to_string(tmp_nes.path().join("game_data.h")).unwrap();
         assert!(nes_hdr.contains("#define RETRO_HAS_RPG 1"));
-        assert!(nes_hdr.contains("RETRO_RPG_PARTY"));
-        assert!(nes_hdr.contains("RETRO_RPG_JOBS"));
-        assert!(nes_hdr.contains("RETRO_RPG_ENEMIES"));
-        assert!(nes_hdr.contains("RETRO_RPG_WARPS"));
-        assert!(nes_hdr.contains("RETRO_RPG_DIALOGS"));
+        assert!(nes_hdr.contains("RPG_PARTY"));
+        assert!(nes_hdr.contains("RPG_JOBS"));
+        assert!(nes_hdr.contains("RPG_FOES"));
+        assert!(nes_hdr.contains("RPG_HOOKS"));
+        assert!(nes_hdr.contains("RPG_DIALOGS"));
 
         let tmp_snes = tempfile::tempdir().unwrap();
         crate::apps::retro::snes_codegen::emit_snes_c_project(&doc, tmp_snes.path()).unwrap();
