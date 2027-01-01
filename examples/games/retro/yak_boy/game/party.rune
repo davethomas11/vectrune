@@ -5,6 +5,7 @@
 name = "YAK BOY"
 sprite = yak/idle
 portrait = portrait/yak
+hit_word = RAMS
 job = slacker
 recruited = true
 level = 1

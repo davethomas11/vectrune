@@ -740,6 +740,11 @@ mod tests {
         for word in ["YAK", "GORDY", "SOCK", "FLOPPY", "MIXTAPE", "ROOMBA"] {
             assert!(!engine.contains(word), "{word} is hard-coded in rpg_core.c");
         }
+        let web = include_str!("../../../runtime/rune-web/src/retro/rpg.js").to_ascii_uppercase();
+        for word in ["YAK_BOY", "GORDY", "SOCK", "MIXTAPE", "SQUAD", "56K"] {
+            assert!(!web.contains(word), "{word} is hard-coded in rpg.js");
+        }
+        assert!(snes_hdr.contains("RPG_SAY_NEW_JOB(name) do { rpg_s(\"MIXTAPE UNLOCKED: \"); rpg_s(name);"));
         assert!(rpg.encounters.contains_key("mall_cop_fight"));
         assert!(rpg.encounters.contains_key("hoa_dozer_fight"));
         assert!(rpg.encounters.contains_key("vance_final_fight"));

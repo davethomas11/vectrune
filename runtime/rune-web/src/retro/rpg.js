@@ -45,6 +45,11 @@ function rpgToast(msg) {
   rpgPlayBeep(880, 0.09, "triangle", 0.07);
 }
 
+// A line from the game's @Words/rpg, with its {placeholders} filled in.
+function rpgWords(line, fill) {
+  return RETRO_GAME.rpg.words[line].replace(/\{(\w+)\}/g, (_, k) => (fill || {})[k]);
+}
+
 function rpgGetJob(id) {
   return rpg.jobs.find(j => j.id === id) || rpg.jobs[0];
 }
@@ -172,7 +177,7 @@ function rpgInit() {
     const m = {
       id: p.id, name: p.name, spriteName: p.spriteName, portrait: p.portrait || null, spriteTile: p.spriteTile, palSlot: p.palSlot,
       job: p.job, subJob: p.subJob || null, recruited: !!p.recruited, level: p.level || 1,
-      xp: 0, nextXp: 30, baseHp: p.hp, baseMp: p.mp, baseAtk: p.atk, baseDef: p.def, baseSpd: p.spd,
+      hitWord: p.hitWord, xp: 0, nextXp: 30, baseHp: p.hp, baseMp: p.mp, baseAtk: p.atk, baseDef: p.def, baseSpd: p.spd,
       hp: p.hp, mp: p.mp, jobJp: {}, gear: { weapon: null, armor: null, accessory: null },
     };
     const st = rpgEffStats(m);
@@ -371,7 +376,7 @@ function rpgFinishDialog(innConfirm) {
     const j = rpgGetJob(d.unlockJob);
     if (j && !j.unlocked) {
       j.unlocked = true;
-      rpgToast("MIXTAPE UNLOCKED: " + j.name + "!");
+      rpgToast(rpgWords("new_job", { name: j.name }));
     }
   }
   if (d.recruit) {
@@ -380,7 +385,7 @@ function rpgFinishDialog(innConfirm) {
       p.recruited = true;
       const st = rpgEffStats(p);
       p.hp = st.maxHp; p.mp = st.maxMp;
-      rpgToast(p.name + " JOINED THE SQUAD!");
+      rpgToast(rpgWords("friend_joins", { name: p.name }));
     }
   }
   if (d.giveItem) {
@@ -489,7 +494,7 @@ function rpgStartBattle(encId) {
     subCursor: 0,
     targetCursor: 0,
     pendingAction: null,
-    log: enemies.length === 1 ? (enemies[0].name + " BLOCKS THE WAY!") : "HOSTILE 90S ENCOUNTER!",
+    log: enemies.length === 1 ? (enemies[0].name + " BLOCKS THE WAY!") : rpgWords("battle_start"),
     logTimer: 90,
     popups: [],
     rewards: null,
@@ -630,7 +635,7 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
     tgt.flash = isCrit ? 20 : 14;
     const p = enemyPos(tgt);
     rpgBattlePopup(p.x, p.y, (isCrit ? "CRIT! -" : "-") + dmg, isCrit ? "#ffe46b" : "#ffcd75");
-    b.log = m.name + (isCrit ? " CRITS " : (m.id === "yak_boy" ? " RAMS " : " HITS ")) + tgt.name + " FOR " + dmg + "!";
+    b.log = m.name + (isCrit ? " CRITS " : (" " + (m.hitWord || "HITS") + " ")) + tgt.name + " FOR " + dmg + "!";
     rpgPlayBeep(isCrit ? 520 : 300, isCrit ? 0.11 : 0.08, "square", 0.075);
   } else if (act.type === "flee") {
     if (aliveEnemies.some(e => e.guarded) || Math.random() < 0.78) {
@@ -708,7 +713,7 @@ function rpgExecuteAllyAction(ally, act, targetIdx) {
       for (const e of targets) {
         e.status = "slow"; e.flash = 10;
         const p = enemyPos(e);
-        rpgBattlePopup(p.x, p.y, "56K LAG!", "#b8a8ff");
+        rpgBattlePopup(p.x, p.y, sk.name + "!", "#b8a8ff");
       }
       b.log = m.name + " CAST " + sk.name + "!";
     } else if (sk.kind === "steal") {
@@ -771,7 +776,7 @@ function rpgEnemyAct(enemy) {
       tgt.flash = 14;
       hitPopup(tgt, dmg);
     }
-    b.log = enemy.name + " BLASTS SQUAD WITH " + sk.name + "!";
+    b.log = rpgWords("party_hit", { name: enemy.name, skill: sk.name });
     rpgPlayBeep(140, 0.12, "sawtooth", 0.075);
   } else {
     const tgt = aliveAllies[Math.floor(Math.random() * aliveAllies.length)];
@@ -853,7 +858,7 @@ function rpgCheckBattleOutcome() {
     rpgPlayBeep(784, 0.14, "triangle", 0.08);
   } else if (b.allies.every(a => a.member.hp <= 0)) {
     b.phase = "defeat";
-    b.log = "THE SQUAD WIPED OUT...";
+    b.log = rpgWords("battle_lost");
     selectMusic(RETRO_GAME.gameover.music);
   }
 }
@@ -885,7 +890,7 @@ function rpgStartAdventure(advId, isReplay) {
   rpg.adventure = {
     data: adv,
     isReplay: !!isReplay,
-    phase: "waynes",
+    phase: "dream",
     tick: 0,
     sceneIdx: 0,
     cursor: 0,
@@ -956,12 +961,12 @@ function rpgTick(pressed) {
     return;
   }
 
-  // --- PLAYABLE QBASIC TEXT ADVENTURE SEQUENCE (Wayne's World -> 486 PC Boot -> QBasic IDE -> 1-4 Text Adventure!) ---
+  // --- PLAYABLE QBASIC TEXT ADVENTURE SEQUENCE (dream wipe, PC boot, QBasic, then 1-4 choices) ---
   if (rpg.mode === "adventure" && rpg.adventure) {
     const av = rpg.adventure;
     const adv = av.data;
     av.tick++;
-    if (av.phase === "waynes") {
+    if (av.phase === "dream") {
       if ((pressed.a || pressed.start) && av.tick > 18) {
         av.phase = "pc_boot";
         av.tick = 0;
@@ -1068,8 +1073,9 @@ function rpgTick(pressed) {
         cs.lineIdx = 0;
         cs.charIdx = 0;
         cs.tick = 0;
-        if (cs.data.panels[cs.panelIdx].art === "trouble_descends") rpgPlayBeep(120, 0.16, "sawtooth", 0.08);
-        if (cs.data.panels[cs.panelIdx].art === "yak_closeup") rpgPlayBeep(220, 0.12, "square", 0.07);
+        const style = ((RETRO_GAME.rpg.sceneArts || {})[cs.data.panels[cs.panelIdx].art] || {}).style;
+        if (style === "beam_descend") rpgPlayBeep(120, 0.16, "sawtooth", 0.08);
+        if (style === "hero_closeup") rpgPlayBeep(220, 0.12, "square", 0.07);
       } else {
         rpgFinishCutscene();
       }
@@ -1292,7 +1298,7 @@ function rpgTick(pressed) {
                   pm.mp = Math.min(pst.maxMp, pm.mp + Math.floor(it.power * 0.45));
                 }
               }
-              rpgToast("CAMPED WITH " + it.name + "! SQUAD HEALED!");
+              rpgToast("PARTY RESTED WITH " + it.name + "!");
               rpgPlayBeep(660, 0.08, "triangle", 0.06);
               setTimeout(() => rpgPlayBeep(880, 0.12, "triangle", 0.06), 90);
               rpgSave(true);
@@ -2315,7 +2321,7 @@ function rpgRenderMenu(cols, vw, vh) {
     if (activeM) rpgDrawPortrait(activeM, vw - pBox - 10, 36, pBox, cols);
     if (!mm.choosing) {
       ctx.fillStyle = "#8ea0c4";
-      ctx.fillText(compact ? "SWAP MIXTAPE JOB:" : "PICK MEMBER TO SWAP MIXTAPE JOB:", 9, 40);
+      ctx.fillText(rpgWords("change_job"), 9, 40);
       party.forEach((m, i) => {
         const y = (compact ? 50 : 53) + i * (compact ? 19 : 22);
         const pj = rpgGetJob(m.job);
@@ -2742,7 +2748,7 @@ function rpgDrawCinemaArt(artId, artY, artH, vw, t, compact) {
   const cy = artY + Math.floor(artH / 2);
   const pan = Math.min(8, Math.floor(t * 0.08));
 
-  if (style === "room_chill" || artId === "messy_room") {
+  if (style === "room_chill") {
     // === PANEL 1: ROCKER YAK IN HIS GLORIOUSLY MESSY 1996 BEDROOM ===
     const flY = artY + Math.floor(artH * 0.65);
     fillSky(artY, flY - artY, P.wall, P.sky1, P.floor);
@@ -2907,7 +2913,7 @@ function rpgDrawCinemaArt(artId, artY, artH, vw, t, compact) {
     ctx.fillStyle = P.white; ctx.fillRect(yx - 10, yy + 34, 8, 3);
     ctx.fillStyle = P.accent; ctx.fillRect(yx + 32, yy + 12 + bob, 5, 4);
     ctx.fillStyle = P.furHi; ctx.fillRect(yx + 3, yy + 30 + strum, 6, 5);
-  } else if (style === "beam_descend" || artId === "trouble_descends") {
+  } else if (style === "beam_descend") {
     // === PANEL 2: MEGA-CLEAN CORP & THE REBOOTER DESCEND! ===
     const shake = (t % 14 < 4) ? ((t & 1) ? 2 : -2) : 0;
     fillSky(artY, artH, P.dark, P.sky1, P.sky2);
@@ -3163,7 +3169,7 @@ function rpgRenderAdventure(cols, vw, vh) {
   const t = av.tick;
   const cx = Math.floor(vw / 2);
 
-  if (av.phase === "waynes") {
+  if (av.phase === "dream") {
     const g = ctx.createLinearGradient(0, 0, 0, vh);
     g.addColorStop(0, "#1a0844"); g.addColorStop(0.5, "#3a1478"); g.addColorStop(1, "#12062a");
     ctx.fillStyle = g;
@@ -3338,7 +3344,7 @@ function rpgRenderAdventure(cols, vw, vh) {
     vLines.forEach((ln, i) => ctx.fillText(ln, 8, (compact ? 48 : 64) + i * (compact ? 10 : 13)));
     if ((t & 16)) {
       ctx.fillStyle = "#55ffff"; ctx.textAlign = "center";
-      ctx.fillText("[A] RETURN TO 1996 >", cx, vh - 10);
+      ctx.fillText("[A] " + adv.exitText + " >", cx, vh - 10);
     }
   }
 }

@@ -767,7 +767,12 @@ pub fn build_genesis_rom(
         }
     };
 
-    let src_dir = work_dir.join("src");
+    // SGDK compiles both the project folder and its src/. An emitted project already has its
+    // sources at the top, so a second copy in src/ would define everything twice.
+    let src_dir = match emit_c_dir {
+        Some(_) => work_dir.to_path_buf(),
+        None => work_dir.join("src"),
+    };
     emit_genesis_c_project(doc, &src_dir)?;
     fs::write(
         work_dir.join("Makefile"),

@@ -92,6 +92,8 @@ pub struct RpgPartyMember {
     pub atk: i32,
     pub def: i32,
     pub spd: i32,
+    /// What the battle log says for a plain attack: `YAK BOY <hit_word> DUST BUNNY`.
+    pub hit_word: String,
 }
 
 #[derive(Debug, Clone)]
@@ -186,6 +188,65 @@ pub struct RpgActorHook {
     pub encounter: Option<String>,
     pub hide_if_flag: Option<String>,
     pub requires_flag: Option<String>,
+    /// How it stands in the room in the web preview: one of [`IDLES`]. People breathe by default.
+    pub idle: Option<String>,
+}
+
+const IDLES: &[&str] = &["still", "float", "glow"];
+
+/// Lines the engine says itself: key, placeholders, and what it says unless `@Words/rpg` sets it.
+const WORDS: &[(&str, &[&str], &str)] = &[
+    ("battle_start", &[], "HERE THEY COME!"),
+    ("battle_lost", &[], "THE PARTY HAS FALLEN..."),
+    ("party_hit", &["name", "skill"], "{name} HITS EVERYONE WITH {skill}!"),
+    ("friend_joins", &["name"], "{name} JOINED THE PARTY!"),
+    ("new_job", &["name"], "NEW JOB: {name}!"),
+    ("change_job", &[], "CHANGE JOBS:"),
+];
+
+fn parse_words(doc: &RuneDocument) -> Result<BTreeMap<String, String>> {
+    let mut words: BTreeMap<String, String> =
+        WORDS.iter().map(|(k, _, text)| (k.to_string(), text.to_string())).collect();
+    for section in &doc.sections {
+        if section.path.first().map(String::as_str) != Some("Words") {
+            continue;
+        }
+        ensure!(section.path.join("/") == "Words/rpg", "Expected @Words/rpg, got @{}", section.path.join("/"));
+        for key in section.kv.keys() {
+            let Some((_, holes, _)) = WORDS.iter().find(|(k, _, _)| k == key) else {
+                let known: Vec<&str> = WORDS.iter().map(|(k, _, _)| *k).collect();
+                bail!("@Words/rpg: unknown line '{key}'. Lines are: {}", known.join(", "));
+            };
+            let text = sec_str(section, key).unwrap_or_default().to_string();
+            for hole in *holes {
+                ensure!(text.contains(&format!("{{{hole}}}")), "@Words/rpg: {key} needs {{{hole}}} in it");
+            }
+            words.insert(key.clone(), text);
+        }
+    }
+    Ok(words)
+}
+
+/// `RPG_SAY_<LINE>(...)` macros that append each `@Words/rpg` line to the message buffer.
+pub fn emit_words(out: &mut String, rpg: &RetroRpgData, text: impl Fn(&str) -> String) {
+    for (key, holes, _) in WORDS {
+        let mut line = rpg.words[*key].clone();
+        let mut code = String::new();
+        while let Some((at, hole)) = holes
+            .iter()
+            .filter_map(|h| line.find(&format!("{{{h}}}")).map(|at| (at, *h)))
+            .min()
+        {
+            if at > 0 {
+                code += &format!("rpg_s(\"{}\"); ", text(&line[..at]));
+            }
+            code += &format!("rpg_s({hole}); ");
+            line = line[at + hole.len() + 2..].to_string();
+        }
+        code += &format!("rpg_s(\"{}\")", text(&line));
+        let args = if holes.is_empty() { String::new() } else { holes.join(", ") };
+        out.push_str(&format!("#define RPG_SAY_{}({args}) do {{ {code}; }} while (0)\n", key.to_ascii_uppercase()));
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -230,6 +291,8 @@ pub struct RpgTextAdventure {
     pub filename: String,
     pub intro_note: String,
     pub victory_text: String,
+    /// The button that leaves the adventure, such as `RETURN TO 1996`.
+    pub exit_text: String,
     pub code: Vec<String>,
     pub scenes: Vec<RpgTextAdventureScene>,
 }
@@ -259,6 +322,7 @@ pub struct RetroRpgData {
     pub scene_arts: BTreeMap<String, RpgSceneArt>,
     pub actor_hooks: BTreeMap<String, RpgActorHook>,
     pub room_meta: BTreeMap<String, RpgRoomMeta>,
+    pub words: BTreeMap<String, String>,
 }
 
 fn sec_str<'a>(section: &'a Section, key: &str) -> Option<&'a str> {
@@ -544,6 +608,7 @@ pub fn parse_and_validate_rpg(
             atk,
             def,
             spd,
+            hit_word: sec_str(section, "hit_word").unwrap_or("HITS").to_string(),
         });
     }
 
@@ -912,7 +977,16 @@ pub fn parse_and_validate_rpg(
         }
         let hide_if_flag = sec_str(section, "hide_if_flag").map(str::to_string);
         let requires_flag = sec_str(section, "requires_flag").map(str::to_string);
+        let idle = sec_str(section, "idle").map(str::to_string);
+        if let Some(ref i) = idle {
+            ensure!(
+                IDLES.contains(&i.as_str()),
+                "@Actor/{aname}: unknown idle '{i}'. Use one of: {}",
+                IDLES.join(", ")
+            );
+        }
         if dialog.is_some()
+            || idle.is_some()
             || warp_room.is_some()
             || encounter.is_some()
             || hide_if_flag.is_some()
@@ -928,6 +1002,7 @@ pub fn parse_and_validate_rpg(
                     encounter,
                     hide_if_flag,
                     requires_flag,
+                    idle,
                 },
             );
         }
@@ -1036,6 +1111,7 @@ pub fn parse_and_validate_rpg(
         let victory_text = sec_str(section, "victory_text")
             .unwrap_or("LEGEND RESTORED!")
             .to_string();
+        let exit_text = sec_str(section, "exit_text").unwrap_or("CONTINUE").to_string();
         let code: Vec<String> = section
             .series
             .get("code")
@@ -1089,6 +1165,7 @@ pub fn parse_and_validate_rpg(
                 filename,
                 intro_note,
                 victory_text,
+                exit_text,
                 code,
                 scenes,
             },
@@ -1156,6 +1233,7 @@ pub fn parse_and_validate_rpg(
         scene_arts,
         actor_hooks,
         room_meta,
+        words: parse_words(doc)?,
     }))
 }
 
@@ -1236,6 +1314,7 @@ pub fn rpg_to_json(
                 "atk": p.atk,
                 "def": p.def,
                 "spd": p.spd,
+                "hitWord": p.hit_word,
             })
         })
         .collect();
@@ -1372,6 +1451,7 @@ pub fn rpg_to_json(
                     "encounter": h.encounter,
                     "hideIfFlag": h.hide_if_flag,
                     "requiresFlag": h.requires_flag,
+                    "idle": h.idle,
                 }),
             )
         })
@@ -1444,6 +1524,7 @@ pub fn rpg_to_json(
                     "filename": adv.filename,
                     "introNote": adv.intro_note,
                     "victoryText": adv.victory_text,
+                    "exitText": adv.exit_text,
                     "code": adv.code,
                     "scenes": scenes,
                 }),
@@ -1483,6 +1564,7 @@ pub fn rpg_to_json(
         "sceneArts": scene_arts_json,
         "actorHooks": hooks_json,
         "roomMeta": room_meta_json,
+        "words": rpg.words,
     })
 }
 

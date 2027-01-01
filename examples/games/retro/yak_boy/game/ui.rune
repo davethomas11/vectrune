@@ -8,6 +8,15 @@ slots:
     center = "CANADA"
     right = "ST:MENU"
 
+# --- What the engine says by itself ---
+@Words/rpg
+battle_start = "HOSTILE 90S ENCOUNTER!"
+battle_lost = "THE SQUAD WIPED OUT..."
+party_hit = "{name} BLASTS THE SQUAD WITH {skill}!"
+friend_joins = "{name} JOINED THE SQUAD!"
+new_job = "MIXTAPE UNLOCKED: {name}!"
+change_job = "SWAP MIXTAPE JOB:"
+
 @Cutscene/opening
 music = title_theme
 next = yak_room

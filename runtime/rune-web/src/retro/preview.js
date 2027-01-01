@@ -2221,16 +2221,18 @@ function drawActorSprite(def, dx, dy, pal, ent) {
   let fi = frames.length > 1 ? ((state.frame >> 3) % frames.length) : 0;
   let flipX = false;
   let bobY = 0;
+  const hook = rpg.active && ent ? rpgActorHook(def) : null;
+  const idle = hook && hook.idle;
   if (ent && (def.behavior === BEHAV_PLATFORMER || def.behavior === BEHAV_TOPDOWN)) {
     flipX = ent.facing < 0;
     if (def.behavior === BEHAV_PLATFORMER && !ent.grounded && frames.length > 1) fi = 1;
     else if (!ent.moving) fi = 0;
     else if (def.behavior === BEHAV_TOPDOWN && (state.frame & 8)) bobY = -1;
   } else if (rpg.active && ent) {
-    // Subtle idle life: floating mixtapes bob gently; NPCs & bosses breathe!
-    if (def.spriteName === "mixtape") {
+    // Subtle idle life, set by an actor's idle: pickups float, things stand still, people breathe
+    if (idle === "float") {
       bobY = Math.round(Math.sin(state.frame * 0.1 + ent.x) * 1.5);
-    } else if (def.behavior === 0 && def.spriteName !== "crt_tv" && def.spriteName !== "pizza_box") {
+    } else if (def.behavior === 0 && idle !== "still") {
       bobY = ((state.frame + Math.floor(ent.x)) & 32) ? -1 : 0;
     }
   }
@@ -2241,7 +2243,7 @@ function drawActorSprite(def, dx, dy, pal, ent) {
   const baseOv = ovs[fname];
   const ov = exactOv || familyOv || baseOv;
   if (rpg.active && ent) {
-    if (def.spriteName === "warp_pad") {
+    if (idle === "glow" || (!idle && hook && hook.warpRoom != null)) {
       // Pulsing doorway / portal aura so warps stand out clearly
       const pulse = 0.25 + 0.22 * Math.sin(state.frame * 0.12);
       ctx.fillStyle = "rgba(78, 242, 255, " + pulse.toFixed(2) + ")";
@@ -2258,13 +2260,13 @@ function drawActorSprite(def, dx, dy, pal, ent) {
     const ox = ov.w > 8 ? dx - Math.floor((ov.w - 8) / 2) : dx;
     const oy = ov.h > 8 ? dy - (ov.h - 8) + bobY : dy + bobY;
     drawRgbSprite(ov, ox, oy, flipX);
-    if (rpg.active && ent && def.spriteName === "mixtape" && (state.frame & 16)) {
+    if (idle === "float" && (state.frame & 16)) {
       ctx.fillStyle = "#ffe46b";
       ctx.fillRect(dx + 6, dy - 2 + bobY, 2, 2);
     }
   } else {
     drawTile(RETRO_GAME.sprTiles[tiles[fi] || def.spriteTile] || RETRO_GAME.sprTiles[1], dx, dy + bobY, pal, flipX);
-    if (rpg.active && ent && def.spriteName === "mixtape" && (state.frame & 16)) {
+    if (idle === "float" && (state.frame & 16)) {
       ctx.fillStyle = "#ffe46b";
       ctx.fillRect(dx + 6, dy - 2 + bobY, 2, 2);
     }

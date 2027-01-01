@@ -7,7 +7,7 @@
 //! [`core_c`].
 
 use crate::apps::retro::nes_assets::NesCompiledGame;
-use crate::apps::retro::rpg::{emit_opening_table, RpgSkill};
+use crate::apps::retro::rpg::{emit_opening_table, emit_words, RpgSkill};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -194,8 +194,9 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
     }
     let _ = writeln!(out, "    {{ \"BASE\", \"SKILL\", {{ 0, 0, 0, 0, 0 }}, 1, {{ {} }} }}\n}};", skill_list(&[]));
 
+    emit_words(out, rpg, text);
     let _ = writeln!(out, "#define RPG_PARTY_N {}", rpg.party.len().max(1));
-    out.push_str("typedef struct { const char *name; int16_t st[5]; uint8_t level; uint8_t on; uint8_t job; uint8_t sub; uint8_t tile; uint8_t is16; uint8_t pal; } RpgHeroDef;\n");
+    out.push_str("typedef struct { const char *name; int16_t st[5]; uint8_t level; uint8_t on; uint8_t job; uint8_t sub; uint8_t tile; uint8_t is16; uint8_t pal; const char *hits; } RpgHeroDef;\n");
     let _ = writeln!(out, "static const RpgHeroDef RPG_PARTY[{}] = {{", rpg.party.len() + 1);
     for m in &rpg.party {
         let (tile, is16, pal) = sprite(&m.sprite);
@@ -203,11 +204,11 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
         let sub = m.sub_job.as_deref().and_then(|j| job_ix.get(j)).copied().unwrap_or(NONE_U8);
         let _ = writeln!(
             out,
-            "    {{ \"{}\", {{ {}, {}, {}, {}, {} }}, {}, {}, {job}, {sub}, {tile}, {is16}, {pal} }},",
-            text(&m.name), m.hp, m.mp, m.atk, m.def, m.spd, m.level.clamp(1, 99), m.recruited as u8
+            "    {{ \"{}\", {{ {}, {}, {}, {}, {} }}, {}, {}, {job}, {sub}, {tile}, {is16}, {pal}, \"{}\" }},",
+            text(&m.name), m.hp, m.mp, m.atk, m.def, m.spd, m.level.clamp(1, 99), m.recruited as u8, text(&m.hit_word)
         );
     }
-    out.push_str("    { \"HERO\", { 40, 10, 8, 5, 6 }, 1, 1, 0, 255, 1, 0, 0 }\n};\n");
+    out.push_str("    { \"HERO\", { 40, 10, 8, 5, 6 }, 1, 1, 0, 255, 1, 0, 0, \"HITS\" }\n};\n");
 
     let _ = writeln!(out, "#define RPG_ITEM_N {}", rpg.items.len());
     let _ = writeln!(out, "#define RPG_LIST_MAX {}", rpg.items.len().max(rpg.jobs.len()) + 2);

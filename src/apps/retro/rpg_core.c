@@ -349,8 +349,8 @@ RPG_FAR static void rpg_show_note(void) {
     uint8_t a = rpg_note_a[rpg_note_i], b = rpg_note_b[rpg_note_i];
     rpg_b();
     switch (rpg_note_kind[rpg_note_i]) {
-        case 0: rpg_s("NEW JOB: "); rpg_s(RPG_JOBS[a].name); rpg_s("! CHANGE JOBS IN THE MENU."); break;
-        case 1: rpg_s(RPG_PARTY[a].name); rpg_s(" JOINED THE PARTY!"); break;
+        case 0: RPG_SAY_NEW_JOB(RPG_JOBS[a].name); rpg_s(" CHANGE JOBS IN THE MENU."); break;
+        case 1: RPG_SAY_FRIEND_JOINS(RPG_PARTY[a].name); break;
         case 2: rpg_s("GOT "); rpg_s(RPG_ITEMS[a].name); rpg_s("!"); break;
         case 3: rpg_s("+"); rpg_n((int16_t)rpg_note_gold); rpg_s(" GOLD!"); break;
         case 4: rpg_s("A GOOD REST! FULL HP AND MP."); break;
@@ -651,7 +651,7 @@ RPG_FAR static void rpg_start_battle(int16_t id) {
     rpg_rule(RPG_ROWS - 6);
     rpg_b();
     if (rpg_foe_n == 1) { rpg_s(RPG_FOES[rpg_foe[0].def].name); rpg_s(" BLOCKS THE WAY!"); }
-    else rpg_s("HERE THEY COME!");
+    else RPG_SAY_BATTLE_START();
     rpg_log();
     for (i = 0; i < rpg_foe_n; ++i) {
         int16_t gf = RPG_FOES[rpg_foe[i].def].guard_flag;
@@ -720,7 +720,7 @@ static void rpg_check_battle(void) {
     rpg_active = RPG_NONE;
     rpg_draw_battle_menu();
     rpg_b();
-    rpg_s("THE PARTY HAS FALLEN... PRESS " RPG_BTN_A);
+    RPG_SAY_BATTLE_LOST(); rpg_s(" PRESS " RPG_BTN_A);
     rpg_log();
 }
 static int16_t rpg_hit_foe(uint8_t i, int16_t dmg) {
@@ -776,7 +776,9 @@ static void rpg_do_action(uint8_t target) {
         dmg = rpg_hit_foe(target, dmg);
         rpg_b();
         rpg_s(RPG_PARTY[a->who].name);
-        rpg_s(crit ? " CRITS " : " HITS ");
+        rpg_ch(' ');
+        if (crit) rpg_s("CRITS"); else rpg_s(RPG_PARTY[a->who].hits);
+        rpg_ch(' ');
         rpg_s(RPG_FOES[rpg_foe[target].def].name);
         rpg_s(" FOR "); rpg_n(dmg); rpg_s("!");
     } else if (rpg_act == 2) {
@@ -865,7 +867,7 @@ static void rpg_foe_act(uint8_t i) {
     }
     if (aoe) {
         rpg_b();
-        rpg_s(f->name); rpg_s(" HITS EVERYONE WITH "); rpg_s(s->name); rpg_ch('!');
+        RPG_SAY_PARTY_HIT(f->name, s->name);
         rpg_log();
     }
     RPG_BEEP();

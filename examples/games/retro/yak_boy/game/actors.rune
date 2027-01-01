@@ -12,6 +12,7 @@ max_instances = 1
 
 @Actor/npc_tv
 sprite = crt_tv
+idle = still
 behavior = npc
 hitbox = [8, 8]
 dialog = tv_legends
@@ -43,6 +44,7 @@ max_instances = 1
 
 @Actor/pizza_station
 sprite = pizza_box
+idle = still
 behavior = npc
 hitbox = [8, 8]
 dialog = pizza_heal
@@ -50,6 +52,7 @@ max_instances = 1
 
 @Actor/tape_metal
 sprite = mixtape
+idle = float
 behavior = collectible
 hitbox = [8, 8]
 dialog = tape_metalhead
@@ -66,6 +69,7 @@ max_instances = 1
 
 @Actor/tape_goth
 sprite = mixtape
+idle = float
 behavior = collectible
 hitbox = [8, 8]
 dialog = tape_mallgoth
@@ -92,6 +96,7 @@ max_instances = 1
 
 @Actor/room_door_locked
 sprite = warp_pad
+idle = glow
 behavior = npc
 hitbox = [8, 8]
 dialog = room_door_wait
@@ -208,6 +213,7 @@ max_instances = 1
 
 @Actor/tape_varsity_pick
 sprite = mixtape
+idle = float
 behavior = collectible
 hitbox = [8, 8]
 dialog = tape_varsity
@@ -216,6 +222,7 @@ max_instances = 1
 
 @Actor/tape_trash_pick
 sprite = mixtape
+idle = float
 behavior = collectible
 hitbox = [8, 8]
 dialog = tape_trash
@@ -224,6 +231,7 @@ max_instances = 1
 
 @Actor/pretzel_stand
 sprite = pizza_box
+idle = still
 behavior = npc
 hitbox = [8, 8]
 dialog = pretzel_heal
@@ -268,6 +276,7 @@ max_instances = 1
 
 @Actor/warp_frontier_back
 sprite = minivan
+idle = still
 behavior = collectible
 hitbox = [8, 8]
 warp = greater_vancouver
@@ -404,6 +413,7 @@ max_instances = 1
 
 @Actor/npc_kamloops_diner
 sprite = pizza_box
+idle = still
 behavior = npc
 hitbox = [8, 8]
 dialog = kamloops_diner_talk
@@ -432,6 +442,7 @@ max_instances = 1
 
 @Actor/npc_montreal_poutine
 sprite = pizza_box
+idle = still
 behavior = npc
 hitbox = [8, 8]
 dialog = montreal_poutine_talk
@@ -569,6 +580,7 @@ max_instances = 1
 
 @Actor/inn_southvan
 sprite = crt_tv
+idle = still
 behavior = npc
 hitbox = [8, 8]
 dialog = southvan_inn_talk
@@ -651,6 +663,7 @@ max_instances = 1
 
 @Actor/beanbag_heal
 sprite = pizza_box
+idle = still
 behavior = npc
 hitbox = [8, 8]
 dialog = beanbag_rest
@@ -658,6 +671,7 @@ max_instances = 1
 
 @Actor/floppy_4_pick
 sprite = crt_tv
+idle = still
 behavior = collectible
 hitbox = [8, 8]
 dialog = floppy_4_dialog
