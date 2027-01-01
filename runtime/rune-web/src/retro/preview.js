@@ -954,6 +954,8 @@ function openUnboxModal(c) {
   };
 
   const onUnboxKey = (e) => {
+    // The window can be closed by other cart actions; stop capturing keys once it is gone
+    if (!fx.classList.contains("mode-unbox")) { clearUnboxKey(); return; }
     if (e.code === "KeyF" || e.code === "ArrowLeft" || e.code === "ArrowRight") {
       e.preventDefault();
       e.stopPropagation();

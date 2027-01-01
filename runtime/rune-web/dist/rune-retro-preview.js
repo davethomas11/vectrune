@@ -896,6 +896,10 @@ function openUnboxModal(c) {
     }
   };
   const onUnboxKey = (e) => {
+    if (!fx.classList.contains("mode-unbox")) {
+      clearUnboxKey();
+      return;
+    }
     if (e.code === "KeyF" || e.code === "ArrowLeft" || e.code === "ArrowRight") {
       e.preventDefault();
       e.stopPropagation();
