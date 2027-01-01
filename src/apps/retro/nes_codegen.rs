@@ -1012,6 +1012,24 @@ static uint8_t tile_flags_at(uint8_t px, uint8_t py) {{
 }}
 #endif
 
+/* Top-down movement shares one collision box so each direction stays small in the fixed bank. */
+static uint8_t td_bw, td_bh;
+static uint16_t td_max_x, td_max_y;
+__attribute__((noinline)) static uint8_t td_clear(uint16_t x, uint16_t y) {{
+    uint8_t w = (uint8_t)(td_bw - 2), h = (uint8_t)(td_bh - 2);
+    if (x + td_bw > td_max_x || y + td_bh > td_max_y) return 0;
+    return !((tile_flags_at(x + 1, y + 1) | tile_flags_at(x + w, y + 1) |
+              tile_flags_at(x + 1, y + h) | tile_flags_at(x + w, y + h)) & COLL_SOLID);
+}}
+
+__attribute__((noinline)) static uint8_t td_move(uint8_t i, int8_t dx, int8_t dy) {{
+    uint16_t x = entities[i].x + dx, y = entities[i].y + dy;
+    if (!td_clear(x, y)) return 0;
+    entities[i].x = x;
+    entities[i].y = y;
+    return 1;
+}}
+
 static void format_score(char *buf, uint16_t v) {{
     buf[0] = 'S'; buf[1] = 'C'; buf[2] = ':';
     buf[7] = (char)('0' + (v % 10)); v /= 10;
@@ -1711,21 +1729,25 @@ static void rpg_set_bmsg_val(const char *who, const char *verb, uint16_t val) {{
 }}
 
 static void rpg_update_battle_oam(void) {{
-    uint8_t p, slot = 0;
+    uint8_t p, py = 94;
     const RetroRpgEnemy *en = &RETRO_RPG_ENEMIES[rpg_battle_enemy];
+    /* Both sides stand on the battle log's divider: the last member is lowest, the rest line up above. */
+    for (p = 1; p < RETRO_RPG_PARTY_COUNT && p < 4; ++p) {{
+        if (rpg_party_mask & (uint8_t)(1u << p)) py = (uint8_t)(py - 18);
+    }}
+    if (!(rpg_party_mask & 1u)) py = (uint8_t)(py + 18);
     retro_oam_begin();
     if (rpg_enemy_hp > 0 && !(rpg_hit_flash & 1)) {{
         uint8_t ex = (uint8_t)(52 + ((rpg_hit_flash & 2) ? 4 : 0));
-        draw_actor_sprite(ex, 72, en->sprite_tile, en->pal_slot, en->is_16x16);
+        draw_actor_sprite(ex, (uint8_t)(en->is_16x16 ? 94 : 102), en->sprite_tile, en->pal_slot, en->is_16x16);
     }}
     for (p = 0; p < RETRO_RPG_PARTY_COUNT && p < 4; ++p) {{
         if (!(rpg_party_mask & (uint8_t)(1u << p))) continue;
         if (rpg_p_hp[p] > 0) {{
             uint8_t px = (rpg_active_p == (int8_t)p) ? 176 : 196;
-            uint8_t py = (uint8_t)(52 + slot * 18);
-            draw_actor_sprite(px, py, RETRO_RPG_PARTY[p].sprite_tile, RETRO_RPG_PARTY[p].pal_slot, RETRO_RPG_PARTY[p].is_16x16);
+            draw_actor_sprite(px, (uint8_t)(RETRO_RPG_PARTY[p].is_16x16 ? py : py + 8), RETRO_RPG_PARTY[p].sprite_tile, RETRO_RPG_PARTY[p].pal_slot, RETRO_RPG_PARTY[p].is_16x16);
         }}
-        ++slot;
+        py = (uint8_t)(py + 18);
     }}
     retro_oam_end();
 }}
@@ -2210,46 +2232,30 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
 #endif
         }} else if (def->behavior == BEHAV_TOPDOWN_PLAYER) {{
             uint8_t moved = 0;
-            uint8_t bw = def->hitbox_w ? def->hitbox_w : 8;
-            uint8_t bh = def->hitbox_h ? def->hitbox_h : 8;
-            uint8_t spd = def->speed ? def->speed : 1;
+            int8_t spd = def->speed ? (int8_t)def->speed : 1, dx = 0, dy = 0;
+            td_bw = def->hitbox_w ? def->hitbox_w : 8;
+            td_bh = def->hitbox_h ? def->hitbox_h : 8;
 #if RETRO_HAS_RPG
-            uint16_t max_px = (uint16_t)RETRO_ROOM_W[current_room] << 3;
-            uint16_t max_py = (uint16_t)RETRO_ROOM_H[current_room] << 3;
+            td_max_x = (uint16_t)RETRO_ROOM_W[current_room] << 3;
+            td_max_y = (uint16_t)RETRO_ROOM_H[current_room] << 3;
 #else
-            uint16_t max_px = 256;
-            uint16_t max_py = 240;
+            td_max_x = 256;
+            td_max_y = 240;
 #endif
-            if ((pad & RETRO_BTN_LEFT) && entities[i].x >= spd) {{
-                uint16_t cand = entities[i].x - spd;
-                if (!(tile_flags_at(cand + 1, entities[i].y + 1) & COLL_SOLID) &&
-                    !(tile_flags_at(cand + 1, entities[i].y + bh - 2) & COLL_SOLID)) {{
-                    entities[i].x = cand;
-                    moved = 1;
-                }}
-            }}
-            if ((pad & RETRO_BTN_RIGHT) && entities[i].x + bw + spd <= max_px) {{
-                uint16_t cand = entities[i].x + spd;
-                if (!(tile_flags_at(cand + bw - 2, entities[i].y + 1) & COLL_SOLID) &&
-                    !(tile_flags_at(cand + bw - 2, entities[i].y + bh - 2) & COLL_SOLID)) {{
-                    entities[i].x = cand;
-                    moved = 1;
-                }}
-            }}
-            if ((pad & RETRO_BTN_UP) && entities[i].y >= spd) {{
-                uint16_t cand = entities[i].y - spd;
-                if (!(tile_flags_at(entities[i].x + 1, cand + 1) & COLL_SOLID) &&
-                    !(tile_flags_at(entities[i].x + bw - 2, cand + 1) & COLL_SOLID)) {{
-                    entities[i].y = cand;
-                    moved = 1;
-                }}
-            }}
-            if ((pad & RETRO_BTN_DOWN) && entities[i].y + bh + spd <= max_py) {{
-                uint16_t cand = entities[i].y + spd;
-                if (!(tile_flags_at(entities[i].x + 1, cand + bh - 2) & COLL_SOLID) &&
-                    !(tile_flags_at(entities[i].x + bw - 2, cand + bh - 2) & COLL_SOLID)) {{
-                    entities[i].y = cand;
-                    moved = 1;
+            if (pad & RETRO_BTN_LEFT) dx = -spd;
+            else if (pad & RETRO_BTN_RIGHT) dx = spd;
+            if (pad & RETRO_BTN_UP) dy = -spd;
+            else if (pad & RETRO_BTN_DOWN) dy = spd;
+            if (dx && td_move(i, dx, 0)) moved = 1;
+            if (dy && td_move(i, 0, dy)) moved = 1;
+            /* Corner assist: walking straight into the edge of an opening slides the player into line with it. */
+            if (!moved && (!dx != !dy)) {{
+                uint8_t k;
+                for (k = 2; k < 14; ++k) {{
+                    int8_t off = (k & 1) ? (int8_t)-(k >> 1) : (int8_t)(k >> 1);
+                    int8_t step = off > spd ? spd : (off < -spd ? (int8_t)-spd : off);
+                    if (!td_clear(entities[i].x + (dx ? dx : off), entities[i].y + (dx ? off : dy))) continue;
+                    if (td_move(i, dx ? 0 : step, dx ? step : 0)) {{ moved = 1; break; }}
                 }}
             }}
 #if RETRO_HAS_RPG
