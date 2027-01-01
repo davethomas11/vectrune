@@ -348,13 +348,17 @@ function rpgLoad(slotId) {
 function rpgOpenDialog(dialogId) {
   let d = RETRO_GAME.rpg.dialogs[dialogId];
   if (!d) return;
-  if (d.setFlag && rpg.flags[d.setFlag] && d.altDialog && RETRO_GAME.rpg.dialogs[d.altDialog]) {
-    d = RETRO_GAME.rpg.dialogs[d.altDialog];
-  } else if (d.requiresFlag && !rpg.flags[d.requiresFlag] && d.altDialog && RETRO_GAME.rpg.dialogs[d.altDialog]) {
-    d = RETRO_GAME.rpg.dialogs[d.altDialog];
+  // An alternate dialog can have its own alternate, so a character can step through a story.
+  for (let hops = 0; hops < 32; hops++) {
+    const alt = d.altDialog && RETRO_GAME.rpg.dialogs[d.altDialog];
+    const moveOn = (d.setFlag && rpg.flags[d.setFlag])
+      || (d.requiresFlag && !rpg.flags[d.requiresFlag])
+      || (d.untilFlags || []).some(f => rpg.flags[f]);
+    if (!alt || !moveOn) break;
+    d = alt;
   }
   rpg.mode = "dialog";
-  rpg.dialog = { data: d, lineIdx: 0, charIdx: 0 };
+  rpg.dialog = { data: d, lineIdx: 0, charIdx: 0, since: state.frame };
   rpgPlayBeep(620, 0.05, "square", 0.05);
 }
 
@@ -1639,6 +1643,13 @@ function rpgDrawBox(x, y, w, h, borderCol) {
   ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 }
 
+// The Game Boy shade closest in brightness to a sprite color.
+function rpgGbShade(hex) {
+  const n = parseInt(String(hex).slice(1, 7), 16);
+  const lum = ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10;
+  return lum < 50 ? "#0f380f" : (lum < 105 ? "#306230" : (lum < 170 ? "#8bac0f" : "#9bbc0f"));
+}
+
 function rpgDrawScaledSprite(spriteName, spriteTile, palSlot, dx, dy, scale, cols, flipX, rawScale, isBattle) {
   const pal = (cols.slots && cols.slots[palSlot & 3]) || (palSlot === 1 ? cols.p1 : cols.p0);
   const ovs = RETRO_GAME.spriteOverrides || {};
@@ -1670,7 +1681,7 @@ function rpgDrawScaledSprite(spriteName, spriteTile, palSlot, dx, dy, scale, col
         const sx = flipX ? (ov.w - 1 - x) : x;
         const hex = ov.px[y * ov.w + sx];
         if (hex) {
-          ctx.fillStyle = isGb ? (pal[2] || "#8bac0f") : hex;
+          ctx.fillStyle = isGb ? rpgGbShade(hex) : hex;
           ctx.fillRect(Math.floor(dx + x * effScale), Math.floor(dy + y * effScale), pxW, pxW);
         }
       }
@@ -1708,7 +1719,7 @@ function rpgDrawPortrait(member, x, y, boxSize, cols) {
       for (let px = 0; px < ov.w; px++) {
         const hex = ov.px[py * ov.w + px];
         if (hex) {
-          ctx.fillStyle = isGb ? (pal[2] || "#8bac0f") : hex;
+          ctx.fillStyle = isGb ? rpgGbShade(hex) : hex;
           ctx.fillRect(ox + px * sc, oy + py * sc, sc, sc);
         }
       }
@@ -1808,14 +1819,18 @@ function rpgRenderExploreOverlay(cols, vw, vh, camX, camY, padX, padY) {
 
   // Dialog Box (+ optional 8-bit / 16-bit Ninja Gaiden-style Cinema Art Scene for party joins & boss intros!)
   if (rpg.mode === "dialog" && rpg.dialog) {
-    const bh = compact ? 38 : 46;
+    const maxChars = compact ? Math.max(22, Math.floor((vw - 18) / 4.2)) : Math.max(24, Math.floor((vw - 24) / 5.4));
+    const lh = compact ? 9 : 11;
+    // The box grows for a line that needs more than three rows on a small screen.
+    const rows = rpg.dialog.data.lines.reduce((n, l) => Math.max(n, rpgWrapText(l, maxChars).length), 3);
+    const bh = (compact ? 38 : 46) + (rows - 3) * lh;
     const by = vh - bh - 4;
     if (rpg.dialog.data.art) {
       const topBar = compact ? 10 : 14;
       const artH = Math.max(48, by - topBar - 3);
       ctx.fillStyle = "#04050a";
       ctx.fillRect(0, 0, vw, by);
-      rpgDrawCinemaArt(rpg.dialog.data.art, topBar, artH, vw, state.frame, compact);
+      rpgDrawCinemaArt(rpg.dialog.data.art, topBar, artH, vw, state.frame - (rpg.dialog.since || 0), compact);
       ctx.fillStyle = activeChipset.is16Bit ? "#4ef2ff" : "#ffcd75";
       ctx.fillRect(0, topBar, vw, 1);
       ctx.fillRect(0, topBar + artH, vw, 1);
@@ -1835,12 +1850,10 @@ function rpgRenderExploreOverlay(cols, vw, vh, camX, camY, padX, padY) {
     } else {
       const full = rpg.dialog.data.lines[rpg.dialog.lineIdx] || "";
       const vis = full.slice(0, rpg.dialog.charIdx);
-      const maxChars = compact ? Math.max(22, Math.floor((vw - 18) / 4.2)) : Math.max(24, Math.floor((vw - 24) / 5.4));
-      const wrapped = rpgWrapText(vis, maxChars).slice(0, 3);
+      const wrapped = rpgWrapText(vis, maxChars).slice(0, rows);
       ctx.fillStyle = "#edf2ff";
       ctx.font = compact ? "6px monospace" : "8px monospace";
       ctx.textAlign = "left";
-      const lh = compact ? 9 : 11;
       wrapped.forEach((ln, i) => ctx.fillText(ln, 9, by + (compact ? 11 : 13) + i * lh));
       if (rpg.dialog.charIdx >= full.length && (state.frame & 16)) {
         ctx.fillStyle = "#ffcd75";
@@ -3026,6 +3039,58 @@ function rpgDrawCinemaArt(artId, artY, artH, vw, t, compact) {
     ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
     ctx.textAlign = "center";
     ctx.fillText(bannerTxt.slice(0, compact ? 20 : 26), cx, artY + 13);
+  } else if (style === "crystal_ball") {
+    // === GENERIC FORTUNE SCENE: a teller behind a glowing crystal ball (Driven by @SceneArt) ===
+    const cMain = isGb ? P.accent : ((sceneDef && sceneDef.accent) || P.glow);
+    const cBg = isGb ? P.sky1 : ((sceneDef && sceneDef.bg) || P.sky1);
+    fillSky(artY, artH, P.dark, isGb ? P.dark : cBg, P.dark);
+    for (let i = 0; i < 18; i++) {
+      if (((t >> 3) + i * 5) % 9 < 5) continue;
+      ctx.fillStyle = (i & 1) ? cMain : P.accent;
+      ctx.fillRect((i * 47 + 11) % vw, artY + 20 + ((i * 23) % Math.max(12, artH - 44)), 1, 1);
+    }
+    const tableY = artY + artH - (compact ? 12 : 18);
+    const ballR = compact ? 11 : 17, ballY = tableY - ballR + 2;
+    const halo = ballR + 5 + Math.round(Math.sin(t * 0.09) * 3);
+    const disc = (r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, ballY, r, 0, Math.PI * 2); ctx.fill(); };
+    const ovs = RETRO_GAME.spriteOverrides || {};
+    const sprName = sceneDef && sceneDef.sprite;
+    const ov = sprName ? ((is16 ? ovs[sprName + "/16bit"] : null) || ovs[sprName]) : null;
+    if (ov) {
+      const sc = Math.max(1, Math.min(compact ? 2 : 4, (ballY - ballR - artY - 14) / ov.h));
+      const dw = Math.ceil(ov.w * sc), dh = Math.ceil(ov.h * sc);
+      const sway = Math.round(Math.sin(t * 0.06) * 2);
+      rpgDrawScaledSprite(sprName, 1, 0, cx - Math.floor(dw / 2) + sway, ballY - ballR - dh + 5, sc, { p0: ["#000","#fff","#f00","#0ff"], p1: ["#000","#fff","#f00","#0ff"] }, false, true, true);
+    }
+    ctx.globalAlpha = 0.35; disc(halo, cMain); ctx.globalAlpha = 1;
+    ctx.fillStyle = P.dark; ctx.fillRect(0, tableY, vw, artY + artH - tableY);
+    ctx.fillStyle = cMain; ctx.fillRect(0, tableY, vw, 2);
+    for (let x = 4; x < vw; x += 12) ctx.fillRect(x, tableY + 5, 5, 2);
+    ctx.fillStyle = P.metal; ctx.fillRect(cx - ballR, tableY - 1, ballR * 2, 4);
+    disc(ballR, P.dark); disc(ballR - 1, cBg);
+    for (let i = 0; i < 14; i++) {
+      const a = t * 0.05 + i * 0.45, r = (ballR - 4) * (i / 14);
+      ctx.fillStyle = (i % 3 === 0) ? P.white : ((i & 1) ? cMain : P.beam);
+      ctx.fillRect(Math.round(cx + Math.cos(a) * r) - 1, Math.round(ballY + Math.sin(a) * r * 0.8) - 1, 2, 2);
+    }
+    ctx.fillStyle = P.white; ctx.fillRect(cx - Math.floor(ballR * 0.5), ballY - Math.floor(ballR * 0.6), 3, 2);
+    // Curtains swing open from the middle
+    const edge = compact ? 16 : 26;
+    const curtain = Math.max(edge, Math.floor(cx - t * 5));
+    for (const side of [0, 1]) {
+      for (let x = 0; x < curtain; x += 4) {
+        ctx.fillStyle = ((x >> 2) & 1) ? P.shirtDk : P.shirt;
+        ctx.fillRect(side ? vw - x - 4 : x, artY, 4, artH - ((x >> 2) % 3));
+      }
+      ctx.fillStyle = P.accent; ctx.fillRect(side ? vw - curtain - 1 : curtain, artY, 1, artH);
+    }
+    const bannerTxt = sceneDef && sceneDef.banner;
+    if (bannerTxt) {
+      ctx.fillStyle = P.dark; ctx.fillRect(cx - 64, artY + 3, 128, 13);
+      ctx.strokeStyle = cMain; ctx.lineWidth = 1; ctx.strokeRect(cx - 63.5, artY + 3.5, 127, 12);
+      ctx.fillStyle = P.accent; ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace"; ctx.textAlign = "center";
+      ctx.fillText(bannerTxt.slice(0, compact ? 20 : 26), cx, artY + 12);
+    }
   } else {
     // === PANEL 3: CLASSIC NINJA GAIDEN DRAMATIC YAK BOY CLOSE-UP ===
     fillSky(artY, artH, P.dark, P.sky0, P.sky1);

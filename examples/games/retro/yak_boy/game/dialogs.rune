@@ -17,7 +17,6 @@ lines:
     "GORDY: THEY LEFT A CLEANING CREW! WHEN YOUR BAR FILLS UP IT'S YOUR TURN. PICK FIGHT AND SMASH 'EM!"
 recruit = gordy
 set_flag = gordy_joined
-alt_dialog = gordy_joined_chat
 start_battle = room_wave_1
 
 # --- Practice battle in Yak's room: each wave teaches one more thing ---
@@ -39,13 +38,9 @@ start_battle = room_wave_3
 lines:
     "GORDY: WE TOTALLY RULE! AND YOUR ROOM'S A DISASTER AGAIN. NICE!"
     "YAK BOY: ...HEH. YAK. \\m/"
+    "GORDY: HIT [START] ANY TIME TO SWAP MIXTAPE JOBS AND EQUIP GEAR!"
     "GORDY: NOW LET'S ROLL OUTSIDE TO SOUTH VANCOUVER AND GET YOUR FLOPPIES BACK!"
 heal_party = true
-
-@Dialog/gordy_joined_chat
-lines:
-    "GORDY: HIT [START] TO SWAP MIXTAPE JOBS & EQUIP GEAR!"
-    "YAK BOY: ...HEH. YAK."
 
 @Dialog/tape_metalhead
 lines:
@@ -73,12 +68,6 @@ lines:
 recruit = mina
 unlock_job = snack_mancer
 set_flag = mina_joined
-alt_dialog = mina_after
-
-@Dialog/mina_after
-lines:
-    "MINA: GRAB FREE PIZZA AT THE COUNTER TO HEAL UP!"
-    "YAK BOY: MOO."
 
 @Dialog/pizza_heal
 lines:
@@ -96,12 +85,6 @@ lines:
 recruit = dex
 unlock_job = dial_up_hacker
 set_flag = dex_joined
-alt_dialog = dex_after
-
-@Dialog/dex_after
-lines:
-    "DEX: WATCH OUT FOR MEGA-CLEAN DRONES IN THE SLIME!"
-    "YAK BOY: ...MOO."
 
 @Dialog/tape_mallgoth
 lines:
@@ -213,6 +196,17 @@ lines:
     "GORDY: CHECK THE CLIPBOARD! THAT'S THE MANIFEST! IT SAYS WHERE THEY SHIPPED FLOPPY #2!"
     "YAK BOY: MOOO! \\m/"
 start_battle = mall_cop_fight
+requires_flag = stereo_mall_got
+alt_dialog = mall_cop_intro_quiet
+
+@Dialog/mall_cop_intro_quiet
+art = boss_mall_cop
+lines:
+    "MALL COP MECH: HALT, LOITERING TEENS! NO SKATEBOARDS, NO MUSIC, NO YAKS!"
+    "GORDY: DUDE. IT SAID 'NO MUSIC' AND ITS FOOT STARTED TAPPING."
+    "GORDY: THERE'S A DEAD STEREO IN THE BOTTOM CORNER OF THE MALL, AND I'VE GOT A MIXTAPE. WE SHOULD FLEE!"
+    "YAK BOY: ...HEH. MOO."
+start_battle = mall_cop_fight
 
 @Dialog/mall_cop_after
 lines:
@@ -300,6 +294,7 @@ lines:
     "WELCOME TO KAMLOOPS MOTOR INN! HIGHWAY 1 CROSSROADS!"
     "30 GOLD FOR A COZY 90S MOTEL ROOM & FULL HP/MP RESTORE!"
     "EAST TAKES YOU TO SHUSWAP LAKE AND THE ROCKIES!"
+    "SEE THE BIKER MOOSE BY THE ROAD UP THERE? HE'S BEEN MOPING OVER SOME BORROWED RECORD SINCE '89."
     "YAK BOY: '...MOO! YAK YAK!'"
 
 @Dialog/shuswap_dock_talk
@@ -447,9 +442,21 @@ lines:
     "YETI DJ: MEGA-CLEAN SENT A GUY IN A YAK COSTUME?! FLOPPY #2 ONLY GOES TO THE REAL YAK BOY!"
     "YETI DJ: YOU SAY THAT'S YOU? THEN PROVE IT ON THE DECKS!"
     "YAK BOY: MOO YAK YAK!! \\m/"
-requires_flag = dex_joined
-alt_dialog = yeti_wait
 start_battle = yeti_dj_fight
+
+# Yeti DJ steps through the story: locked door, no record yet, then the real showdown.
+@Dialog/yeti_no_record
+art = boss_yeti_dj
+speaker = "YETI DJ"
+lines:
+    "DEX: SCREEEE-KRRRR-BONG! MODEM LOCK CRACKED. WE'RE IN!"
+    "YETI DJ: MEGA-CLEAN SENT A GUY IN A YAK COSTUME?! I ONLY TRUST OLD FRIENDS, AND I'VE ONLY GOT THE ONE!"
+    "GORDY: CHECK THE PHOTO ON HIS WALL. THAT'S HIM WITH A MOOSE ON A MOTORBIKE. AND AN EMPTY RECORD SLEEVE."
+    "GORDY: WE SHOULD FLEE AND FIND THAT MOOSE. HE'S GOTTA BE PARKED BY THE HIGHWAY SOMEWHERE!"
+    "YAK BOY: ...MOO."
+start_battle = yeti_dj_fight
+until_flag = got_yeti_record
+alt_dialog = yeti_intro
 
 @Dialog/yeti_wait
 speaker = "YETI DJ"
@@ -457,6 +464,8 @@ lines:
     "YETI DJ IS BEHIND THICK GLASS WITH HIS HEADPHONES ON. THE DOOR HAS A 56K MODEM LOCK."
     "GORDY: WE NEED SOMEBODY WHO SPEAKS MODEM. ISN'T THERE A COMPUTER WHIZ OUT IN KAMLOOPS?"
     "YAK BOY: ...MOO."
+until_flag = dex_joined
+alt_dialog = yeti_no_record
 
 @Dialog/yeti_after
 speaker = "YETI DJ"
@@ -503,6 +512,29 @@ lines:
     "A SLUSHIE MACHINE WITH A CUP THE SIZE OF A BATHTUB."
     "GORDY: WHAT WOULD ANYBODY EVER DO WITH THAT MUCH SLUSHIE?"
     "YAK BOY: '...MOO?'"
+
+# --- Madame Mozza, the fortune teller machine in the pizza shop ---
+# Each next_step line is the hint until its flag is set. The last one is for when it is all done.
+@Dialog/fortune_teller
+art = fortune_teller
+speaker = "MADAME MOZZA"
+lines:
+    "THE MACHINE WAKES UP. TWO GLASS EYES ROLL TOWARD YAK BOY. IT SMELLS LIKE OREGANO."
+    "YAK BOY: ...MOO?"
+next_step:
+    "MADAME MOZZA: BELOW THESE OVENS, WHERE OLD PIZZA WATCHES, A FIRED FRIEND LEFT THE WAY DOWN." -> got_drain_key or floppy_1_found
+    "MADAME MOZZA: THE HUNGRY BEAST SWALLOWS ALL, BUT IT CHOKES ON WHAT YOU NEVER WASHED AT HOME." -> got_gym_sock or floppy_1_found
+    "MADAME MOZZA: CARRY THE CRUNCHY ONE THROUGH THE STORM DRAINS. SERVE IT TO THE BEAST MID-FIGHT." -> floppy_1_found
+    "MADAME MOZZA: EAST OF TOWN, A CLEVER FRIEND WITH SNACKS WAITS OUTSIDE A DEAD MALL." -> mina_joined
+    "MADAME MOZZA: THE METAL GUARD WAS BORN TO DANCE. WAKE THE BOX THAT SLEEPS IN THE MALL'S CORNER." -> stereo_mall_got or floppy_2_found
+    "MADAME MOZZA: THE MALL IS LOUD AGAIN. ONE METAL FOOT IS TAPPING. GO ASK IT TO DANCE." -> mall_cleared or floppy_2_found
+    "MADAME MOZZA: A DOOR OF ICE SINGS LIKE A MODEM. ONE WHO SPEAKS ITS SONG WAITS IN KAMLOOPS." -> dex_joined
+    "MADAME MOZZA: THE SNOW DJ TRUSTS ONE OLD FRIEND. LOOK FOR ANTLERS, A MOTORBIKE AND A GUILTY FACE." -> got_yeti_record or floppy_2_found
+    "MADAME MOZZA: THE BORROWED SONG MUST GO HOME. PLAY IT FOR THE SNOW DJ WHEN HE ATTACKS." -> floppy_2_found
+    "MADAME MOZZA: IN TORONTO A MACHINE NEVER STOPS DRINKING ICE. BRING IT A CUP THE SIZE OF A BATHTUB." -> floppy_3_found
+    "MADAME MOZZA: A RUSTY VAN DREAMS OF FLYING. IN THE TOWER PAST THE SKY, LOOK WEST BEFORE YOU LOOK UP." -> floppy_4_found
+    "MADAME MOZZA: THE ONE WHO NEVER BLINKS FEARS COOL SHADES. THE LAST MACHINE FEARS ANY KEY." -> frontier_saved
+    "MADAME MOZZA: THE CARDS ARE BLANK. THE FUTURE IS YOURS NOW. ALSO, YOU OWE ME A QUARTER."
 
 # --- Shopkeeper Dialogs & Actors ---
 @Dialog/shop_van_items_talk

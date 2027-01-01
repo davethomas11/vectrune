@@ -74,3 +74,10 @@ sprite = the_rebooter
 banner = "FINAL BOSS: DIR. VANCE!"
 accent = "#f048a0"
 bg = "#2a0e3a"
+
+@SceneArt/fortune_teller
+style = crystal_ball
+sprite = portrait/fortune_teller
+banner = "MADAME MOZZA"
+accent = "#f048a0"
+bg = "#2c1250"

@@ -116,8 +116,9 @@ GUARD = """() => {
 }"""
 
 
-# Play the opening with real button presses: practice waves, locked drain, basement key, sock hint.
-OPENING = """() => {
+# Starts a new game and returns helpers that play it with real button presses.
+PLAYER = """() => {
+  window.newGame = () => {
   rpgInit(); loadRoom(0); rpgRefreshRoomActors(); rpg.mode = "explore"; rpg.dialog = null; rpg.battle = null; rpg.encFlash = 0;
   const out = { fights: [], said: [], minHp: 1 };
   const here = () => activeRoom(state.roomIdx).name;
@@ -133,8 +134,9 @@ OPENING = """() => {
         for (const a of b.allies) out.minHp = Math.min(out.minHp, a.member.hp / rpgEffStats(a.member).maxHp);
         if (b.phase !== "active" || b.activeAlly) press("a"); else hold([], 1);
       } else if (rpg.mode === "dialog") {
-        const l = rpg.dialog.data.lines[0]; if (out.said[out.said.length - 1] !== l) out.said.push(l);
+        const all = rpg.dialog.data.lines, l = all[0]; if (out.said[out.said.length - 1] !== l) out.said.push(l); out.last = all[all.length - 1];
         press("a");
+      } else if (rpg.mode === "adventure") { rpg.adventure = null; rpg.mode = "explore";
       } else if (rpg.mode === "explore" && !rpg.encFlash) return;
       else hold([], 1);
     }
@@ -144,20 +146,27 @@ OPENING = """() => {
     const room = activeRoom(state.roomIdx), start = here();
     const sp = room.spawns.find(s => RETRO_GAME.actors[s.def].name === actor);
     const goal = (sp.y >> 3) * room.w + (sp.x >> 3);
+    // Keep clear of other doors on the way.
+    const doors = new Set(room.spawns.filter(d => d !== sp && (RETRO_GAME.rpg.actorHooks[RETRO_GAME.actors[d.def].name] || {}).warpRoom != null)
+      .map(d => (d.y >> 3) * room.w + (d.x >> 3)));
     const from = new Map([[goal, goal]]), q = [goal];
     while (q.length) {
       const c = q.shift(), x = c % room.w, y = (c - x) / room.w;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy, k = ny * room.w + nx;
         if (nx < 0 || ny < 0 || nx >= room.w || ny >= room.h || from.has(k) || (room.coll[k] & COLL_SOLID)) continue;
-        from.set(k, c); q.push(k);
+        from.set(k, c); if (!doors.has(k)) q.push(k);
       }
     }
     for (let n = 0; n < 6000; n++) {
       settle();
       if (here() !== start) return;
       const p = player(), c = Math.round(p.y / 8) * room.w + Math.round(p.x / 8);
-      if (c === goal && Math.abs(p.x - sp.x) < 3 && Math.abs(p.y - sp.y) < 3) return;
+      if (c === goal && Math.abs(p.x - sp.x) < 3 && Math.abs(p.y - sp.y) < 3) {
+        if (RETRO_GAME.rpg.actorHooks[actor].warpRoom == null) return;
+        hold([], 1);
+        continue;
+      }
       if (!from.has(c)) throw new Error("no path to " + actor + " from " + start);
       const t = from.get(c), tx = (t % room.w) * 8, ty = Math.floor(t / room.w) * 8;
       const horizontal = Math.floor(t / room.w) === Math.floor(c / room.w) && t !== c;
@@ -169,6 +178,14 @@ OPENING = """() => {
     throw new Error("never reached " + actor);
   };
   const use = (actor) => { walkTo(actor); press("a"); settle(); };
+  return { out, here, settle, walkTo, use };
+  };
+}"""
+
+
+# Play the opening: practice waves, locked drain, basement key, sock hint.
+OPENING = """() => {
+  const { out, here, settle, walkTo, use } = newGame();
   use("npc_gordy");
   out.waves = out.fights.slice(); out.wavesMinHp = out.minHp;
   walkTo("warp_to_overworld"); use("drain_lock"); out.locked = out.said[out.said.length - 1];
@@ -180,6 +197,55 @@ OPENING = """() => {
   out.noSock = pre(false); out.bossStarted = rpg.mode === "battle"; rpgEndBattle(false); settle();
   out.withSock = pre(true); rpgEndBattle(false); settle();
   return out;
+}"""
+
+
+# Walk from South Van to Yeti DJ, asking the fortune teller at each step. Bosses are fled until their trick is found.
+BOSSES = """() => {
+  const { out, here, settle, walkTo, use } = newGame();
+  const hints = [], fights = {};
+  const go = (...warps) => warps.forEach(w => walkTo(w));
+  const teller = () => {
+    const at = state.roomIdx, p = state.entities.find(e => RETRO_GAME.actors[e.def].behavior === BEHAV_TOPDOWN), x = p.x, y = p.y;
+    rpgWarpTo(RETRO_GAME.rooms.findIndex(r => r.name === "rewind_alley"), 9, 11);
+    use("fortune_teller");
+    hints.push(out.last);
+    rpgWarpTo(at, x / 8, y / 8);
+  };
+  // Talk to a boss, let it use its guard trick if the squad has one, and say how the fight went.
+  const face = (actor, item) => {
+    walkTo(actor); press("a");
+    const said = rpg.dialog.data.id;
+    settle(() => true);
+    const boss = rpg.battle.enemies[0], opened = boss.guarded;
+    while (!rpg.battle.activeAlly) hold([], 1);
+    const pick = (id) => {
+      const i = rpgMemberCommands(rpg.battle.activeAlly.member).findIndex(c => c.id === id);
+      for (let n = 0; n < i; n++) press("down");
+      press("a");
+    };
+    if (item) { pick("item"); if (rpgBattleItems()[0].id !== item) throw new Error("no " + item); press("a"); }
+    const guarded = boss.guarded;
+    if (guarded) pick("flee");
+    settle();
+    return { said, opened, guarded, won: !guarded };
+  };
+  const strong = () => { for (const m of rpg.party) { m.level = 30; const s = rpgEffStats(m); m.hp = s.maxHp; } };
+  for (const f of ["gordy_joined", "got_drain_key", "got_gym_sock", "floppy_1_found"]) { teller(); rpg.flags[f] = true; }
+  rpg.party[1].recruited = true; rpg.qol.skipBattles = true; strong();
+  rpgWarpTo(RETRO_GAME.rooms.findIndex(r => r.name === "greater_vancouver"), 3, 8);
+  teller(); use("npc_mina"); strong();
+  teller(); go("warp_to_mall"); fights.quietMech = face("boss_mall_cop");
+  use("stereo_mall"); teller(); strong(); fights.mech = face("boss_mall_cop");
+  teller(); go("warp_mall_out", "warp_to_canada", "warp_to_cavern"); use("boss_yeti_dj"); out.locked = out.last;
+  go("warp_cavern_out", "warp_to_kamloops"); use("npc_dex"); strong();
+  teller(); go("warp_kamloops_out", "warp_to_cavern"); fights.lonelyYeti = face("boss_yeti_dj");
+  go("warp_cavern_out"); use("npc_rockies_moose");
+  teller(); go("warp_to_cavern"); strong(); fights.yeti = face("boss_yeti_dj", "yeti_record");
+  teller();
+  for (const f of ["floppy_3_found", "floppy_4_found", "frontier_saved"]) { rpg.flags[f] = true; teller(); }
+  const flags = ["mall_cleared", "floppy_2_found"].map(f => !!rpg.flags[f]);
+  return { hints, fights, flags, locked: out.locked };
 }"""
 
 
@@ -211,6 +277,19 @@ def main():
         missing = page.evaluate("""() => RETRO_GAME.rooms.flatMap(r => r.nt.filter(t => t && !(RETRO_GAME.bgTiles[t] || []).some(Boolean)))
           .concat(RETRO_GAME.actors.map(a => a.spriteTile).filter(t => !(RETRO_GAME.sprTiles[t] || []).some(Boolean)))""")
         assert not missing, sorted(set(missing))
+        page.evaluate(PLAYER)
+        bosses = page.evaluate(BOSSES)
+        if "-v" in sys.argv:
+            print(json.dumps(bosses, indent=1))
+        hints = bosses["hints"]
+        assert len(set(hints)) == 13 and all(h.startswith("MADAME MOZZA") for h in hints), hints
+        fights = bosses["fights"]
+        assert fights["quietMech"]["said"] == "mall_cop_intro_quiet" and fights["quietMech"]["guarded"], fights
+        assert fights["mech"] == {"said": "mall_cop_intro", "opened": False, "guarded": False, "won": True}, fights
+        assert fights["lonelyYeti"]["said"] == "yeti_no_record" and fights["lonelyYeti"]["guarded"], fights
+        assert fights["yeti"] == {"said": "yeti_intro", "opened": True, "guarded": False, "won": True}, fights
+        assert bosses["flags"] == [True, True], bosses
+        page.evaluate("rpg.qol.skipBattles = false")
         opening = page.evaluate(OPENING)
         assert opening["waves"] == ["room_wave_1", "room_wave_2", "room_wave_3"], opening
         assert opening["wavesMinHp"] > 0.5, opening

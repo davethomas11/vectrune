@@ -44,11 +44,13 @@ Yak's old games hold the trick for beating the bosses in his way. You can fight 
 | Boss | Why go there | The trick | Where it comes from |
 | :--- | :--- | :--- | :--- |
 | **Mega-Roomba** | It ate Yak's room, Floppy #1 included | The 3-week-old gym sock | Yak's own laundry pile, after the South Van kid saw it choke on one. Gordy suggests it at the fight if Yak shows up without one |
-| **Mall Cop Mech** | It guards the manifest showing where Floppy #2 went | A mixtape on the mall stereo | YakBoy 1's microwave could not resist one either |
-| **Yeti DJ** | He hid Floppy #2 from Mega-Clean and trusts nobody | His long-lost record | Biker Moose borrowed it in '89; Dex cracks the modem lock |
+| **Mall Cop Mech** | It guards the manifest showing where Floppy #2 went | A mixtape on the mall stereo | YakBoy 1's microwave could not resist one either. Gordy spots the tapping foot if the stereo is still off |
+| **Yeti DJ** | He hid Floppy #2 from Mega-Clean and trusts nobody | His long-lost record | Dex cracks the modem lock. Biker Moose, parked on Highway 1 below the cavern, borrowed the record in '89. The photo on Yeti's wall and the Kamloops inn both point at him |
 | **Mega Zamboni** | It is about to polish Floppy #3 blank | A bathtub-sized slushie | YakBoy 2's frozen escalator |
 | **Director Vance** | Never lost a stare-down | Gordy's cool shades | YakBoy 3's King Turnip |
 | **The Rebooter** | Stuck on "press any key" | Floppy #4 itself | YakBoy 4's final door |
+
+**Stuck?** Madame Mozza, the fortune teller machine in the South Van pizza shop, gives one cryptic hint for the next step. Her lines are the `next_step:` list of `@Dialog/fortune_teller`, in story order.
 
 ---
 

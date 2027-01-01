@@ -192,6 +192,10 @@ sprite padlock 8x8 town_90s : 2.4r2. / .2r2.2r. / * / 8y / 3y2k3y / * / 8y / 8.
 sprite padlock/16bit 8x8 town_90s : 2.4t2. / .2t2.bt. / * / yw5yo / 3y2k2yo / 3y2ky2o / 8o / 8.
 sprite spray_bottle 8x8 water_sky : 2.3c3. / .3c4. / 3.b4. / 2.4b2. / .bk2bkb. / .6b. / .bc2kcb. / .6b.
 sprite spray_bottle/16bit 16x16 water_sky : .k3.6k5. / kc3k6yk4. / 3k2w6yk4. / ck.2k6yk4. / k3.kyk3ak5. / 4.kyk3a2k4. / 4.k7bk3. / * / 3.kbc2wb2w2dk2. / 3.kbcwkbkw2dk2. / 3.kbc5b2dk2. / 3.kbc5k2dk2. / 3.kbc5b2dk2. / 3.k7b2dk2. / 4.9k3. / 16.
+sprite fortune_teller 8x8 neon_crt : 2.c2mc2. / .2m2c2m. / .6c. / .ck2ckc. / 2mk2ck2m / mk4ckm / 8c / mkmkmkmk
+sprite fortune_teller/16bit 8x8 neon_crt : 2.y2my2. / .2m2c2m. / .6y. / .yk2yky. / 3p2c3p / 2pc2wc2p / 8y / pmpmpm2p
+sprite portrait/fortune_teller 16x16 neon_crt : 16. / 5.6m5. / 4.8m4. / 3.4m2c4m3. / 3.3m4c3m3. / 3.4m2c4m3. / 3.10k3. / 2.mk8ckm2. / 2.mkc2k2c2kckm2. / 2.mkck4ckckm2. / 2.mk8ckm2. / 2.mkcm4cmckm2. / 2.mk2ck2mk2ckm2. / .3mk6ck3m. / 5m6k5m / 16k
+sprite portrait/fortune_teller/16bit 16x16 neon_crt : 16. / 5.6m5. / 4.2mp2mp2m4. / 3.2mpm2ymp2m3. / 3.mpmy2wympm3. / 3.2mpm2ymp2m3. / 3.10k3. / 2.pk8ykp2. / 2.pky2k2y2kykp2. / 2.pkykc2yckykp2. / 2.pk8ykp2. / 2.pkym4ymykp2. / 2.pk2yk2mk2ykp2. / .2mpk6ykp2m. / 4mp6kp4m / 16k
 
 # --- Animations ---
 anim yak_walk 7 : yak/idle, yak/walk2

@@ -169,6 +169,8 @@ pub struct RpgDialog {
     pub start_battle: Option<String>,
     pub set_flag: Option<String>,
     pub requires_flag: Option<String>,
+    /// Said until any of these flags (two at most) is set; then `alt_dialog` takes over.
+    pub until_flags: Vec<String>,
     pub alt_dialog: Option<String>,
     pub goto_room: Option<String>,
     pub play_adventure: Option<String>,
@@ -326,6 +328,39 @@ fn json_value(value: &Value) -> Json {
         Value::String(s) => serde_json::from_str(s).unwrap_or_else(|_| json!(s)),
         _ => value.to_json(),
     }
+}
+
+/// `a or b` as a list of flags.
+fn until_flags(text: &str) -> Vec<String> {
+    text.split(" or ")
+        .map(|f| f.trim().to_string())
+        .filter(|f| !f.is_empty())
+        .collect()
+}
+
+/// The `next_step:` lines of a dialog, in order: `"hint" -> flag` shows until the flag is set.
+/// A last line with no arrow shows once every flag is set.
+fn next_steps(section: &Section, id: &str) -> Result<Vec<(String, Vec<String>)>> {
+    let mut steps: Vec<(String, Vec<String>)> = Vec::new();
+    for value in section.series.get("next_step").into_iter().flatten() {
+        let Some(line) = value.as_str() else {
+            bail!("@Dialog/{id}: cannot read this next_step: line: {value:?}");
+        };
+        ensure!(
+            steps.last().map_or(true, |(_, flags)| !flags.is_empty()),
+            "@Dialog/{id}: only the last next_step: line can go without '-> flag'"
+        );
+        let (hint, flags) = match line.rsplit_once("->") {
+            Some((hint, flags)) => (hint, until_flags(flags)),
+            None => (line, Vec::new()),
+        };
+        ensure!(
+            line.contains("->") != flags.is_empty() && flags.len() <= 2,
+            "@Dialog/{id}: next_step: takes one flag, or two joined with 'or', after '->'"
+        );
+        steps.push((hint.trim().trim_matches('"').to_string(), flags));
+    }
+    Ok(steps)
 }
 
 /// Parse and validate optional declarative RPG sections in a `@App type = retro` document.
@@ -769,7 +804,16 @@ pub fn parse_and_validate_rpg(
         }
         let set_flag = sec_str(section, "set_flag").map(str::to_string);
         let requires_flag = sec_str(section, "requires_flag").map(str::to_string);
+        let until_flags = until_flags(sec_str(section, "until_flag").unwrap_or_default());
+        ensure!(
+            until_flags.len() <= 2,
+            "@Dialog/{id}: until_flag takes one flag, or two joined with 'or'"
+        );
         let alt_dialog = sec_str(section, "alt_dialog").map(str::to_string);
+        ensure!(
+            until_flags.is_empty() || alt_dialog.is_some(),
+            "@Dialog/{id}: until_flag needs alt_dialog = <dialog to say afterwards>"
+        );
         if let Some(ref ad) = alt_dialog {
             ensure!(
                 dialog_ids.contains(ad),
@@ -782,10 +826,9 @@ pub fn parse_and_validate_rpg(
         }
         let play_adventure = sec_str(section, "play_adventure").map(str::to_string);
         let victory = sec_bool(section, "victory", false);
-        dialogs.insert(
-            id.clone(),
-            RpgDialog {
-                id,
+        let steps = next_steps(section, &id)?;
+        let dialog = RpgDialog {
+                id: id.clone(),
                 lines,
                 art,
                 unlock_job,
@@ -798,12 +841,49 @@ pub fn parse_and_validate_rpg(
                 start_battle,
                 set_flag,
                 requires_flag,
+                until_flags,
                 alt_dialog,
                 goto_room,
                 play_adventure,
                 victory,
-            },
+        };
+        if steps.is_empty() {
+            dialogs.insert(id, dialog);
+            continue;
+        }
+        ensure!(
+            dialog.alt_dialog.is_none(),
+            "@Dialog/{id}: use either next_step: or alt_dialog, not both"
         );
+        // Each step becomes a dialog that hands over to the next one once its flag is set.
+        let step_id = |n: usize| if n == 0 { id.clone() } else { format!("{id}#{}", n + 1) };
+        let last = steps.len() - 1;
+        for (n, (hint, flags)) in steps.into_iter().enumerate() {
+            let mut step = dialog.clone();
+            step.id = step_id(n);
+            step.lines.push(hint);
+            if n < last {
+                step.until_flags = flags;
+                step.alt_dialog = Some(step_id(n + 1));
+            }
+            dialogs.insert(step.id.clone(), step);
+        }
+    }
+
+    // A misspelled flag would leave a dialog stuck on one step forever.
+    let known_flags: BTreeSet<&str> = dialogs
+        .values()
+        .filter_map(|d| d.set_flag.as_deref())
+        .chain(encounters.values().filter_map(|e| e.victory_flag.as_deref()))
+        .collect();
+    for d in dialogs.values() {
+        for f in &d.until_flags {
+            ensure!(
+                known_flags.contains(f.as_str()) || f.starts_with("adv_done_"),
+                "@Dialog/{}: nothing sets the flag '{f}'",
+                d.id
+            );
+        }
     }
 
     // 9. Actor RPG hooks (`dialog`, `warp`, `warp_x`, `warp_y`, `encounter`, `hide_if_flag`, `requires_flag`)
@@ -1268,6 +1348,7 @@ pub fn rpg_to_json(
                     "startBattle": d.start_battle,
                     "setFlag": d.set_flag,
                     "requiresFlag": d.requires_flag,
+                    "untilFlags": d.until_flags,
                     "altDialog": d.alt_dialog,
                     "gotoRoom": d.goto_room.as_ref().and_then(|r| room_indices.get(r).copied()),
                     "playAdventure": d.play_adventure,

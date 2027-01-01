@@ -527,7 +527,7 @@ max_instances = 1
 sprite = yeti_dj
 behavior = npc
 hitbox = [8, 8]
-dialog = yeti_intro
+dialog = yeti_wait
 hide_if_flag = floppy_2_found
 max_instances = 1
 
@@ -728,4 +728,12 @@ behavior = collectible
 hitbox = [8, 8]
 dialog = basement_can_open
 hide_if_flag = basement_can_got
+max_instances = 1
+
+# --- Madame Mozza, the fortune teller machine in the pizza shop ---
+@Actor/fortune_teller
+sprite = fortune_teller
+behavior = npc
+hitbox = [8, 8]
+dialog = fortune_teller
 max_instances = 1

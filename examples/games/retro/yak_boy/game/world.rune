@@ -59,7 +59,7 @@ label = "REWIND ALLEY VIDEO & PIZZA"
 scroll = free
 hud = rpg_hud
 music = room_theme
-legend = {"#": "wall", "c": "carpet", "K": "counter", "P": "player", "Z": "pizza_station", "S": "shop_van_items", "O": "warp_alley_out", "B": "sign_sack", "N": "warp_to_basement"}
+legend = {"#": "wall", "c": "carpet", "K": "counter", "P": "player", "Z": "pizza_station", "S": "shop_van_items", "O": "warp_alley_out", "B": "sign_sack", "N": "warp_to_basement", "M": "fortune_teller"}
 grid:
     "####################"
     "#cccccccccccccccccN#"
@@ -70,7 +70,7 @@ grid:
     "#cccccccccBSccccccc#"
     "#cccKKccccccccKKccc#"
     "#cccccccccccccccccc#"
-    "#ccccccccPccccccccc#"
+    "#cccMccccPccccccccc#"
     "#cccccccccccccccccc#"
     "#ccccccccOccccccccc#"
     "####################"
@@ -83,7 +83,7 @@ hud = rpg_hud
 music = overworld_theme
 battle_bg = sewer
 encounter = drain_wild
-encounter_rate = 18
+encounter_rate = 23
 legend = {"#": "wall", "d": "drain_floor", "s": "drain_slime", "~": "water", "P": "player", "G": "tape_goth", "B": "boss_roomba", "O": "warp_drains_out"}
 grid:
     "########################################"
@@ -119,7 +119,7 @@ hud = rpg_hud
 music = overworld_theme
 battle_bg = city
 encounter = mall_wild
-encounter_rate = 18
+encounter_rate = 23
 legend = {"T": "pine", "^": "mountain", "U": "city_tower", "=": "bridge", "~": "water", "g": "grass", "w": "tall_grass", "r": "road", "v": "road_v", "+": "road_x", "R": "roof", "c": "mall_tile", "P": "player", "W": "warp_to_hoofdale", "M": "warp_to_mall", "F": "warp_to_woods", "C": "warp_to_canada", "B": "tape_bmx_pick", "V": "npc_minivan", "K": "walkman_gvan", "N": "npc_mina"}
 grid:
     "^^^^^TTTTTTTTTTTTTTTTTTTTTTTTTT^^^^^^^"
@@ -150,7 +150,7 @@ hud = rpg_hud
 music = mall_theme
 battle_bg = mall
 encounter = mall_wild
-encounter_rate = 17
+encounter_rate = 22
 legend = {"#": "wall", "m": "mall_tile", "s": "mall_static", "K": "counter", "P": "player", "Z": "pretzel_stand", "A": "npc_arcade_kid", "V": "tape_varsity_pick", "B": "boss_mall_cop", "S": "stereo_mall", "O": "warp_mall_out"}
 grid:
     "########################"
@@ -176,7 +176,7 @@ hud = rpg_hud
 music = overworld_theme
 battle_bg = forest
 encounter = woods_wild
-encounter_rate = 18
+encounter_rate = 23
 legend = {"T": "tree", "g": "grass", "w": "tall_grass", "~": "water", "r": "road", "P": "player", "E": "npc_yak_elder", "D": "tape_trash_pick", "B": "boss_hoa_dozer", "O": "warp_woods_out"}
 grid:
     "TTTTTTTTTTTTTTTTTTTTTTTTTT"
@@ -200,7 +200,7 @@ hud = rpg_hud
 music = frontier_theme
 battle_bg = cyber
 encounter = frontier_wild
-encounter_rate = 16
+encounter_rate = 21
 legend = {"x": "crt_void", "g": "crt_grid", "s": "crt_static", "r": "road", "P": "player", "V": "warp_frontier_back", "B": "beanbag_heal", "T": "warp_to_tower"}
 grid:
     "xxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -224,7 +224,7 @@ hud = rpg_hud
 music = frontier_theme
 battle_bg = tower
 encounter = frontier_wild
-encounter_rate = 19
+encounter_rate = 24
 legend = {"#": "wall", "m": "mall_tile", "s": "crt_static", "x": "crt_void", "P": "player", "F": "floppy_4_pick", "V": "boss_vance", "O": "warp_tower_out"}
 grid:
     "##########################################"
@@ -261,7 +261,7 @@ hud = rpg_hud
 music = overworld_theme
 battle_bg = meadow
 encounter = canada_wild
-encounter_rate = 18
+encounter_rate = 23
 legend = {"~": "water", "T": "pine", "m": "maple_tree", "^": "mountain", "s": "snow_ground", "h": "wheat_field", "U": "city_tower", "C": "cave_arch", "=": "bridge", "b": "sand_beach", "g": "grass", "w": "tall_grass", "r": "road", "v": "road_v", "+": "road_x", "R": "roof", "P": "player", "V": "warp_canada_gvan", "K": "warp_to_kamloops", "S": "warp_to_shuswap", "W": "warp_to_winnipeg", "G": "warp_to_gtoronto", "Q": "warp_to_montreal", "A": "npc_globetrotter", "M": "npc_rockies_moose", "B": "warp_to_cavern"}
 grid:
     "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
@@ -281,9 +281,9 @@ grid:
     "~~TgggggTTggggggggggggggggggggggggggggggggggggggggggggggggggggm~"
     "~~Tggggggggggggggggb~~~ggCCgggggggggggggggggggggggggggggggggggm~"
     "~~Tggggggggggggggggb~~~ggCBggggghhhhhhgggggggggggggggggUUgggggm~"
-    "~~TgggggggggRRgggggb~~~ggvg^^MghhhhhhhhggggggggggggggggUQgggggm~"
+    "~~TgggggggggRRgggggb~~~ggvg^^^ghhhhhhhhggggggggggggggggUQgggggm~"
     "~~TgggggggggRKgggggb~~~ggvg^^^ghhhhhhhhggggggggggggggggvggggggm~"
-    "~~TggUUgggggvggggggb~~~RRvggggghhhhhhhhggggggggggggggggvggggggm~"
+    "~~TggUUgggggvggggggb~~~RRvgMggghhhhhhhhggggggggggggggggvggggggm~"
     "~~TggUVrrrrr+rrrrrr===rRS+rrrrrrrrrrrrrrrrrrrrrrrrrrrrr+ggggggm~"
     "~~TggUUggPgggggggggb~~~ggvgggggggggggggggggggggggggggggvggggggm~"
     "~~Tggggggggggggggggb~~~ggvggggghhhhhhgggggggRRgggggggggvggggggm~"
@@ -379,7 +379,7 @@ hud = rpg_hud
 music = overworld_theme
 battle_bg = city
 encounter = prairie_wild
-encounter_rate = 18
+encounter_rate = 23
 legend = {"m": "maple_tree", "U": "city_tower", "N": "cn_needle", "b": "sand_beach", "~": "water", "g": "grass", "w": "tall_grass", "r": "road", "v": "road_v", "+": "road_x", "R": "roof", "c": "mall_tile", "P": "player", "W": "warp_gtoronto_out", "D": "warp_to_dtoronto", "I": "warp_to_cryo_rink"}
 grid:
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
@@ -450,7 +450,7 @@ hud = rpg_hud
 music = frontier_theme
 battle_bg = ice
 encounter = cavern_wild
-encounter_rate = 19
+encounter_rate = 24
 legend = {"^": "mountain", "i": "ice_floor", "x": "ice_crystal", "~": "water", "P": "player", "Y": "boss_yeti_dj", "O": "warp_cavern_out"}
 grid:
     "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
@@ -487,7 +487,7 @@ hud = rpg_hud
 music = mall_theme
 battle_bg = ice
 encounter = cavern_wild
-encounter_rate = 19
+encounter_rate = 24
 legend = {"#": "wall", "i": "ice_floor", "x": "ice_crystal", "m": "mall_tile", "~": "water", "P": "player", "Z": "boss_zamboni", "O": "warp_cryo_rink_out"}
 grid:
     "########################################"
