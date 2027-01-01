@@ -29,6 +29,8 @@ pub const COLL_SOLID: u8 = 0x01;
 pub const COLL_HAZARD: u8 = 0x02;
 pub const COLL_ONE_WAY: u8 = 0x04;
 pub const COLL_LADDER: u8 = 0x08;
+/// Tiles that must not be copied under a spawned actor: a coin above a bridge is not a bridge.
+const NOT_FLOOR: u8 = COLL_SOLID | COLL_HAZARD | COLL_ONE_WAY | COLL_LADDER;
 
 /// Actor behavior IDs matching the NES C runtime.
 pub const BEHAV_CUSTOM: u8 = 0;
@@ -914,7 +916,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                 let ny = ty as i32 + dy;
                 if nx >= 0 && nx < 32 && ny >= 0 && ny < 30 {
                     let ni = ny as usize * 32 + nx as usize;
-                    if nametable[ni] > 0 && (collision[ni] & COLL_SOLID) == 0 {
+                    if nametable[ni] > 0 && (collision[ni] & NOT_FLOOR) == 0 {
                         nametable[cell] = nametable[ni];
                         collision[cell] = collision[ni];
                         break;
@@ -963,7 +965,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                 if nx >= 0 && nx < full_w as i32 && ny >= 0 && ny < full_h as i32 {
                     let ni = ny as usize * full_w + nx as usize;
                     let nt = full_tiles[ni];
-                    if nt > 0 && (tile_flags_by_id[nt as usize] & COLL_SOLID) == 0 {
+                    if nt > 0 && (tile_flags_by_id[nt as usize] & NOT_FLOOR) == 0 {
                         full_tiles[cell] = nt;
                         break;
                     }
@@ -1251,6 +1253,96 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Floor art continues under actors, but a coin above a bridge must not leave a bridge behind.
+    #[test]
+    fn spawn_cells_copy_plain_floor_but_never_bridges_or_spikes() {
+        let src = r##"#!RUNE
+@App
+name = Backfill
+type = retro
+supported = [nes]
+
+@Palette/p
+colors = { ".": "transparent", "a": "#ffffff" }
+
+@Tile/bridge
+palette = p
+one_way = true
+pixels:
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+
+@Tile/spike
+palette = p
+hazard = true
+pixels:
+    "a......a"
+    "a......a"
+    "a......a"
+    "a......a"
+    "a......a"
+    "a......a"
+    "a......a"
+    "a......a"
+
+@Tile/grass
+palette = p
+pixels:
+    "a.a.a.a."
+    "a.a.a.a."
+    "a.a.a.a."
+    "a.a.a.a."
+    "a.a.a.a."
+    "a.a.a.a."
+    "a.a.a.a."
+    "a.a.a.a."
+
+@Sprite/coin
+palette = p
+size = [8, 8]
+pixels:
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+    "aaaaaaaa"
+
+@Actor/coin
+sprite = coin
+behavior = collectible
+hitbox = [8, 8]
+
+@Room/r
+scroll = none
+legend = {"=": "bridge", "^": "spike", "g": "grass", "o": "coin"}
+grid:
+    ".o......"
+    "===..^o."
+    "........"
+    ".gog...."
+
+@Scene/main
+start = r
+"##;
+        let doc = crate::rune_parser::parse_rune(src).unwrap();
+        let game = compile_nes_game(&doc).unwrap();
+        let room = &game.rooms[0];
+        let at = |x: usize, y: usize| room.full_tiles[y * room.full_w as usize + x];
+        assert_eq!(at(1, 0), 0, "a coin above a bridge");
+        assert_eq!(at(6, 1), 0, "a coin beside a spike");
+        assert_ne!(at(1, 3), 0);
+        assert_eq!(at(2, 3), at(1, 3), "a coin in the grass");
+    }
 
     #[test]
     fn nes_palette_quantizer_maps_black_white_and_never_emits_0x0d() {

@@ -1,8 +1,15 @@
-//! Shared C platformer physics for the 16/32-bit backends (Genesis, SNES, GBA).
+//! Shared C for the console backends: platformer physics (Genesis, SNES, GBA), and the enemy
+//! movement and `@Rule` handling that every backend except the NES and Atari 2600 uses.
 //!
 //! Matches the NES, Game Boy, and PC Engine backends: gravity is applied every
 //! `gravity_interval` frames, falls are capped at `max_fall`, and both feet and head
 //! corners are probed against solid tiles.
+
+use crate::apps::retro::nes_assets::{
+    NesCompiledGame, NesRule, NesRuleAction, BEHAV_BOUNCE, BEHAV_PATROL, BEHAV_PLATFORMER_PLAYER,
+    BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
+};
+use std::fmt::Write as _;
 
 /// Emit `step_platformer()`. The generated file must already define `Entity`,
 /// `RetroActorDef`, `COLL_SOLID`, and `tile_flags_at()`.
@@ -59,4 +66,160 @@ static void step_platformer(Entity *e, const RetroActorDef *def, U8 left, U8 rig
     .replace("U8", u8_ty)
     .replace("S8", s8_ty)
     .replace("S16", s16_ty)
+}
+
+/// `@Rule` blocks as C, split by what triggers them.
+pub struct RulesC {
+    pub stomp: String,
+    pub touch: String,
+    pub hazard: String,
+}
+
+/// Translate `@Rule` blocks to C for the player `entities[i]` and the other actor `entities[j]`.
+///
+/// Room changes only set `level_req` (1 = next level, 2 + n = room n), because the caller is
+/// still looping over the entities that loading a room replaces.
+///
+/// `beep` is the C call for `play <sound>`, where `{n}` stands for the sound's number.
+pub fn rules_c(rules: &[NesRule], u8_ty: &str, invuln: &str, beep: &str) -> RulesC {
+    let mut out = RulesC { stomp: String::new(), touch: String::new(), hazard: String::new() };
+    for rule in rules {
+        let mut body = String::new();
+        for act in &rule.actions {
+            let line = match act {
+                NesRuleAction::AddScore(n) => format!("score += {n};"),
+                NesRuleAction::DamagePlayer(n) => format!(
+                    "if ({invuln} == 0) {{ player_hp = (player_hp > {n}) ? ({u8_ty})(player_hp - {n}) : 0; {invuln} = 45; }}"
+                ),
+                NesRuleAction::HealPlayer(n) => {
+                    format!("if (player_hp < 9) player_hp = ({u8_ty})(player_hp + {n});")
+                }
+                NesRuleAction::PlaySfx(n) => format!("{};", beep.replace("{n}", &n.to_string())),
+                NesRuleAction::DestroyOther => "entities[j].active = 0;".to_string(),
+                NesRuleAction::BouncePlayer => "entities[i].vy = -5;".to_string(),
+                NesRuleAction::Respawn => {
+                    "entities[i].x = spawn_x; entities[i].y = spawn_y; entities[i].vy = 0;".to_string()
+                }
+                NesRuleAction::GotoRoom(rid) => format!("level_req = {};", u16::from(*rid) + 2),
+                NesRuleAction::NextLevel => "level_req = 1;".to_string(),
+            };
+            let _ = writeln!(body, "                {line}");
+        }
+        let (dst, cond) = if rule.target_is_hazard {
+            (&mut out.hazard, format!("entities[i].def == {}", rule.subject_actor))
+        } else {
+            let dst = if rule.is_stomp {
+                body.push_str("                stomped = 1;\n");
+                &mut out.stomp
+            } else {
+                &mut out.touch
+            };
+            (dst, format!("entities[i].def == {} && entities[j].def == {}", rule.subject_actor, rule.target_id))
+        };
+        let _ = writeln!(dst, "            if ({cond}) {{\n{body}            }}");
+    }
+    out
+}
+
+/// Emit `step_enemy()`: patrolling actors turn at walls, hazards, and ledges; bouncing actors
+/// turn at walls and bob 6 pixels around their spawn height. Both match the NES backend.
+///
+/// `Entity` needs `base_y`, and a new room must set `vx` and `vy` to 1 for these actors: here
+/// they are only directions (1 = right or down, 0 = left or up).
+pub fn enemy_step_c(u8_ty: &str, s16_ty: &str) -> String {
+    format!(
+        r#"#if !RETRO_HAS_RPG
+#define IS_ENEMY(d) (RETRO_ACTOR_DEFS[d].behavior == {BEHAV_PATROL} || RETRO_ACTOR_DEFS[d].behavior == {BEHAV_BOUNCE})
+static U8 enemy_tick = 0;
+static void step_enemy(Entity *e, const RetroActorDef *def) {{
+    U8 patrol = (def->behavior == {BEHAV_PATROL});
+    if ((enemy_tick & 1) == 0) {{
+        S16 nx = e->x;
+        S16 probe;
+        U8 hit;
+        if (e->vx) {{ nx = nx + 1; probe = nx + def->hitbox_w; }}
+        else {{ nx = nx - 1; probe = nx; }}
+        hit = tile_flags_at(probe, e->y + 4);
+        if (patrol) {{
+            hit = hit & {wall};
+            if (!hit && !(tile_flags_at(probe, e->y + def->hitbox_h + 1) & {floor})) hit = 1;
+        }} else {{
+            hit = hit & {COLL_SOLID};
+        }}
+        if (hit) e->vx = e->vx ? 0 : 1;
+        else e->x = nx;
+    }}
+    if (!patrol && (enemy_tick & 3) == 0) {{
+        S16 ny = e->y;
+        if (e->vy) ny = ny + 1; else ny = ny - 1;
+        if (ny + 6 <= e->base_y || ny >= e->base_y + 6) e->vy = e->vy ? 0 : 1;
+        else e->y = ny;
+    }}
+}}
+#endif
+"#,
+        wall = COLL_SOLID | COLL_HAZARD,
+        floor = COLL_SOLID | 0x04,
+    )
+    .replace("U8", u8_ty)
+    .replace("S16", s16_ty)
+}
+
+/// Emit `apply_rules(i)`: run the game's `@Rule` blocks for the player in `entities[i]`.
+/// Returns 1 if the player touched another actor.
+pub fn apply_rules_c(rules: &RulesC, u8_ty: &str, s16_ty: &str) -> String {
+    format!(
+        r#"static {u8_ty} level_req = 0; /* set by rules: 1 = next level, 2 + n = room n */
+static {u8_ty} apply_rules({u8_ty} i) {{
+    {u8_ty} j, stomped, touched = 0;
+    const RetroActorDef *def = &RETRO_ACTOR_DEFS[entities[i].def];
+    const RetroActorDef *odef;
+    const Entity *o = entities;
+    {s16_ty} left, right, top, bottom;
+    if (def->behavior != {BEHAV_PLATFORMER_PLAYER} && def->behavior != {BEHAV_TOPDOWN_PLAYER}) return 0;
+    if (tile_flags_at(entities[i].x + 3, entities[i].y + 4) & {COLL_HAZARD}) {{
+{hazard}    }}
+    left = entities[i].x;
+    top = entities[i].y;
+    right = left + def->hitbox_w;
+    bottom = top + def->hitbox_h;
+    for (j = 0; j < MAX_ENTITIES; ++j, ++o) {{
+        if (!o->active || o->y >= bottom || o->x >= right || i == j) continue;
+        odef = &RETRO_ACTOR_DEFS[o->def];
+        if (top < o->y + odef->hitbox_h && left < o->x + odef->hitbox_w) {{
+            stomped = 0;
+            touched = 1;
+            if (entities[i].vy > 0 && top < o->y) {{
+{stomp}            }}
+            if (!stomped) {{
+{touch}            }}
+        }}
+    }}
+    return touched;
+}}
+"#,
+        hazard = rules.hazard,
+        stomp = rules.stomp,
+        touch = rules.touch,
+    )
+}
+
+/// `#define`s for the game-over and victory screens, from their `@Menu` blocks.
+pub fn end_screen_defines(ir: &NesCompiledGame) -> String {
+    let mut out = String::new();
+    for (key, menu, title, subtitle) in [
+        ("GAMEOVER", ir.gameover_menu, "GAME OVER", ""),
+        ("VICTORY", ir.victory_menu, "VICTORY!", ""),
+    ] {
+        let menu = menu.and_then(|i| ir.menus.get(i as usize));
+        let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+        let title = menu.map_or(title, |m| m.title.as_str());
+        let subtitle = menu.map_or(subtitle, |m| m.subtitle.as_str());
+        let _ = writeln!(out, "#define RETRO_{key}_TITLE \"{}\"", esc(title));
+        let _ = writeln!(out, "#define RETRO_{key}_TITLE_LEN {}", title.chars().count());
+        let _ = writeln!(out, "#define RETRO_{key}_SUBTITLE \"{}\"", esc(subtitle));
+        let _ = writeln!(out, "#define RETRO_{key}_SUBTITLE_LEN {}", subtitle.chars().count());
+        let _ = writeln!(out, "#define RETRO_{key}_MUSIC {}", menu.map_or(-1, |m| m.music_index));
+    }
+    out
 }

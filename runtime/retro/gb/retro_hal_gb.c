@@ -93,7 +93,11 @@ static void retro_gb_oam_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal_
 
 static void retro_gb_oam_end(void) {
     while (retro_gb_oam_cursor < 40) {
+#if defined(SEGA)
+        hide_sprite(retro_gb_oam_cursor); /* (0, 0) is on screen here, unlike on the Game Boy */
+#else
         move_sprite(retro_gb_oam_cursor, 0, 0);
+#endif
         retro_gb_oam_cursor++;
     }
 }

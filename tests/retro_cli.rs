@@ -811,3 +811,25 @@ fn test_retro_run_web_serves_the_rom() {
     assert!(String::from_utf8_lossy(&page.unwrap()).contains("atari2600"));
     assert!(served.unwrap().ends_with(&[0xEA; 4096]));
 }
+
+/// The Rules Course plays through bridges, stomps, coins, doors, and spikes in an emulator
+/// (`vectrune retro test tests/fixtures/retro/rules_course/rules_course.retro.test.rune`).
+/// This is the part that needs no emulator: every console's game must contain those rules.
+#[test]
+fn rules_course_reaches_every_console() {
+    let dir = tempdir().unwrap();
+    for chipset in ["gb", "gbc", "sms", "gg", "pce", "genesis", "snes", "gba"] {
+        let out_dir = dir.path().join(chipset);
+        let out = vectrune_cmd()
+            .args(["retro", "build", "tests/fixtures/retro/rules_course/rules_course.rune"])
+            .args(["--chipset", chipset, "--emit-c"])
+            .arg(&out_dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{chipset}:\n{}", String::from_utf8_lossy(&out.stderr));
+        let main_c = fs::read_to_string(out_dir.join("main.c")).unwrap();
+        for needed in ["score += 888;", "stomped = 1;", "level_req = 1;", "step_enemy(&", "One-way tiles", "VICTORY", "player_hp == 0"] {
+            assert!(main_c.contains(needed), "{chipset} main.c is missing `{needed}`");
+        }
+    }
+}

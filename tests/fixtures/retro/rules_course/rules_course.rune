@@ -1,0 +1,307 @@
+#!RUNE
+# Rules Course: a tiny test game for `vectrune retro test` (see rules_course.retro.test.rune).
+# Each room can only be left by using one feature, so a console that gets that feature wrong
+# never reaches the next room:
+#   bridge: land on a one-way bridge. Falling through it misses the door.
+#   stomp:  land on the slime. Only touching it sends the hero back to the start.
+#   score:  collect a coin, then take the last door to the victory screen.
+# Walking left in the first room hits a spike. Two hits are a game over.
+# Nothing is animated, so anything that changes on screen really moved.
+
+@App
+name = Rules Course
+type = retro
+supported = [atari2600, c64, nes, sms, pce, genesis, gb, gg, snes, gbc, gba]
+region = ntsc
+tick_rate = 60
+mapper = nrom
+
+@Palette/main
+colors = {
+    ".": "transparent",
+    "k": "#0f0f1b",
+    "b": "#3b5dc9",
+    "c": "#73eff7"
+}
+
+@Tile/brick
+palette = main
+solid = true
+pixels:
+    "bbbbbbbb"
+    "bkkbbkkb"
+    "bbbbbbbb"
+    "kbbkkbbk"
+    "bbbbbbbb"
+    "bkkbbkkb"
+    "bbbbbbbb"
+    "kkkkkkkk"
+
+@Tile/spike
+palette = main
+hazard = true
+pixels:
+    "...cc..."
+    "..cccc.."
+    "..cccc.."
+    ".cccccc."
+    ".cccccc."
+    "cccccccc"
+    "cccccccc"
+    "cccccccc"
+
+@Tile/bridge
+palette = main
+one_way = true
+pixels:
+    "cccccccc"
+    "cbbccbbc"
+    "bbbbbbbb"
+    "k..k..k."
+    "........"
+    "........"
+    "........"
+    "........"
+
+@Sprite/hero
+palette = main
+size = [8, 8]
+pixels:
+    "..cccc.."
+    ".ckcckc."
+    ".cccccc."
+    "..cccc.."
+    ".bbbbbb."
+    ".bccccb."
+    "..b..b.."
+    ".kk..kk."
+
+@Sprite/coin
+palette = main
+size = [8, 8]
+pixels:
+    "..cccc.."
+    ".cccccc."
+    "cccbbccc"
+    "cccbbccc"
+    "cccbbccc"
+    "cccbbccc"
+    ".cccccc."
+    "..cccc.."
+
+@Sprite/slime
+palette = main
+size = [8, 8]
+pixels:
+    "........"
+    "..cccc.."
+    ".cccccc."
+    "cckcckcc"
+    "cccccccc"
+    "cccccccc"
+    "cccccccc"
+    "bbbbbbbb"
+
+@Sprite/door
+palette = main
+size = [8, 8]
+pixels:
+    "bbbbbbbb"
+    "bccccccb"
+    "bccccccb"
+    "bccccccb"
+    "bccckccb"
+    "bccccccb"
+    "bccccccb"
+    "bccccccb"
+
+@Actor/player
+sprite = hero
+behavior = platformer_player
+hitbox = [6, 8]
+speed = 1
+gravity = 1
+gravity_interval = 4
+max_fall = 4
+jump = 4
+hp = 2
+invuln_ticks = 45
+
+@Actor/coin
+sprite = coin
+behavior = collectible
+hitbox = [8, 8]
+
+@Actor/slime
+sprite = slime
+behavior = patrol
+hitbox = [8, 8]
+speed = 1
+
+@Actor/door
+sprite = door
+behavior = collectible
+hitbox = [8, 8]
+
+@Rule/course
+when player touches spike:
+    damage player 1
+    respawn
+when player stomps slime:
+    add score 50
+    next_level
+when player touches slime:
+    respawn
+when player touches coin:
+    add score 888
+    destroy other
+when player touches door:
+    next_level
+
+@Hud/status
+position = top
+slots:
+    left = "HP:{player.hp}"
+    right = "SC:{score:04}"
+
+@Music/hum
+type = 8bit
+tempo = 120
+time_signature = 4/4
+bars = 1
+loop = true
+volume = 0.10
+lead:
+    A4:4 E4:4 A4:4 E4:4
+bass:
+    A2:2 E2:2
+
+@Room/bridge
+scroll = none
+hud = status
+music = hum
+legend = {"#": "brick", "=": "bridge", "^": "spike", "P": "player", "D": "door"}
+grid:
+    "...................."
+    "...................."
+    "...................."
+    "^...P..............."
+    "#######............."
+    "...................."
+    "..............D....."
+    ".......===========.."
+    "...................."
+    "####################"
+
+@Room/stomp
+scroll = none
+hud = status
+music = hum
+legend = {"#": "brick", "P": "player", "E": "slime"}
+grid:
+    "...................."
+    "...................."
+    "...................."
+    "......P#............"
+    "...#####............"
+    "#..................."
+    "#E.#................"
+    "####################"
+    "####################"
+    "####################"
+
+@Room/score
+scroll = none
+hud = status
+music = hum
+legend = {"#": "brick", "P": "player", "o": "coin", "E": "slime", "D": "door"}
+grid:
+    "...................."
+    "...................."
+    "...................."
+    "...#P....o.........."
+    "...##########......."
+    "...................."
+    "..............D....."
+    "..........##########"
+    "..E................."
+    "####################"
+
+# The Atari 2600 only builds rooms made for it. These are the same three, because they already
+# fit its limits (20x10 tiles, one object per row).
+@Room/bridge/atari2600
+scroll = none
+hud = status
+music = hum
+legend = {"#": "brick", "=": "bridge", "^": "spike", "P": "player", "D": "door"}
+grid:
+    "...................."
+    "...................."
+    "...................."
+    "^...P..............."
+    "#######............."
+    "...................."
+    "..............D....."
+    ".......===========.."
+    "...................."
+    "####################"
+
+@Room/stomp/atari2600
+scroll = none
+hud = status
+music = hum
+legend = {"#": "brick", "P": "player", "E": "slime"}
+grid:
+    "...................."
+    "...................."
+    "...................."
+    "......P#............"
+    "...#####............"
+    "#..................."
+    "#E.#................"
+    "####################"
+    "####################"
+    "####################"
+
+@Room/score/atari2600
+scroll = none
+hud = status
+music = hum
+legend = {"#": "brick", "P": "player", "o": "coin", "E": "slime", "D": "door"}
+grid:
+    "...................."
+    "...................."
+    "...................."
+    "...#P....o.........."
+    "...##########......."
+    "...................."
+    "..............D....."
+    "..........##########"
+    "..E................."
+    "####################"
+
+@Menu/title
+title = "COURSE"
+subtitle = "PRESS START"
+music = hum
+items:
+    "START GAME" -> bridge
+
+@Menu/gameover
+title = "GAME OVER"
+subtitle = "OUT OF LIVES"
+music = hum
+items:
+    "TRY AGAIN" -> bridge
+
+@Menu/victory
+title = "VICTORY!"
+subtitle = "COURSE CLEARED"
+music = hum
+items:
+    "PLAY AGAIN" -> bridge
+
+@Scene/main
+start = title
+gameover = gameover
+victory = victory

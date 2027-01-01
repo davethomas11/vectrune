@@ -1,0 +1,77 @@
+#!RUNE
+# Plays the Rules Course from start to finish on each console. Every room change is a pass for
+# the feature that room needs; the small regions watch the HUD and the patrolling slime.
+# Run with: vectrune retro test tests/fixtures/retro/rules_course/rules_course.retro.test.rune --cdn
+
+@RetroTest/rules_course
+game = "rules_course.rune"
+targets = [nes, gb, gbc, sms, gg, pce, genesis, snes, gba, atari2600, web]
+timeout = 45
+
+@Step/title
+wait_frames = 120
+expect_screen = non_blank
+
+@Step/start
+press = [a]
+wait_frames = 100
+expect_screen_changed = true
+min_diff = 0.03
+screenshot = "01_bridge.png"
+
+# A new room or screen redraws at least 2% of the picture. The hero alone is under 0.6%.
+@Step/bridge_holds_and_door_opens
+hold = right:130
+wait_frames = 60
+expect_screen_changed = true
+min_diff = 0.012
+screenshot = "02_stomp.png"
+
+@Step/stomp_opens_next_room
+hold = left:240
+wait_frames = 60
+expect_screen_changed = true
+min_diff = 0.012
+screenshot = "03_score.png"
+
+@Step/slime_patrols
+# Nothing else can move this far down.
+wait_frames = 60
+region = [0, 62, 100, 100]
+expect_screen_changed = true
+min_diff = 0.0005
+
+@Step/coin_scores
+# Only the HUD is this high up.
+hold = right:45
+wait_frames = 20
+region = [0, 0, 100, 18]
+expect_screen_changed = true
+min_diff = 0.0005
+screenshot = "04_coin.png"
+
+@Step/last_door_wins
+hold = right:110
+wait_frames = 60
+expect_screen_changed = true
+min_diff = 0.012
+screenshot = "05_victory.png"
+
+@Step/play_again
+# Some consoles restart at once, others go through the title first. (Master System pads have no
+# Start button, so this uses A, which at worst makes the hero jump.)
+press = [a]
+wait_frames = 100
+screenshot = "06_again.png"
+
+@Step/play_again_2
+press = [a]
+wait_frames = 100
+screenshot = "07_again.png"
+
+@Step/two_spike_hits_end_the_game
+hold = left:200
+wait_frames = 60
+expect_screen_changed = true
+min_diff = 0.012
+screenshot = "08_game_over.png"
