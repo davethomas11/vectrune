@@ -740,3 +740,38 @@ fn retro_web_emu_status_and_install_web_gate() {
         "{inst_out}"
     );
 }
+
+#[test]
+fn test_retro_run_web_serves_the_rom() {
+    use std::io::{BufRead, BufReader, Read, Write};
+
+    let dir = tempdir().unwrap();
+    let rom = dir.path().join("game.a26");
+    fs::write(&rom, [0xEAu8; 4096]).unwrap();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_vectrune"))
+        .args(["retro", "run"])
+        .arg(&rom)
+        .args(["--web", "--cdn", "--port", "0"])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Lines end at EOF if the server dies, so this cannot hang on a crash.
+    let addr = BufReader::new(child.stdout.take().unwrap())
+        .lines()
+        .map_while(Result::ok)
+        .find_map(|l| Some(l.split("http://").nth(1)?.split('/').next()?.to_string()));
+    let fetch = |addr: &str, path: &str| -> std::io::Result<Vec<u8>> {
+        let mut conn = std::net::TcpStream::connect(addr)?;
+        write!(conn, "GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n")?;
+        let mut body = Vec::new();
+        conn.read_to_end(&mut body)?;
+        Ok(body)
+    };
+    let replies = addr.as_deref().map(|a| (fetch(a, "/"), fetch(a, "/game.a26")));
+    let _ = child.kill();
+    let _ = child.wait();
+
+    let (page, served) = replies.expect("the web emulator server did not start");
+    assert!(String::from_utf8_lossy(&page.unwrap()).contains("atari2600"));
+    assert!(served.unwrap().ends_with(&[0xEA; 4096]));
+}

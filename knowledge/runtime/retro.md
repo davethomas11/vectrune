@@ -42,6 +42,9 @@ vectrune retro run cavern_hop.nes --web --cdn       # instant via cdn.emulatorjs
 vectrune retro build examples/games/retro/cavern_hop/cavern_hop.rune --chipset nes -o web-emu
 ```
 
+The emulator page lists its keys under the game. **⚙ KEYS** rebinds them, and each console
+remembers its own set in the browser. Space is the main action button on every console.
+
 ## Toolchains & Emulators
 
 ```sh
@@ -112,7 +115,6 @@ with EmulatorJS WASM cores (`--cdn` or local `vectrune retro emulators install-w
 drives Playwright (`tools/retro_test_runner.py`) to verify visual output, screen diffs, Web Audio
 RMS/spectral activity, FPS, and PNG screenshots plus a JSON report (`report.json`).
 
-Source: `src/apps/retro/`, `src/cli/retro.rs`, `runtime/retro/`, `tools/retro_test_runner.py`, `tests/retro_cli.rs`.
 Screen changes are measured as the largest difference seen at any moment of the step, so a short jump is
 caught even on a slow emulator. Use `min_diff` (the fraction of pixels `expect_screen_changed` needs),
 `max_diff` (the most a step may change, for a control step without input), and `region = [left, top, right,
@@ -124,3 +126,4 @@ The run ends with a summary of every requested target as `PASSED`, `FAILED`, `BU
 Skipped and not-run targets are never counted as passing. They fail the run only with `--strict`, and
 `report.json` records them under `outcomes` with `complete = false`.
 
+Source: `src/apps/retro/`, `src/cli/retro.rs`, `runtime/retro/`, `tools/retro_test_runner.py`, `tests/retro_cli.rs`.

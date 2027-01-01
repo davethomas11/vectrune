@@ -1,0 +1,15 @@
+.head-right { display: flex; align-items: center; gap: 8px; }
+.era-btn, .kb-btn { font: inherit; font-size: 12px; font-weight: 700; color: #b7d2ff; background: #1a243b; border: 1px solid #2b3b5c; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.era-btn:hover, .kb-btn:hover { border-color: #73eff7; color: #fff; }
+#kb-list { width: 100%; max-width: 820px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 12px; color: #8ea0c4; }
+kbd { font: inherit; font-weight: 700; color: #edf2ff; background: #1a243b; border: 1px solid #2b3b5c; border-bottom-width: 3px; border-radius: 5px; padding: 1px 7px; margin-left: 4px; }
+.settings-backdrop { display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(4, 6, 12, 0.75); align-items: center; justify-content: center; padding: 16px; }
+.settings-backdrop.open { display: flex; }
+.settings-dialog { width: min(460px, 100%); max-height: 90vh; overflow: auto; background: #111827; border: 2px solid #2b3b5c; border-radius: 12px; padding: 16px; }
+.settings-head, .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-head { color: #73eff7; font-weight: 700; margin-bottom: 10px; }
+.settings-hint { font-size: 11px; color: #8ea0c4; margin: 0 0 8px; }
+.settings-row { font-size: 13px; padding: 6px 0; border-top: 1px solid #1f2a44; }
+.kb-btn { min-width: 150px; }
+.kb-btn.listening { color: #0b0e17; background: #73eff7; }
+.settings-foot { margin-top: 12px; text-align: right; }

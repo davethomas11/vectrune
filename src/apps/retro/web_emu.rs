@@ -69,6 +69,95 @@ pub fn emulatorjs_core(chipset: Chipset) -> &'static str {
     }
 }
 
+const CONTROLS_JS: &str = include_str!("../../../runtime/retro/web_emu/controls.js");
+const CONTROLS_CSS: &str = include_str!("../../../runtime/retro/web_emu/controls.css");
+
+/// The buttons a console's pad has, for the page's key settings: label, libretro joypad ids,
+/// and default keys. The main action button (jump, confirm) always gets Space.
+fn controls_json(chipset: Chipset) -> String {
+    const B: u8 = 0;
+    const Y: u8 = 1;
+    const SELECT: u8 = 2;
+    const START: u8 = 3;
+    const A: u8 = 8;
+    const X: u8 = 9;
+    const L: u8 = 10;
+    const R: u8 = 11;
+    type Button = (&'static str, u8, &'static [&'static str]);
+    const MAIN: &[&str] = &["Space", "KeyZ"];
+    const SECOND: &[&str] = &["KeyX"];
+    const THIRD: &[&str] = &["KeyC"];
+    const FOURTH: &[&str] = &["KeyV"];
+    const ENTER: &[&str] = &["Enter", "KeyM"];
+    const PAUSE: &[&str] = &["KeyP", "Tab"];
+    let buttons: &[Button] = match chipset {
+        // One button, so it answers to both of the usual action keys.
+        Chipset::Atari2600 => &[
+            ("FIRE BUTTON", B, &["Space", "KeyX"]),
+            ("RESET SWITCH", START, ENTER),
+            ("SELECT SWITCH", SELECT, PAUSE),
+        ],
+        Chipset::C64 | Chipset::ZxSpectrum | Chipset::Atari800 => {
+            &[("FIRE BUTTON", B, &["Space", "KeyX"]), ("START", START, ENTER), ("SELECT", SELECT, PAUSE)]
+        }
+        Chipset::Amiga => &[("FIRE BUTTON", B, MAIN), ("SECOND BUTTON", A, SECOND), ("START", START, ENTER)],
+        Chipset::Atari7800 => {
+            &[("BUTTON 1", B, MAIN), ("BUTTON 2", A, SECOND), ("PAUSE", START, ENTER), ("SELECT", SELECT, PAUSE)]
+        }
+        Chipset::Nes | Chipset::Gb | Chipset::Gbc => {
+            &[("A BUTTON", A, MAIN), ("B BUTTON", B, SECOND), ("START", START, ENTER), ("SELECT", SELECT, PAUSE)]
+        }
+        Chipset::Pce => {
+            &[("I BUTTON", A, MAIN), ("II BUTTON", B, SECOND), ("RUN", START, ENTER), ("SELECT", SELECT, PAUSE)]
+        }
+        Chipset::Sms => &[("BUTTON 1", B, MAIN), ("BUTTON 2", A, SECOND), ("PAUSE", START, ENTER)],
+        Chipset::Gg => &[("BUTTON 2", A, MAIN), ("BUTTON 1", B, SECOND), ("START", START, ENTER)],
+        Chipset::Genesis => {
+            &[("C BUTTON", A, MAIN), ("B BUTTON", B, SECOND), ("A BUTTON", Y, THIRD), ("START", START, ENTER)]
+        }
+        Chipset::Gba => &[
+            ("A BUTTON", A, MAIN),
+            ("B BUTTON", B, SECOND),
+            ("L BUTTON", L, &["KeyQ"]),
+            ("R BUTTON", R, &["KeyE"]),
+            ("START", START, ENTER),
+            ("SELECT", SELECT, PAUSE),
+        ],
+        Chipset::Snes => &[
+            ("A BUTTON", A, MAIN),
+            ("B BUTTON", B, SECOND),
+            ("X BUTTON", X, THIRD),
+            ("Y BUTTON", Y, FOURTH),
+            ("L BUTTON", L, &["KeyQ"]),
+            ("R BUTTON", R, &["KeyE"]),
+            ("START", START, ENTER),
+            ("SELECT", SELECT, PAUSE),
+        ],
+        Chipset::Neogeo => &[
+            ("A BUTTON", B, MAIN),
+            ("B BUTTON", A, SECOND),
+            ("C BUTTON", Y, THIRD),
+            ("D BUTTON", X, FOURTH),
+            ("START", START, ENTER),
+            ("INSERT COIN", SELECT, PAUSE),
+        ],
+    };
+    let dpad: [Button; 4] = [
+        ("MOVE UP", 4, &["ArrowUp", "KeyW"]),
+        ("MOVE DOWN", 5, &["ArrowDown", "KeyS"]),
+        ("MOVE LEFT", 6, &["ArrowLeft", "KeyA"]),
+        ("MOVE RIGHT", 7, &["ArrowRight", "KeyD"]),
+    ];
+    let actions: Vec<_> = dpad
+        .iter()
+        .chain(buttons)
+        .map(|(label, pad, keys)| {
+            serde_json::json!({ "id": format!("pad{pad}"), "label": label, "pad": [pad], "keys": keys })
+        })
+        .collect();
+    serde_json::json!({ "chipset": chipset.id(), "actions": actions }).to_string()
+}
+
 fn base64_encode(input: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
@@ -144,7 +233,7 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
   #emu-wrap {{ width: min(94vw, 820px); height: min(72vh, 615px); border: 2px solid #2b3b5c; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 18px 50px rgba(0,0,0,0.6); }}
   #game {{ width: 100%; height: 100%; }}
   footer {{ font-size: 12px; color: #8ea0c4; text-align: center; }}
-</style>
+{controls_css}</style>
 </head>
 <body>
 <header>
@@ -152,10 +241,28 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
     <span class="title">{safe_title}</span>
     <span class="badge">retro-web-emu ({chipset_upper})</span>
   </div>
-  <span class="badge">{source_badge}</span>
+  <div class="head-right">
+    <span class="badge">{source_badge}</span>
+    <button type="button" class="era-btn" id="btn-settings">⚙ KEYS</button>
+  </div>
 </header>
 <div id="emu-wrap"><div id="game"></div></div>
+<div id="kb-list" aria-label="Key bindings"></div>
 <footer>Running compiled binary ROM on libretro WASM core <b>{core}</b> ({chipset_name}).</footer>
+<div class="settings-backdrop" id="settings-modal" aria-hidden="true">
+  <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="settings-head">
+      <span id="settings-title">⚙ KEY BINDINGS</span>
+      <button type="button" class="era-btn" id="btn-settings-close">✕ CLOSE</button>
+    </div>
+    <p class="settings-hint">Click a button, then press the key you want. Esc cancels.</p>
+    <div id="settings-rows"></div>
+    <div class="settings-foot"><button type="button" class="era-btn" id="btn-reset-binds">↺ RESET DEFAULTS</button></div>
+  </div>
+</div>
+<script>
+const EMU_CONTROLS = {controls_json};
+{controls_js}</script>
 <script>
   window.EJS_player = "#game";
   window.EJS_core = "{core}";
@@ -178,6 +285,9 @@ window.EJS_gameUrl = URL.createObjectURL(new Blob([buf], {{ type: "application/o
         rom_ext = chipset.default_rom_extension(),
         data_path = data_path,
         rom_setup_js = rom_setup_js,
+        controls_css = CONTROLS_CSS,
+        controls_js = CONTROLS_JS,
+        controls_json = controls_json(chipset),
     )
 }
 
@@ -338,8 +448,7 @@ pub fn serve_web_emu(
     let rom_url = format!("/{rom_name}");
     let html = render_web_emu_html(&rom_name, chipset, &rom_url, None, data_path, is_local);
 
-    let rt = tokio::runtime::Runtime::new().context("starting web-emu HTTP runtime")?;
-    rt.block_on(async move {
+    let server = async move {
         use axum::{
             http::{header, HeaderValue},
             response::{Html, IntoResponse},
@@ -394,12 +503,25 @@ pub fn serve_web_emu(
         let listener = tokio::net::TcpListener::bind(&addr)
             .await
             .with_context(|| format!("binding http://{addr}"))?;
+        let addr = listener.local_addr().context("reading web-emu server address")?;
         println!(
             "Serving {} ({}) via retro-web-emu at http://{addr}/  (Ctrl-C to stop)",
             rom_path.display(),
             chipset.display_name()
         );
         axum::serve(listener, app).await.context("running web-emu server")
+    };
+    // The CLI already runs inside a Tokio runtime, and a runtime cannot block inside another,
+    // so the server gets a thread of its own.
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                tokio::runtime::Runtime::new()
+                    .context("starting web-emu HTTP runtime")?
+                    .block_on(server)
+            })
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     })
 }
 
@@ -432,5 +554,23 @@ mod tests {
         assert!(html.contains("retro-web-emu (NES)"));
         assert!(html.contains("atob(romB64)"));
         assert!(html.contains("loader.js"));
+    }
+
+    #[test]
+    fn every_console_page_has_key_settings() {
+        for chipset in Chipset::ALL {
+            let config: serde_json::Value = serde_json::from_str(&controls_json(chipset)).unwrap();
+            let actions = config["actions"].as_array().unwrap();
+            let keys: Vec<&str> = actions
+                .iter()
+                .flat_map(|a| a["keys"].as_array().unwrap())
+                .map(|k| k.as_str().unwrap())
+                .collect();
+            let unique: std::collections::BTreeSet<_> = keys.iter().collect();
+            assert_eq!(unique.len(), keys.len(), "{chipset:?} binds a key twice");
+            assert!(keys.contains(&"Space"), "{chipset:?} has no main action key");
+            let html = render_web_emu_html("Game", chipset, "/game", None, EMULATORJS_CDN_DATA, false);
+            assert!(html.contains("id=\"btn-settings\"") && html.contains("EMU_CONTROLS = {"));
+        }
     }
 }
