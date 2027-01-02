@@ -9,6 +9,7 @@ pub mod console_art;
 pub mod emulator;
 pub mod gbdk_codegen;
 pub mod genesis_codegen;
+pub mod look;
 pub mod nes_assets;
 pub mod nes_codegen;
 pub mod pce_codegen;
@@ -115,6 +116,8 @@ pub struct RetroProject {
     pub estimated_max_oam: usize,
     pub estimated_ram_bytes: usize,
     pub rpg: Option<rpg::RetroRpgData>,
+    /// How windows and text look on each console (`@Look`).
+    pub looks: look::Looks,
 }
 
 fn json_value(value: &Value) -> Json {
@@ -248,6 +251,9 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
 
     // Compile & validate palettes, sprites, animations (via `pixel::assets`) + `@Tile`.
     let assets = compile_and_validate_assets(doc, &strictest_budget)?;
+
+    let looks = look::Looks::read(doc)?;
+    looks.check(&supported, |sprite| assets.sprites.contains_key(sprite))?;
 
     // Collect `@Sound`, `@Music`, `@Hud` (and `@Hud/<name>/<chipset>` overrides).
     let mut sounds = BTreeSet::new();
@@ -664,6 +670,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         estimated_max_oam,
         estimated_ram_bytes,
         rpg,
+        looks,
     })
 }
 
