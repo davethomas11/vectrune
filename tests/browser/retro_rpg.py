@@ -263,6 +263,15 @@ def main():
         page.goto(page_file.as_uri())
         page.wait_for_function("document.documentElement.dataset.runeGameState === 'ready'")
         page.evaluate(SETUP)
+        # A tap that starts and ends between two frames still counts.
+        taps = page.evaluate("""() => {
+          const tap = type => window.dispatchEvent(new KeyboardEvent(type, { code: Object.keys(keyMap).find(c => keyMap[c] === "a") }));
+          tap("keydown"); tap("keyup");
+          const seen = [taps.a, state.keys.a];
+          taps = {};
+          return seen;
+        }""")
+        assert taps == [True, False], taps
 
         gear = page.evaluate(GEAR)
         assert gear["equipped"] == "flying_v", gear

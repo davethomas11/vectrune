@@ -272,6 +272,8 @@ function resolveColors() {
   };
 }
 
+// Buttons pushed since the last tick, so a quick tap counts even if the page was busy.
+let taps = {};
 const state = {
   // 0 = title, 1 = play, 2 = gameover, 3 = victory
   mode: RETRO_GAME.startIsMenu ? 0 : 1,
@@ -308,8 +310,13 @@ const state = {
   particles: [],
   popups: [],
   entities: [],
-  keys: { left: false, right: false, up: false, down: false, a: false, start: false, select: false },
-  prevKeys: {},
+  keys: new Proxy({}, {
+    set(held, key, down) {
+      if (down && !held[key]) taps[key] = true;
+      held[key] = down;
+      return true;
+    }
+  }),
 };
 
 function spawnBurst(x, y, color, count) {
@@ -1987,9 +1994,8 @@ function tileFlagsAt(px, py) {
 
 
 function tick() {
-  const pressed = {};
-  for (const k in state.keys) pressed[k] = state.keys[k] && !state.prevKeys[k];
-  state.prevKeys = { ...state.keys };
+  const pressed = taps;
+  taps = {};
 
   if (powerOffFlash > 0) powerOffFlash--;
   if (!consolePowerOn || !cartInserted || cartAnimating) return;

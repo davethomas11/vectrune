@@ -287,6 +287,7 @@ function resolveColors() {
     slots: [s0, s1, s2, s3]
   };
 }
+let taps = {};
 const state = {
   // 0 = title, 1 = play, 2 = gameover, 3 = victory
   mode: RETRO_GAME.startIsMenu ? 0 : 1,
@@ -323,8 +324,13 @@ const state = {
   particles: [],
   popups: [],
   entities: [],
-  keys: { left: false, right: false, up: false, down: false, a: false, start: false, select: false },
-  prevKeys: {}
+  keys: new Proxy({}, {
+    set(held, key, down) {
+      if (down && !held[key]) taps[key] = true;
+      held[key] = down;
+      return true;
+    }
+  })
 };
 function spawnBurst(x, y, color, count) {
   for (let i = 0; i < count; i++) {
@@ -1880,9 +1886,8 @@ function tileFlagsAt(px, py) {
   return room.coll[ty * rw + tx] || 0;
 }
 function tick() {
-  const pressed = {};
-  for (const k in state.keys) pressed[k] = state.keys[k] && !state.prevKeys[k];
-  state.prevKeys = { ...state.keys };
+  const pressed = taps;
+  taps = {};
   if (powerOffFlash > 0) powerOffFlash--;
   if (!consolePowerOn || !cartInserted || cartAnimating) return;
   if (cartGlitch) {
