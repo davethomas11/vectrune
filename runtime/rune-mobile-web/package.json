@@ -18,6 +18,8 @@
   },
   "devDependencies": { "@capacitor/cli": "8.6.0" },
   "overrides": {
-    "tar": "^8.0.2"
+    "minimatch": "^11.0.25",
+    "rimraf": "^6.1.7",
+    "tar": "^8.1.9"
   }
 }
