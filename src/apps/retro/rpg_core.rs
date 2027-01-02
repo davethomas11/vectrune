@@ -500,6 +500,8 @@ static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 /// - `RPG_LOAD_ROOM(room,px,py)` (pixels, or -1 for the room's own spawn), `RPG_REDRAW_ROOM()`,
 ///   `RPG_DRAW_ACTORS()`, `RPG_PLAYER_SY(y)` (room pixel row to screen pixel row)
 /// - `RPG_BTN_A`, `RPG_BTN_B`: button names as string literals, if the pad does not say A and B
+/// - `RPG_DIALOG_AT(n)` and `RPG_HOOK_AT(n)`: optional, for a backend that copies table rows in
+///   from elsewhere
 /// - `RPG_LINE(n)`: dialog line `n` in readable memory; only with [`emit_tables_far`]
 /// - `RPG_PICTURE(n,row)`: show entry `n` of [`picture::rom_list`] with its top at that row, until
 ///   the next `RPG_CLEAR()` or room; `RPG_PICTURE_STEP()`: called every frame to animate it

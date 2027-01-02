@@ -90,6 +90,38 @@ fn move_line_table(hdr: &mut String, far: &mut Vec<u8>) -> Result<()> {
     Ok(())
 }
 
+/// Move a table of plain numbers out of the 48 KB that stay mapped. Its rows are laid out like
+/// the C struct `row`, which the HAL copies them back into, and `<table>_FAR` says where.
+fn move_table(hdr: &mut String, far: &mut Vec<u8>, table: &str, row: &str) -> Result<()> {
+    let Some(at) = hdr.find(&format!("static const {row} {table}[")) else { return Ok(()) };
+    let end = at + hdr[at..].find("\n};").with_context(|| format!("{table} has no end"))? + 3;
+    let close = hdr.find(&format!("}} {row};")).with_context(|| format!("{row} is not declared"))?;
+    let open = hdr[..close].rfind('{').with_context(|| format!("{row} has no fields"))? + 1;
+    let wide = hdr[open..close].split(';').map(str::trim).filter(|f| !f.is_empty())
+        .map(|f| match f.split(' ').next() {
+            Some("uint8_t" | "int8_t") => Ok(false),
+            Some("uint16_t" | "int16_t") => Ok(true),
+            _ => bail!("{row}: {f} cannot move to far data"),
+        })
+        .collect::<Result<Vec<bool>>>()?;
+    let start = far.len();
+    for line in hdr[at..end].lines().skip(1).filter(|l| l.trim_start().starts_with('{')) {
+        let (_, rest) = line.split_once('{').unwrap_or_default();
+        let (cells, _) = rest.split_once('}').with_context(|| format!("{table} row: {line}"))?;
+        let cells = cells.split(',').map(|c| c.trim().parse::<i32>()).collect::<Result<Vec<_>, _>>()
+            .with_context(|| format!("{table} row: {line}"))?;
+        ensure!(cells.len() == wide.len(), "{table} row does not match {row}: {line}");
+        for (value, &wide) in cells.iter().zip(&wide) {
+            far.extend(&value.to_le_bytes()[..if wide { 2 } else { 1 }]);
+        }
+    }
+    let size: usize = wide.iter().map(|&w| 1 + w as usize).sum();
+    hdr.replace_range(at..end, &format!(
+        "#define {table}_FAR {start}u\n_Static_assert(sizeof({row}) == {size}, \"{row} and its far rows differ\");"
+    ));
+    Ok(())
+}
+
 /// Put the pictures in far data of their own: palettes, map, tiles, and moves of each.
 fn emit_pictures(hdr: &mut String, ir: &NesCompiledGame, far: &mut Vec<u8>) {
     let pictures = ir.rpg.as_ref().map(|r| picture::rom_pictures(r, Chipset::Pce)).unwrap_or_default();
@@ -322,6 +354,8 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
 
     crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Pce, &mut far, None, false);
     move_line_table(&mut hdr, &mut far)?;
+    move_table(&mut hdr, &mut far, "RPG_DIALOGS", "RpgDialogDef")?;
+    move_table(&mut hdr, &mut far, "RPG_HOOKS", "RpgHookDef")?;
     ensure!(far.len() <= 0xFFFF, "PC Engine dialog and art need {} bytes, and 65535 fit", far.len());
     emit_pictures(&mut hdr, &ir, &mut far);
     hdr.push_str("#endif /* VECTRUNE_PCE_GAME_DATA_H */\n");
@@ -739,6 +773,19 @@ static const char *rpg_line(uint16_t n) {{
     return rpg_line_buf;
 }}
 #define RPG_LINE(n) rpg_line(n)
+/* The story tables are far data too: one row at a time has a copy in RAM. */
+static RpgDialogDef rpg_dialog_row;
+static RpgHookDef rpg_hook_row;
+static const RpgDialogDef *rpg_dialog_at(uint16_t n) {{
+    pce_far_copy((uint8_t *)&rpg_dialog_row, (uint16_t)(RPG_DIALOGS_FAR + n * sizeof(RpgDialogDef)), sizeof(RpgDialogDef));
+    return &rpg_dialog_row;
+}}
+static const RpgHookDef *rpg_hook_at(uint8_t n) {{
+    pce_far_copy((uint8_t *)&rpg_hook_row, (uint16_t)(RPG_HOOKS_FAR + n * sizeof(RpgHookDef)), sizeof(RpgHookDef));
+    return &rpg_hook_row;
+}}
+#define RPG_DIALOG_AT(n) rpg_dialog_at((uint16_t)(n))
+#define RPG_HOOK_AT(n) rpg_hook_at(n)
 #define RPG_COLS 32
 #define RPG_ROWS 28
 #define RPG_TOP 1
@@ -1000,6 +1047,23 @@ pub fn build_pce_rom(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_moved_table_keeps_its_rows_and_its_place() {
+        let mut hdr = String::from(
+            "typedef struct { uint16_t line; uint8_t n; int16_t set; } Row;\nstatic const Row ROWS[2] = {\n    { 258, 3, -1 }, /* first, {odd} */\n    { 0, 255, 7 }\n};\nint after;\n",
+        );
+        let mut far = vec![9, 9];
+        move_table(&mut hdr, &mut far, "ROWS", "Row").unwrap();
+        assert_eq!(far, [9, 9, 2, 1, 3, 255, 255, 0, 0, 255, 7, 0]);
+        assert!(hdr.contains("#define ROWS_FAR 2u\n_Static_assert(sizeof(Row) == 5,"));
+        assert!(!hdr.contains("ROWS[2]") && hdr.contains("int after;"));
+
+        // Text has an address, so a table with names must stay where it is.
+        let mut named = String::from("typedef struct { const char *name; } Row;\nstatic const Row ROWS[1] = {\n    { \"A\" }\n};\n");
+        assert!(move_table(&mut named, &mut far, "ROWS", "Row").is_err());
+    }
+
 
     #[test]
     fn pce_vce_color_encodes_grb333() {

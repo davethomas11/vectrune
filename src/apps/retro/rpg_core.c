@@ -52,6 +52,11 @@
 #define RPG_PICTURE_STEP()
 #endif
 /* What the pad calls the two action buttons. */
+/* One dialog, and what one actor does. A backend may hand out a copy that the next call replaces. */
+#ifndef RPG_DIALOG_AT
+#define RPG_DIALOG_AT(n) (&RPG_DIALOGS[n])
+#define RPG_HOOK_AT(n) (&RPG_HOOKS[n])
+#endif
 #ifndef RPG_BTN_A
 #define RPG_BTN_A "A"
 #define RPG_BTN_B "B"
@@ -305,7 +310,7 @@ static void rpg_refresh_actors(void) {
         const RpgHookDef *h;
         if (entities[i].def == RPG_NONE) continue;
         if (RETRO_ACTOR_DEFS[entities[i].def].behavior == BEHAV_TOPDOWN_PLAYER) { rpg_player = i; continue; }
-        h = &RPG_HOOKS[entities[i].def];
+        h = RPG_HOOK_AT(entities[i].def);
         entities[i].active = ((h->hide >= 0 && rpg_flag(h->hide)) || (h->req >= 0 && !rpg_flag(h->req))) ? 0 : 1;
     }
 }
@@ -404,7 +409,7 @@ static void rpg_place_box(void) {
     if (RPG_PLAYER_SY(entities[rpg_player].y) + 16 > ((int16_t)rpg_box_row << 3)) rpg_box_row = RPG_TOP + 1;
 }
 RPG_FAR static void rpg_show_line(void) {
-    const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
+    const RpgDialogDef *d = RPG_DIALOG_AT(rpg_dlg);
     uint8_t last = (rpg_dlg_line + 1 >= d->n) ? 1 : 0;
     rpg_box(RPG_LINE(d->line + rpg_dlg_line), (last && d->inn > 0) ? " " RPG_BTN_A ":REST " RPG_BTN_B ":NO " : " " RPG_BTN_A " ");
 }
@@ -422,12 +427,12 @@ RPG_FAR static void rpg_show_scene(uint8_t pic) {
     RPG_PRINT((uint8_t)((RPG_COLS - n) >> 1), (uint8_t)(row + ((RPG_ROWS - RPG_BOX_ROWS - row) >> 1)), t);
 }
 static void rpg_open_dialog(int16_t id) {
-    const RpgDialogDef *d = &RPG_DIALOGS[id];
+    const RpgDialogDef *d = RPG_DIALOG_AT(id);
     /* An alternate can have its own alternate, so a character can step through a story. */
     while (d->alt >= 0 && ((d->set >= 0 && rpg_flag(d->set)) || (d->req >= 0 && !rpg_flag(d->req))
         || (d->until >= 0 && rpg_flag(d->until)) || (d->until2 >= 0 && rpg_flag(d->until2)))) {
         id = d->alt;
-        d = &RPG_DIALOGS[id];
+        d = RPG_DIALOG_AT(id);
     }
     rpg_dlg = id;
     rpg_dlg_line = 0;
@@ -535,7 +540,7 @@ RPG_FAR static void rpg_continue_story(void) {
         return;
     }
     rpg_after = 0;
-    d = &RPG_DIALOGS[rpg_dlg];
+    d = RPG_DIALOG_AT(rpg_dlg);
     if (d->disk >= 0 && !rpg_flag(RPG_DISKS[d->disk].flag)) {
         /* Safe here: the disk is in the bag already, so it can be played from the menu too. */
         if (d->enc < 0 && !d->win) rpg_checkpoint();
@@ -553,7 +558,7 @@ RPG_FAR static void rpg_continue_story(void) {
 }
 static void rpg_notices(void) {
     if (rpg_note_n == 0) { rpg_continue_story(); return; }
-    if (rpg_after && RPG_DIALOGS[rpg_dlg].art != RPG_NONE) RPG_REDRAW_ROOM();
+    if (rpg_after && RPG_DIALOG_AT(rpg_dlg)->art != RPG_NONE) RPG_REDRAW_ROOM();
     rpg_mode = RPG_NOTICE;
     rpg_note_i = 0;
     rpg_place_box();
@@ -596,7 +601,7 @@ RPG_FAR static void rpg_adv_frame(uint16_t pressed) {
     rpg_adv_show();
 }
 RPG_FAR static void rpg_finish_dialog(uint8_t yes) {
-    const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
+    const RpgDialogDef *d = RPG_DIALOG_AT(rpg_dlg);
     if (rpg_story) {
         --rpg_story;
         if (rpg_story) rpg_open_dialog((int16_t)(rpg_dlg + 1));
@@ -650,7 +655,7 @@ RPG_FAR static uint8_t rpg_look_around(uint8_t pi, uint16_t pad, uint16_t presse
         if (dx > 18 || dx < -18) continue;
         dy = (int16_t)(e->y - py);
         if (dy > 18 || dy < -18) continue;
-        h = &RPG_HOOKS[e->def];
+        h = RPG_HOOK_AT(e->def);
         d = (int16_t)(dx * dx + dy * dy);
         if (h->room >= 0) {
             if (d < 64) on_warp = 1;
@@ -1468,7 +1473,7 @@ static uint8_t rpg_frame(uint16_t pressed) {
     if (rpg_mode == RPG_EXPLORE) return 0;
     RPG_PICTURE_STEP();
     if (rpg_mode == RPG_DIALOG) {
-        const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
+        const RpgDialogDef *d = RPG_DIALOG_AT(rpg_dlg);
         uint8_t last = (rpg_dlg_line + 1 >= d->n) ? 1 : 0;
         if (pressed & (RPG_A | RPG_START)) {
             if (last) rpg_finish_dialog(1);
