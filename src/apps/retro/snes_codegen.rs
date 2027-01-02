@@ -600,7 +600,7 @@ static void draw_title_screen(void) {{
 #if RETRO_HAS_RPG
     title_cursor = rpg_load();
     draw_title_cursor();
-    retro_snes_print(12, 19, "LOAD");
+    retro_snes_print(12, 19, RPG_TITLE_LOAD("LOAD"));
 #else
     retro_snes_print(10, 17, ">");
 #endif
@@ -796,6 +796,7 @@ static void draw_actors(void) {{
 #define RPG_PLAYER_SY(y) ((s16)((y) + (((s16)room_off_y - (s16)cam_y) << 3)))
 #define RPG_WIN() load_end_screen(3)
 #define RPG_LOSE() load_end_screen(2)
+#define RPG_TITLE() do {{ game_mode = 0; draw_title_screen(); }} while (0)
 #endif
 {rpg_core}
 static void step_gameplay(u16 pad, u16 pressed) {{
@@ -891,7 +892,7 @@ int main(void) {{
             }}
             if (title_cursor == 1 && (pressed & (RETRO_BTN_START | RETRO_BTN_A))) {{
                 retro_snes_beep();
-                rpg_resume();
+                if (rpg_resume()) game_mode = 2;
             }} else
 #endif
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{

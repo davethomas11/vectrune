@@ -6,7 +6,7 @@
 //! gear, and shops. A backend supplies drawing and input through the `RPG_*` macros listed at
 //! [`core_c`].
 
-use crate::apps::retro::nes_assets::NesCompiledGame;
+use crate::apps::retro::nes_assets::{NesCompiledGame, BEHAV_TOPDOWN_PLAYER};
 use crate::apps::retro::picture;
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::rpg::{emit_words, RpgSkill};
@@ -262,21 +262,39 @@ fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<
     }
     out.push_str("    { \"\", 4, 0, 0, 0, { 0, 0, 0, 0, 0 }, 0, 255 }\n};\n");
 
-    let _ = writeln!(out, "typedef struct {{ const char *name; int16_t hp; uint8_t atk; uint8_t def; uint8_t spd; uint16_t xp; uint16_t jp; uint16_t gold; uint8_t tile; uint8_t is16; uint8_t pal; uint8_t skills[{SKILL_SLOTS}]; uint8_t guard_item; int16_t guard_flag; const char *hint; const char *brk; }} RpgFoeDef;");
+    let mut lines: Vec<String> = Vec::new();
+    let add_lines = |lines: &mut Vec<String>, said: &[String]| {
+        for l in said {
+            match page {
+                Some((cols, rows)) => lines.extend(pages(&text(l), cols, rows)),
+                None => lines.push(text(l)),
+            }
+        }
+    };
+    // What a friend says in battle has three rows over the backdrop.
+    let battle_cols = picture::screen(chipset, true).0 - 2;
+    let mut shout = |said: &Option<String>| -> String {
+        let at = lines.len();
+        lines.extend(pages(&text(said.as_deref().unwrap_or("")), battle_cols, 3));
+        format!("{at}, {}", lines.len() - at)
+    };
+
+    let _ = writeln!(out, "typedef struct {{ const char *name; int16_t hp; uint8_t atk; uint8_t def; uint8_t spd; uint16_t xp; uint16_t jp; uint16_t gold; uint8_t tile; uint8_t is16; uint8_t pal; uint8_t skills[{SKILL_SLOTS}]; uint8_t guard_item; int16_t guard_flag; const char *hint; const char *brk; uint16_t help; uint8_t help_n; uint16_t lack; uint8_t lack_n; }} RpgFoeDef;");
     let _ = writeln!(out, "static const RpgFoeDef RPG_FOES[{}] = {{", rpg.enemies.len() + 1);
     for e in rpg.enemies.values() {
         let (tile, is16, pal) = sprite(&e.sprite);
         let guard_item = e.guard_item.as_deref().and_then(|g| item_ix.get(g)).copied().unwrap_or(NONE_U8);
         let _ = writeln!(
             out,
-            "    {{ \"{}\", {}, {}, {}, {}, {}, {}, {}, {tile}, {is16}, {pal}, {{ {} }}, {guard_item}, {}, \"{}\", \"{}\" }},",
+            "    {{ \"{}\", {}, {}, {}, {}, {}, {}, {}, {tile}, {is16}, {pal}, {{ {} }}, {guard_item}, {}, \"{}\", \"{}\", {}, {} }},",
             text(&e.name), e.hp.clamp(1, 30000), e.atk.clamp(0, 255), e.def.clamp(0, 255), e.spd.clamp(0, 255),
             e.xp.clamp(0, 9999), e.jp.clamp(0, 250), e.gold.clamp(0, 9999), skill_list(&e.skills), flag(&e.guard_flag),
             text(e.guard_hint.as_deref().unwrap_or("ITS GUARD SHRUGS OFF HITS!")),
             text(e.guard_break.as_deref().unwrap_or("THE GUARD IS DOWN!")),
+            shout(&e.guard_help), shout(&e.guard_help_without),
         );
     }
-    let _ = writeln!(out, "    {{ \"\", 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, {{ {} }}, 255, -1, \"\", \"\" }}\n}};", skill_list(&[]));
+    let _ = writeln!(out, "    {{ \"\", 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, {{ {} }}, 255, -1, \"\", \"\", 0, 0, 0, 0 }}\n}};", skill_list(&[]));
 
     let _ = writeln!(out, "typedef struct {{ uint8_t n; uint8_t foes[{FOE_SLOTS}]; int8_t music; uint8_t flee; int16_t dialog; int16_t flag; int16_t item; int16_t job; }} RpgEncDef;");
     let _ = writeln!(out, "static const RpgEncDef RPG_ENCS[{}] = {{", rpg.encounters.len() + 1);
@@ -321,14 +339,9 @@ fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<
         pictures.len(), picture::screen(chipset, true).1, picture::screen(chipset, false).1
     );
 
-    let mut lines: Vec<String> = Vec::new();
-    let add_lines = |lines: &mut Vec<String>, said: &[String]| {
-        for l in said {
-            match page {
-                Some((cols, rows)) => lines.extend(pages(&text(l), cols, rows)),
-                None => lines.push(text(l)),
-            }
-        }
+    let cuts = picture::told(rpg);
+    let scene = |id: &Option<String>| {
+        id.as_ref().and_then(|id| cuts.iter().position(|c| c.id == *id)).unwrap_or(NONE_U8)
     };
     let mut dialogs = String::new();
     for d in rpg.dialogs.values() {
@@ -339,36 +352,70 @@ fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<
         }
         let _ = writeln!(
             dialogs,
-            "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
             lines.len() - start, d.heal_party as u8, d.victory as u8, d.give_gold.clamp(0, 30000), d.inn_cost.clamp(0, 30000),
             find(&party_ix, &d.recruit), find(&job_ix, &d.unlock_job), find(&item_ix, &d.give_item), find(&enc_ix, &d.start_battle),
             flag(&d.set_flag), flag(&d.requires_flag), find(&dlg_ix, &d.alt_dialog), find(&room_ix, &d.goto_room),
             find(&shop_ix, &d.open_shop), find(&disk_ix, &d.play_adventure),
             flag(&d.until_flags.first().cloned()), flag(&d.until_flags.get(1).cloned()),
-            d.art.as_deref().map_or(NONE_U8, |id| art(id, false)), d.id
+            d.art.as_deref().map_or(NONE_U8, |id| art(id, false)), scene(&d.play_cutscene), d.id
         );
     }
-    // The opening goes after them, a dialog for each panel.
-    let opening = picture::opening(rpg);
-    let panels = opening.map_or(&[][..], |c| &c.panels);
-    for p in panels {
-        let start = lines.len();
-        add_lines(&mut lines, &p.lines);
-        if lines.len() == start {
-            lines.push("...".to_string());
+    // The cut scenes go after them, a dialog for each panel.
+    let roll_ix = index(rpg.credits.keys().map(String::as_str));
+    let mut first = rpg.dialogs.len();
+    out.push_str("typedef struct { uint16_t first; uint8_t n; int8_t music; uint8_t room; uint8_t credits; } RpgCutDef;\n");
+    let _ = writeln!(out, "#define RPG_HAS_OPENING {}", picture::opening(rpg).is_some() as u8);
+    let _ = writeln!(out, "static const RpgCutDef RPG_CUTS[{}] = {{", cuts.len() + 1);
+    for c in &cuts {
+        for p in &c.panels {
+            let start = lines.len();
+            add_lines(&mut lines, &p.lines);
+            if lines.len() == start {
+                lines.push("...".to_string());
+            }
+            let _ = writeln!(
+                dialogs,
+                "    {{ {start}, {}, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, {}, 255 }}, /* {} */",
+                lines.len() - start, art(&p.art, false), c.id
+            );
         }
         let _ = writeln!(
-            dialogs,
-            "    {{ {start}, {}, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, {} }}, /* opening */",
-            lines.len() - start, art(&p.art, false)
+            out,
+            "    {{ {first}, {}, {}, {}, {} }}, /* {} */",
+            c.panels.len(), find(&music_ix, &c.music), room_ix.get(c.next.as_str()).copied().unwrap_or(0),
+            roll_ix.get(c.next.as_str()).copied().unwrap_or(NONE_U8), c.id
         );
+        first += c.panels.len();
     }
+    out.push_str("    { 0, 0, -1, 0, 255 }\n};\n");
+
+    // Credits: lines in a row, and what stands next to each.
+    let mut roll_art = String::new();
+    let mut roll_at = 0;
+    out.push_str("typedef struct { uint16_t line; uint8_t at; uint8_t n; int8_t music; } RpgCreditsDef;\n");
+    let _ = writeln!(out, "static const RpgCreditsDef RPG_CREDITS[{}] = {{", rpg.credits.len() + 1);
+    for c in rpg.credits.values() {
+        let _ = writeln!(out, "    {{ {}, {roll_at}, {}, {} }}, /* {} */", lines.len(), c.lines.len(), find(&music_ix, &c.music), c.id);
+        for (who, l) in &c.lines {
+            lines.push(text(l));
+            let (tile, is16, pal) = who.as_deref().map_or((0, 0, 0), sprite);
+            let _ = writeln!(roll_art, "    {{ {}, {tile}, {is16}, {pal} }},", who.is_some() as u8);
+            roll_at += 1;
+        }
+    }
+    out.push_str("    { 0, 0, 0, -1 }\n};\ntypedef struct { uint8_t on; uint8_t tile; uint8_t is16; uint8_t pal; } RpgRollDef;\n");
+    let _ = writeln!(out, "static const RpgRollDef RPG_ROLL_ART[{}] = {{\n{roll_art}    {{ 0, 0, 0, 0 }}\n}};", roll_at + 1);
+
+    // A finished game turns the title's second choice into a new game+, if the menu has one.
+    let plus = game.menus.iter().flat_map(|m| &m.items).find(|(_, target)| target == "new_game_plus");
+    let p = &rpg.new_game_plus;
     let _ = writeln!(
         out,
-        "#define RPG_STORY_N {}\n#define RPG_STORY_FIRST {}\n#define RPG_STORY_ROOM {}\n#define RPG_STORY_MUSIC {}",
-        panels.len(), rpg.dialogs.len(),
-        opening.and_then(|c| room_ix.get(c.next_room.as_str()).copied()).unwrap_or(0),
-        opening.map_or(-1, |c| find(&music_ix, &c.music))
+        "#define RPG_START_ROOM {}\n#define RPG_HAS_PLUS {}\n#define RPG_TITLE_LOAD(label) (rpg_finished() ? \"{}\" : label)\n\
+         #define RPG_PLUS_HP {}\n#define RPG_PLUS_HP_LV {}\n#define RPG_PLUS_ATK_LV {}\n#define RPG_PLUS_DEF_LV {}\n#define RPG_PLUS_XP {}",
+        game.menus.first().map_or(0, |m| m.target_room), plus.is_some() as u8, plus.map_or(String::new(), |(label, _)| text(label)),
+        p.enemy_hp, p.hp_per_level, p.atk_per_level, p.def_per_level, p.xp
     );
     let _ = write!(out, "static const uint16_t RPG_BANNERS[{}] = {{", pictures.len() + 1);
     for (id, _) in &pictures {
@@ -431,12 +478,12 @@ fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<
         out.push_str("};\n#define RPG_LINE(n) RPG_LINES[n]\n");
     }
     out.push_str(
-        "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; int16_t until; int16_t until2; uint8_t art; } RpgDialogDef;\n",
+        "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; int16_t until; int16_t until2; uint8_t art; uint8_t scene; } RpgDialogDef;\n",
     );
     let _ = writeln!(
         out,
-        "static const RpgDialogDef RPG_DIALOGS[{}] = {{\n{dialogs}    {{ 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 255 }}\n}};",
-        rpg.dialogs.len() + panels.len() + 1
+        "static const RpgDialogDef RPG_DIALOGS[{}] = {{\n{dialogs}    {{ 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 255, 255 }}\n}};",
+        rpg.dialogs.len() + cuts.iter().map(|c| c.panels.len()).sum::<usize>() + 1
     );
 
     out.push_str("typedef struct { int16_t dialog; int16_t enc; int16_t hide; int16_t req; int16_t room; int16_t wx; int16_t wy; } RpgHookDef;\n");
@@ -458,13 +505,14 @@ fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<
     out.push_str("    { -1, -1, -1, -1, -1, -1, -1 }\n};\n");
 
     // Danger per walked frame, x100, matching the web preview's step budget.
+    let pace = game.actors.iter().find(|a| a.behavior == BEHAV_TOPDOWN_PLAYER).map_or(2, |a| a.speed.max(1)) as f32;
     out.push_str("typedef struct { int16_t enc; uint16_t step; uint8_t bg; } RpgRoomDef;\n");
     let _ = writeln!(out, "static const RpgRoomDef RPG_ROOMS[{}] = {{", game.rooms.len() + 1);
     for r in &game.rooms {
         let meta = rpg.room_meta.get(&r.name);
         let enc = meta.map_or(-1, |m| find(&enc_ix, &m.encounter));
         let rate = meta.map_or(0, |m| m.encounter_rate);
-        let step = if enc < 0 || rate == 0 { 0 } else { (62.0 * (rate as f32 / 22.0).clamp(0.45, 1.6)) as u32 };
+        let step = if enc < 0 || rate == 0 { 0 } else { (31.0 * pace * (rate as f32 / 22.0).clamp(0.45, 1.6)) as u32 };
         let _ = writeln!(out, "    {{ {enc}, {step}, {} }},",
             meta.and_then(|m| m.battle_bg.as_deref()).map_or(NONE_U8, |id| art(id, true)));
     }
@@ -477,6 +525,8 @@ pub const DECLS_C: &str = r#"
 #if RETRO_HAS_RPG
 static void rpg_new_game(void);
 static void rpg_begin(uint8_t room);
+static void rpg_tell_opening(void);
+static uint8_t rpg_finished(void);
 static uint8_t rpg_continue(void);
 static uint8_t rpg_resume(void);
 static void rpg_save(void);
@@ -505,7 +555,7 @@ static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 /// - `RPG_LINE(n)`: dialog line `n` in readable memory; only with [`emit_tables_far`]
 /// - `RPG_PICTURE(n,row)`: show entry `n` of [`picture::rom_list`] with its top at that row, until
 ///   the next `RPG_CLEAR()` or room; `RPG_PICTURE_STEP()`: called every frame to animate it
-/// - `RPG_WIN()`, `RPG_LOSE()`: end screens
+/// - `RPG_WIN()`, `RPG_LOSE()`: end screens; `RPG_TITLE()`: back to the title
 /// - `RPG_STORE(at,src,n)`, `RPG_FETCH(at,dst,n)`: battery memory, on cartridges that have it
 /// - `RPG_UP`, `RPG_DOWN`, `RPG_LEFT`, `RPG_RIGHT`, `RPG_A`, `RPG_B`, `RPG_START`: pad bits
 pub fn core_c() -> &'static str {

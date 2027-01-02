@@ -639,6 +639,9 @@ static void draw_hud(void) {{
 #endif
 }}
 
+#ifndef RPG_TITLE_LOAD
+#define RPG_TITLE_LOAD(label) (label)
+#endif
 static void draw_title(void) {{
     clear_screen();
     retro_pce_hide_sprites();
@@ -650,7 +653,7 @@ static void draw_title(void) {{
     retro_pce_text(10, 18, title_cursor == 0 ? "> " : "  ");
     retro_pce_text(12, 18, RETRO_MENU_ITEM_0);
     retro_pce_text(10, 20, title_cursor == 1 ? "> " : "  ");
-    retro_pce_text(12, 20, RETRO_MENU_ITEM_1);
+    retro_pce_text(12, 20, RPG_TITLE_LOAD(RETRO_MENU_ITEM_1));
     retro_pce_text(6, 23, "D-PAD MOVE  I ACTION");
     draw_hline(25, '=');
 }}
@@ -819,6 +822,7 @@ static const RpgHookDef *rpg_hook_at(uint8_t n) {{
 #define RPG_PLAYER_SY(y) ((int16_t)((y) - ((int16_t)cam_y << 3) + ((int16_t)pad_y << 3)))
 #define RPG_WIN() load_victory()
 #define RPG_LOSE() load_gameover()
+#define RPG_TITLE() load_menu()
 #endif
 {rpg_core}
 
@@ -935,7 +939,7 @@ int main(void) {{
                 retro_pce_beep();
 #if RETRO_HAS_RPG
                 if (title_cursor == 1) {{
-                    rpg_resume();
+                    screen_mode = rpg_resume() ? 1 : 0;
                     retro_pce_wait_vblank();
                     continue;
                 }}

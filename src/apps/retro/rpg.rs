@@ -143,6 +143,10 @@ pub struct RpgEnemy {
     pub guard_hint: Option<String>,
     /// Battle log line shown when the guard breaks.
     pub guard_break: Option<String>,
+    /// What a friend shouts when the party has the trick but has not used it yet.
+    pub guard_help: Option<String>,
+    /// What a friend says when the party still has to find the trick.
+    pub guard_help_without: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -177,6 +181,7 @@ pub struct RpgDialog {
     pub alt_dialog: Option<String>,
     pub goto_room: Option<String>,
     pub play_adventure: Option<String>,
+    pub play_cutscene: Option<String>,
     pub victory: bool,
 }
 
@@ -268,8 +273,31 @@ pub struct RpgCutscenePanel {
 pub struct RpgCutscene {
     pub id: String,
     pub music: Option<String>,
-    pub next_room: String,
+    /// The `@Room` or `@Credits` that comes after the last panel.
+    pub next: String,
     pub panels: Vec<RpgCutscenePanel>,
+}
+
+/// A credit roll. The game is finished when it ends: back to the title, with `new_game_plus` open.
+#[derive(Debug, Clone)]
+pub struct RpgCredits {
+    pub id: String,
+    pub music: Option<String>,
+    /// `text`, or `sprite | text`. An empty line is a gap.
+    pub lines: Vec<(Option<String>, String)>,
+}
+
+/// How much tougher enemies get in `new_game_plus`, where the squad keeps its levels and gear.
+#[derive(Debug, Clone)]
+pub struct RpgNewGamePlus {
+    /// Percent of an enemy's normal health.
+    pub enemy_hp: i32,
+    /// Added for every level the squad's leader had at the end of the last game.
+    pub hp_per_level: i32,
+    pub atk_per_level: i32,
+    pub def_per_level: i32,
+    /// Percent of the normal experience.
+    pub xp: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -309,6 +337,8 @@ pub struct RetroRpgData {
     pub encounters: BTreeMap<String, RpgEncounter>,
     pub dialogs: BTreeMap<String, RpgDialog>,
     pub cutscenes: BTreeMap<String, RpgCutscene>,
+    pub credits: BTreeMap<String, RpgCredits>,
+    pub new_game_plus: RpgNewGamePlus,
     pub adventures: BTreeMap<String, RpgTextAdventure>,
     pub pictures: Pictures,
     pub actor_hooks: BTreeMap<String, RpgActorHook>,
@@ -714,11 +744,13 @@ pub fn parse_and_validate_rpg(
         let guard_flag = sec_str(section, "guard_flag").map(str::to_string);
         let guard_hint = sec_str(section, "guard_hint").map(str::to_string);
         let guard_break = sec_str(section, "guard_break").map(str::to_string);
+        let guard_help = sec_str(section, "guard_help").map(str::to_string);
+        let guard_help_without = sec_str(section, "guard_help_without").map(str::to_string);
         ensure!(
             guard_item.is_some()
                 || guard_flag.is_some()
-                || (guard_hint.is_none() && guard_break.is_none()),
-            "@Enemy/{id}: guard_hint and guard_break need a guard_item or guard_flag"
+                || [&guard_hint, &guard_break, &guard_help, &guard_help_without].iter().all(|l| l.is_none()),
+            "@Enemy/{id}: guard_hint, guard_break and guard_help need a guard_item or guard_flag"
         );
         enemies.insert(
             id.clone(),
@@ -739,6 +771,8 @@ pub fn parse_and_validate_rpg(
                 guard_flag,
                 guard_hint,
                 guard_break,
+                guard_help,
+                guard_help_without,
             },
         );
     }
@@ -881,6 +915,7 @@ pub fn parse_and_validate_rpg(
             ensure!(rooms.contains_key(r), "@Dialog/{id}: unknown goto @Room/{r}");
         }
         let play_adventure = sec_str(section, "play_adventure").map(str::to_string);
+        let play_cutscene = sec_str(section, "play_cutscene").map(str::to_string);
         let victory = sec_bool(section, "victory", false);
         let steps = next_steps(section, &id)?;
         let dialog = RpgDialog {
@@ -901,6 +936,7 @@ pub fn parse_and_validate_rpg(
                 alt_dialog,
                 goto_room,
                 play_adventure,
+                play_cutscene,
                 victory,
         };
         if steps.is_empty() {
@@ -1030,7 +1066,56 @@ pub fn parse_and_validate_rpg(
         );
     }
 
-    // 11. @Cutscene/<id> (Ninja Gaiden-style cinema scenes)
+    // 11. @Credits/<id>: the roll after an ending
+    let mut credits = BTreeMap::new();
+    for section in &doc.sections {
+        if section.path.first().map(String::as_str) != Some("Credits") {
+            continue;
+        }
+        ensure!(section.path.len() == 2, "Expected @Credits/<id>");
+        let id = section.path[1].clone();
+        let roll_music = sec_str(section, "music").map(str::to_string);
+        if let Some(ref m) = roll_music {
+            ensure!(music.contains(m), "@Credits/{id}: unknown @Music/{m}");
+        }
+        let mut lines = Vec::new();
+        for v in section.series.get("lines").into_iter().flatten() {
+            let raw = json_value(v);
+            let raw = raw.as_str().unwrap_or_default();
+            lines.push(match raw.split_once('|') {
+                Some((sprite, text)) => {
+                    let sprite = sprite.trim();
+                    ensure!(assets.sprites.contains_key(sprite), "@Credits/{id}: unknown @Sprite/{sprite}");
+                    (Some(sprite.to_string()), text.trim().to_string())
+                }
+                None => (None, raw.trim().to_string()),
+            });
+        }
+        ensure!(!lines.is_empty(), "@Credits/{id}: missing lines:");
+        credits.insert(id.clone(), RpgCredits { id, music: roll_music, lines });
+    }
+
+    // @NewGamePlus: what the title item `"NEW GAME+" -> new_game_plus` changes
+    let plus = doc.sections.iter().find(|s| s.path.len() == 1 && s.path[0] == "NewGamePlus");
+    let plus_num = |key: &str, default: i32| plus.map_or(Ok(default), |s| sec_i32(s, key, default)).map(|v| v.max(0));
+    let new_game_plus = RpgNewGamePlus {
+        enemy_hp: plus_num("enemy_hp", 130)?,
+        hp_per_level: plus_num("hp_per_level", 8)?,
+        atk_per_level: plus_num("atk_per_level", 1)?,
+        def_per_level: plus_num("def_per_level", 1)?,
+        xp: plus_num("xp", 200)?,
+    };
+    // Larger ones overflow the 16-bit sums of the small consoles.
+    ensure!(
+        (1..=300).contains(&new_game_plus.enemy_hp) && new_game_plus.xp <= 300,
+        "@NewGamePlus: enemy_hp and xp are percents, up to 300"
+    );
+    ensure!(
+        new_game_plus.hp_per_level <= 100 && new_game_plus.atk_per_level <= 20 && new_game_plus.def_per_level <= 20,
+        "@NewGamePlus: hp_per_level goes up to 100, atk_per_level and def_per_level up to 20"
+    );
+
+    // @Cutscene/<id> (Ninja Gaiden-style cinema scenes)
     let mut cutscenes = BTreeMap::new();
     for section in &doc.sections {
         if section.path.first().map(String::as_str) != Some("Cutscene") {
@@ -1038,12 +1123,12 @@ pub fn parse_and_validate_rpg(
         }
         ensure!(section.path.len() == 2, "Expected @Cutscene/<id>");
         let id = section.path[1].clone();
-        let next_room = sec_str(section, "next")
-            .with_context(|| format!("@Cutscene/{id}: missing next = <room>"))?
+        let next = sec_str(section, "next")
+            .with_context(|| format!("@Cutscene/{id}: missing next = <room or credits>"))?
             .to_string();
         ensure!(
-            rooms.contains_key(&next_room),
-            "@Cutscene/{id}: unknown next @Room/{next_room}"
+            rooms.contains_key(&next) || credits.contains_key(&next),
+            "@Cutscene/{id}: next = {next} is not a @Room or @Credits"
         );
         let cs_music = sec_str(section, "music").map(str::to_string);
         if let Some(ref m) = cs_music {
@@ -1076,7 +1161,7 @@ pub fn parse_and_validate_rpg(
             RpgCutscene {
                 id,
                 music: cs_music,
-                next_room,
+                next,
                 panels,
             },
         );
@@ -1180,6 +1265,9 @@ pub fn parse_and_validate_rpg(
                 "@Dialog/{did}: unknown play_adventure @TextAdventure/{adv}"
             );
         }
+        if let Some(ref cs) = dlg.play_cutscene {
+            ensure!(cutscenes.contains_key(cs), "@Dialog/{did}: unknown play_cutscene @Cutscene/{cs}");
+        }
     }
 
     // 13. @Picture/<id>: battle backdrops and cut-scene art
@@ -1208,6 +1296,8 @@ pub fn parse_and_validate_rpg(
         encounters,
         dialogs,
         cutscenes,
+        credits,
+        new_game_plus,
         adventures,
         pictures,
         actor_hooks,
@@ -1361,6 +1451,8 @@ pub fn rpg_to_json(
                     "guardFlag": e.guard_flag,
                     "guardHint": e.guard_hint,
                     "guardBreak": e.guard_break,
+                    "guardHelp": e.guard_help,
+                    "guardHelpWithout": e.guard_help_without,
                 }),
             )
         })
@@ -1410,6 +1502,7 @@ pub fn rpg_to_json(
                     "altDialog": d.alt_dialog,
                     "gotoRoom": d.goto_room.as_ref().and_then(|r| room_indices.get(r).copied()),
                     "playAdventure": d.play_adventure,
+                    "playCutscene": d.play_cutscene,
                     "victory": d.victory,
                 }),
             )
@@ -1466,10 +1559,28 @@ pub fn rpg_to_json(
                 json!({
                     "id": cs.id,
                     "music": cs.music.as_ref().and_then(|m| music_indices.get(m).copied()).unwrap_or(-1),
-                    "nextRoom": room_indices.get(&cs.next_room).copied().unwrap_or(0),
+                    "nextRoom": room_indices.get(&cs.next),
+                    "nextCredits": rpg.credits.contains_key(&cs.next).then_some(&cs.next),
                     "panels": panels,
                 }),
             )
+        })
+        .collect();
+
+    let credits_json: BTreeMap<String, Json> = rpg
+        .credits
+        .iter()
+        .map(|(k, c)| {
+            let lines: Vec<Json> = c
+                .lines
+                .iter()
+                .map(|(sprite, text)| {
+                    let (tile, pal) = sprite.as_ref().and_then(|s| sprite_tiles.get(s)).copied().unwrap_or((0, 0));
+                    json!({ "text": text, "spriteName": sprite, "spriteTile": tile, "palSlot": pal })
+                })
+                .collect();
+            let music = c.music.as_ref().and_then(|m| music_indices.get(m).copied()).unwrap_or(-1);
+            (k.clone(), json!({ "music": music, "lines": lines }))
         })
         .collect();
 
@@ -1521,6 +1632,14 @@ pub fn rpg_to_json(
         "encounters": encounters_json,
         "dialogs": dialogs_json,
         "cutscenes": cutscenes_json,
+        "credits": credits_json,
+        "newGamePlus": {
+            "enemyHp": rpg.new_game_plus.enemy_hp,
+            "hpPerLevel": rpg.new_game_plus.hp_per_level,
+            "atkPerLevel": rpg.new_game_plus.atk_per_level,
+            "defPerLevel": rpg.new_game_plus.def_per_level,
+            "xp": rpg.new_game_plus.xp,
+        },
         "adventures": adventures_json,
         "actorHooks": hooks_json,
         "roomMeta": room_meta_json,

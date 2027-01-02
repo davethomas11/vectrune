@@ -1896,6 +1896,10 @@ function tileFlagsAt(px, py) {
   if (tx < 0 || tx >= rw || ty < 0 || ty >= rh) return COLL_SOLID;
   return room.coll[ty * rw + tx] || 0;
 }
+function titleMenuItems() {
+  if (typeof rpgTitleItems === "function") return rpgTitleItems();
+  return RETRO_GAME.menu && Array.isArray(RETRO_GAME.menu.items) ? RETRO_GAME.menu.items : [];
+}
 function tick() {
   const pressed = taps;
   taps = {};
@@ -1909,7 +1913,8 @@ function tick() {
     state.frame++;
     stepMusic();
     const isCrtIntro = state.mode === 0 && RETRO_GAME.menu && RETRO_GAME.menu.intro === "crt_slam";
-    const menuItems = state.mode === 0 && RETRO_GAME.menu && Array.isArray(RETRO_GAME.menu.items) && RETRO_GAME.menu.items.length ? RETRO_GAME.menu.items : null;
+    const titleItems = state.mode === 0 ? titleMenuItems() : [];
+    const menuItems = titleItems.length ? titleItems : null;
     if (isCrtIntro) {
       state.titleTick++;
       if (state.titleTick === 46) {
@@ -1958,10 +1963,12 @@ function tick() {
       state.paused = false;
       state.score = 0;
       state.hp = RETRO_GAME.actors[0] && RETRO_GAME.actors[0].hp || 3;
-      if (rpg.active) rpgInit();
-      if (rpg.active && picked && RETRO_GAME.rpg.cutscenes && RETRO_GAME.rpg.cutscenes[picked.target]) {
+      const plus = !!picked && picked.target === "new_game_plus";
+      if (rpg.active && !(plus && rpgStartPlus())) rpgInit();
+      const opening = plus ? RETRO_GAME.menu.items[0].target : picked && picked.target;
+      if (rpg.active && RETRO_GAME.rpg.cutscenes && RETRO_GAME.rpg.cutscenes[opening]) {
         state.mode = 1;
-        rpgStartCutscene(picked.target);
+        rpgStartCutscene(opening);
         return;
       }
       loadRoom(0);
@@ -2451,7 +2458,8 @@ function render() {
         const sprY = Math.floor(vh * 0.54);
         if (RETRO_GAME.actors[0]) drawActorSprite(RETRO_GAME.actors[0], cx - (compactTitle ? 44 : 62), sprY, cols.sprSlots && cols.sprSlots[RETRO_GAME.actors[0].palSlot & 3] || cols.p0);
         if (RETRO_GAME.actors[2]) drawActorSprite(RETRO_GAME.actors[2], cx + (compactTitle ? 36 : 54), sprY, cols.sprSlots && cols.sprSlots[RETRO_GAME.actors[2].palSlot & 3] || cols.p1);
-        const items = Array.isArray(scr.items) && scr.items.length ? scr.items : [{ label: "START", target: "start" }];
+        const titleItems = titleMenuItems();
+        const items = titleItems.length ? titleItems : [{ label: "START", target: "start" }];
         const hasSave = typeof rpgHasSave === "function" && rpgHasSave();
         const boxW = compactTitle ? 96 : 122;
         const boxH = items.length * (compactTitle ? 12 : 14) + 10;
@@ -2507,6 +2515,11 @@ function render() {
   }
   if (rpg.active && rpg.mode === "cutscene" && rpg.cutscene) {
     rpgRenderCutscene(cols, vw, vh);
+    drawDisplayOverlay(vw, vh);
+    return;
+  }
+  if (rpg.active && rpg.mode === "credits" && rpg.credits) {
+    rpgRenderCredits(cols, vw, vh);
     drawDisplayOverlay(vw, vh);
     return;
   }

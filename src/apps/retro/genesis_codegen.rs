@@ -544,7 +544,7 @@ static void draw_title(void) {{
 #if RETRO_HAS_RPG
     title_cursor = rpg_load();
     draw_title_cursor();
-    retro_gen_print(16, 19, "LOAD");
+    retro_gen_print(16, 19, RPG_TITLE_LOAD("LOAD"));
 #else
     retro_gen_print(14, 17, ">");
 #endif
@@ -683,6 +683,7 @@ static void rpg_print(u16 col, u16 row, const char *txt) {{
 #define RPG_PLAYER_SY(y) ((s16)((y) - ((s16)cam_y << 3) + ((s16)pad_y << 3)))
 #define RPG_WIN() load_end_screen(3)
 #define RPG_LOSE() load_end_screen(2)
+#define RPG_TITLE() draw_title()
 #endif
 {rpg_core}
 
@@ -759,7 +760,7 @@ int main(bool hard) {{
             }}
             if (title_cursor == 1 && (pressed & (RETRO_BTN_START | RETRO_BTN_A))) {{
                 retro_gen_beep();
-                rpg_resume();
+                if (rpg_resume()) screen_mode = 1;
             }} else
 #endif
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{

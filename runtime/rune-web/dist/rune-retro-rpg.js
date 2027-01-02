@@ -22,6 +22,9 @@ const rpg = {
   shop: null,
   cutscene: null,
   adventure: null,
+  credits: null,
+  plusLevel: 0,
+  // in a new game+, the level the party's leader started it with
   qol: { xpBoost: 1, skipBattles: false }
 };
 function rpgPlayBeep(freq, dur, wave, vol) {
@@ -156,6 +159,8 @@ function rpgInit() {
   rpg.shop = null;
   rpg.cutscene = null;
   rpg.adventure = null;
+  rpg.credits = null;
+  rpg.plusLevel = 0;
   rpg.qol = { xpBoost: 1, skipBattles: false };
   rpg.jobs = RETRO_GAME.rpg.jobs.map((j) => ({ ...j }));
   rpg.items = RETRO_GAME.rpg.items.map((it) => ({ ...it }));
@@ -233,6 +238,7 @@ function rpgWarpTo(roomIdx, wx, wy) {
 }
 const rpgSaveKey = "vectrune_retro_save_" + RETRO_GAME.name;
 const RPG_SLOTS = ["1", "2", "3", "auto"];
+const rpgPlusKey = rpgSaveKey + "_plus";
 function rpgSlotKey(slotId) {
   return !slotId || slotId === "auto" ? rpgSaveKey : rpgSaveKey + "_slot_" + slotId;
 }
@@ -266,41 +272,105 @@ function rpgSave(silent, slotId) {
   const targetSlot = slotId || "auto";
   if (targetSlot === "auto" && rpg.qol && rpg.qol.autoSave === false) return false;
   try {
-    const player = state.entities.find((e) => e.active && RETRO_GAME.actors[e.def].behavior === BEHAV_TOPDOWN);
-    const r = activeRoom(state.roomIdx);
-    const meta = r && RETRO_GAME.rpg.roomMeta && RETRO_GAME.rpg.roomMeta[r.name] || null;
-    const roomLabel = meta && meta.label ? meta.label.replace(/\s*\([^)]*\)/g, "").trim() : r ? r.name.toUpperCase() : "WORLD";
-    const payload = {
-      roomIdx: state.roomIdx,
-      roomLabel,
-      savedAt: Date.now(),
-      px: player ? Math.floor(player.x) : null,
-      py: player ? Math.floor(player.y) : null,
-      gold: rpg.gold,
-      flags: rpg.flags,
-      qol: rpg.qol || { xpBoost: 1, skipBattles: false, autoSave: true },
-      jobs: rpg.jobs.map((j) => ({ id: j.id, unlocked: !!j.unlocked })),
-      items: rpg.items.map((it) => ({ id: it.id, qty: it.qty || 0 })),
-      party: rpg.party.map((m) => ({
-        id: m.id,
-        job: m.job,
-        subJob: m.subJob,
-        recruited: !!m.recruited,
-        level: m.level,
-        xp: m.xp,
-        nextXp: m.nextXp,
-        hp: m.hp,
-        mp: m.mp,
-        jobJp: m.jobJp || {},
-        gear: m.gear || { weapon: null, armor: null, accessory: null }
-      }))
-    };
-    localStorage.setItem(rpgSlotKey(targetSlot), JSON.stringify(payload));
+    localStorage.setItem(rpgSlotKey(targetSlot), JSON.stringify(rpgSaveData()));
     if (!silent) rpgToast(targetSlot === "auto" ? "AUTO-SAVED!" : "SAVED TO SLOT " + targetSlot + "!");
     return true;
   } catch (_) {
     return false;
   }
+}
+function rpgSaveData() {
+  const player = state.entities.find((e) => e.active && RETRO_GAME.actors[e.def].behavior === BEHAV_TOPDOWN);
+  const r = activeRoom(state.roomIdx);
+  const meta = r && RETRO_GAME.rpg.roomMeta && RETRO_GAME.rpg.roomMeta[r.name] || null;
+  const roomLabel = meta && meta.label ? meta.label.replace(/\s*\([^)]*\)/g, "").trim() : r ? r.name.toUpperCase() : "WORLD";
+  return {
+    roomIdx: state.roomIdx,
+    plusLevel: rpg.plusLevel,
+    roomLabel,
+    savedAt: Date.now(),
+    px: player ? Math.floor(player.x) : null,
+    py: player ? Math.floor(player.y) : null,
+    gold: rpg.gold,
+    flags: rpg.flags,
+    qol: rpg.qol || { xpBoost: 1, skipBattles: false, autoSave: true },
+    jobs: rpg.jobs.map((j) => ({ id: j.id, unlocked: !!j.unlocked })),
+    items: rpg.items.map((it) => ({ id: it.id, qty: it.qty || 0 })),
+    party: rpg.party.map((m) => ({
+      id: m.id,
+      job: m.job,
+      subJob: m.subJob,
+      recruited: !!m.recruited,
+      level: m.level,
+      xp: m.xp,
+      nextXp: m.nextXp,
+      hp: m.hp,
+      mp: m.mp,
+      jobJp: m.jobJp || {},
+      gear: m.gear || { weapon: null, armor: null, accessory: null }
+    }))
+  };
+}
+function rpgFinishGame() {
+  try {
+    localStorage.setItem(rpgPlusKey, JSON.stringify(rpgSaveData()));
+  } catch (_) {
+  }
+  rpg.credits = null;
+  rpg.mode = "explore";
+  state.mode = 0;
+  state.titleTick = 0;
+  state.titleCursor = Math.max(0, rpgTitleItems().findIndex((it) => it.target === "new_game_plus"));
+  selectMusic(RETRO_GAME.menu.music);
+}
+function rpgCanPlus() {
+  try {
+    return !!localStorage.getItem(rpgPlusKey);
+  } catch (_) {
+    return false;
+  }
+}
+function rpgTitleItems() {
+  const items = RETRO_GAME.menu && Array.isArray(RETRO_GAME.menu.items) ? RETRO_GAME.menu.items : [];
+  return items.filter((it) => it.target !== "new_game_plus" || rpgCanPlus());
+}
+function rpgStartPlus() {
+  try {
+    const data = JSON.parse(localStorage.getItem(rpgPlusKey));
+    rpgInit();
+    rpg.gold = Number(data.gold) || 0;
+    for (const sj of data.jobs || []) {
+      const j = rpgGetJob(sj.id);
+      if (j && sj.unlocked) j.unlocked = true;
+    }
+    for (const si of data.items || []) {
+      const it = rpgGetItem(si.id);
+      if (it && it.kind !== "key") it.qty = Number(si.qty) || 0;
+    }
+    for (const sp of data.party || []) {
+      const m = rpg.party.find((x) => x.id === sp.id);
+      if (!m) continue;
+      Object.assign(m, { job: sp.job || m.job, subJob: sp.subJob || null, level: sp.level || 1, xp: sp.xp || 0, nextXp: sp.nextXp || 30, jobJp: sp.jobJp || {} });
+      m.gear = sp.gear || m.gear;
+      const st = rpgEffStats(m);
+      m.hp = st.maxHp;
+      m.mp = st.maxMp;
+    }
+    rpg.plusLevel = rpg.party[0].level;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function rpgEnemyStats(tpl) {
+  const lv = rpg.plusLevel, p = RETRO_GAME.rpg.newGamePlus;
+  if (!lv) return { hp: tpl.hp, atk: tpl.atk, def: tpl.def, xp: tpl.xp };
+  return {
+    hp: Math.floor(tpl.hp * p.enemyHp / 100) + lv * p.hpPerLevel,
+    atk: tpl.atk + lv * p.atkPerLevel,
+    def: tpl.def + lv * p.defPerLevel,
+    xp: Math.floor(tpl.xp * p.xp / 100)
+  };
 }
 function rpgLoad(slotId) {
   if (!rpg.active) return false;
@@ -323,6 +393,7 @@ function rpgLoad(slotId) {
     rpgInit();
     rpg.gold = Number(data.gold) || 0;
     rpg.flags = data.flags || {};
+    rpg.plusLevel = Number(data.plusLevel) || 0;
     if (data.qol) {
       rpg.qol = {
         xpBoost: [1, 2, 4].includes(Number(data.qol.xpBoost)) ? Number(data.qol.xpBoost) : 1,
@@ -455,6 +526,7 @@ function rpgFinishDialog(innConfirm) {
   }
   rpgRefreshRoomActors();
   rpgSave(true);
+  if (d.playCutscene && rpgStartCutscene(d.playCutscene)) return;
   if (d.victory) {
     state.mode = 3;
     selectMusic(RETRO_GAME.victory.music);
@@ -487,7 +559,7 @@ function rpgStartBattle(encId) {
   const enc = RETRO_GAME.rpg.encounters[encId];
   if (!enc) return;
   const enemies = enc.enemies.map((eid, idx) => {
-    const tpl = RETRO_GAME.rpg.enemies[eid];
+    const tpl = RETRO_GAME.rpg.enemies[eid], st = rpgEnemyStats(tpl);
     return {
       id: eid,
       uid: idx,
@@ -495,12 +567,12 @@ function rpgStartBattle(encId) {
       spriteName: tpl.spriteName,
       spriteTile: tpl.spriteTile,
       palSlot: tpl.palSlot,
-      hp: tpl.hp,
-      maxHp: tpl.hp,
-      atk: tpl.atk,
-      def: tpl.def,
+      hp: st.hp,
+      maxHp: st.hp,
+      atk: st.atk,
+      def: st.def,
       spd: tpl.spd,
-      xp: tpl.xp,
+      xp: st.xp,
       jp: tpl.jp,
       gold: tpl.gold,
       skills: tpl.skills || [],
@@ -513,6 +585,9 @@ function rpgStartBattle(encId) {
       guardFlag: tpl.guardFlag,
       guardHint: tpl.guardHint,
       guardBreak: tpl.guardBreak,
+      guardHelp: tpl.guardHelp,
+      guardHelpWithout: tpl.guardHelpWithout,
+      guardHits: 0,
       guarded: !!(tpl.guardItem || tpl.guardFlag) && !(tpl.guardFlag && rpg.flags[tpl.guardFlag])
     };
   });
@@ -548,6 +623,8 @@ function rpgStartBattle(encId) {
     log: enemies.length === 1 ? enemies[0].name + " BLOCKS THE WAY!" : rpgWords("battle_start"),
     logTimer: 90,
     popups: [],
+    speech: null,
+    // what a friend is saying; the fight waits
     rewards: null
   };
   for (const e of enemies) {
@@ -613,7 +690,11 @@ function rpgBreakGuard(e) {
 }
 function rpgGuardedDamage(e, dmg) {
   if (!e.guarded) return dmg;
-  rpg.battle.guardClue = e;
+  const b = rpg.battle;
+  b.guardClue = e;
+  const ready = !e.guardItem || (rpgGetItem(e.guardItem) || {}).qty > 0;
+  const help = e.guardItem && ready ? e.guardHelp : e.guardHelpWithout;
+  if (help && e.guardHits++ % 4 === 0) b.speech = { text: help, charIdx: 0, wait: 24 };
   return 1;
 }
 function rpgBattleItems() {
@@ -968,6 +1049,10 @@ function rpgFinishCutscene() {
   const cs = rpg.cutscene ? rpg.cutscene.data : null;
   rpg.cutscene = null;
   rpg.mode = "explore";
+  if (cs && cs.nextCredits) {
+    rpgStartCredits(cs.nextCredits);
+    return;
+  }
   const targetIdx = cs ? cs.nextRoom || 0 : 0;
   loadRoom(targetIdx);
   rpgRefreshRoomActors();
@@ -977,6 +1062,12 @@ function rpgFinishCutscene() {
     state.bannerText = m0.label;
     state.bannerTimer = 110;
   }
+}
+function rpgStartCredits(id) {
+  const data = RETRO_GAME.rpg.credits[id];
+  rpg.mode = "credits";
+  rpg.credits = { data, y: 0 };
+  if (data.music >= 0) selectMusic(data.music);
 }
 function rpgTick(pressed) {
   state.frame++;
@@ -1121,6 +1212,12 @@ function rpgTick(pressed) {
         rpgFinishCutscene();
       }
     }
+    return;
+  }
+  if (rpg.mode === "credits" && rpg.credits) {
+    const cr = rpg.credits, { end } = rpgCreditsLayout();
+    cr.y += state.keys.a ? 2 : 0.4;
+    if (pressed.start || cr.y > end) rpgFinishGame();
     return;
   }
   if (rpg.mode === "dialog" && rpg.dialog) {
@@ -1570,6 +1667,21 @@ function rpgTick(pressed) {
       }
       return;
     }
+    if (b.speech) {
+      const s = b.speech;
+      if (s.wait > 0) {
+        s.wait--;
+        return;
+      }
+      if (s.charIdx < s.text.length) {
+        s.charIdx += 2;
+        if (pressed.a || pressed.start) s.charIdx = s.text.length;
+      } else if (pressed.a || pressed.b || pressed.start) {
+        b.speech = null;
+        rpgPlayBeep(660, 0.04, "square", 0.05);
+      }
+      return;
+    }
     const waitPaused = !!(b.activeAlly && b.subMenu !== "main");
     if (!waitPaused) {
       for (const a of b.allies) {
@@ -1815,7 +1927,7 @@ function rpgTick(pressed) {
       const f = tileFlagsAt(player.x + 4, player.y + 4);
       const isHotTile = (f & COLL_ENCOUNTER) !== 0;
       const rateScale = Math.max(0.45, Math.min(1.6, meta.encounterRate / 22));
-      rpg.stepAccum += (isHotTile ? 1.55 : 0.62) * rateScale;
+      rpg.stepAccum += (isHotTile ? 0.775 : 0.31) * pdef.speed * rateScale;
       const target = rpg.nextEncSteps || 210;
       if (rpg.stepAccum >= target) {
         rpg.stepAccum = 0;
@@ -2066,6 +2178,30 @@ function rpgDrawBattleBackdrop(id, vw, boxY) {
   ctx.fillRect(0, 0, vw, boxY);
   if (img) ctx.drawImage(img, 0, boxY - img.naturalHeight);
 }
+function rpgDrawBattleSpeech(speech, cols, vw, y, compact) {
+  const [, name, text] = speech.text.match(/^([^:]*): (.*)$/) || [null, "", speech.text];
+  const who = rpg.party.find((m) => m.name === name);
+  const face = who ? compact ? 18 : 28 : 0, left = 10 + (face ? face + 5 : 0);
+  const size = compact ? 6 : 8, lh = compact ? 8 : 11;
+  ctx.font = size + "px monospace";
+  const lines = rpgWrapText(text, Math.floor((vw - left - 12) / ctx.measureText("M").width));
+  const h = Math.max(lines.length * lh + 8, face + 8);
+  rpgDrawBox(3, y, vw - 6, h, "#ffcd75");
+  if (who) rpgDrawPortrait(who, 8, y + 4, face, cols);
+  ctx.font = size + "px monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#edf2ff";
+  let shown = Math.max(0, speech.charIdx - (name ? name.length + 2 : 0));
+  lines.forEach((ln, i) => {
+    ctx.fillText(ln.slice(0, Math.max(0, shown)), left, y + lh + i * lh);
+    shown -= ln.length + 1;
+  });
+  if (speech.charIdx >= speech.text.length && state.frame & 16) {
+    ctx.fillStyle = "#ffcd75";
+    ctx.textAlign = "right";
+    ctx.fillText("v", vw - 8, y + h - 4);
+  }
+}
 function rpgRenderBattle(cols, vw, vh) {
   const b = rpg.battle;
   const compact = vw < 210;
@@ -2177,6 +2313,7 @@ function rpgRenderBattle(cols, vw, vh) {
     ctx.textAlign = "center";
     ctx.fillText(clue.slice(0, maxLog + 4), vw / 2, logH + (compact ? 13 : 14));
   }
+  if (b.speech && b.speech.wait <= 0) rpgDrawBattleSpeech(b.speech, cols, vw, logH + 4, compact);
   ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
   ctx.textAlign = "center";
   for (const p of b.popups) {
@@ -2696,6 +2833,43 @@ function rpgDrawCinemaArt(id, artY, artH, vw, t, compact) {
     ctx.fillRect(0, artY + artH - shut, vw, shut + 1);
   }
   ctx.restore();
+}
+function rpgCreditsLayout() {
+  const vh = activeChipset.height, step = vh <= 165 ? 12 : 15;
+  let y = 0;
+  const rows = rpg.credits.data.lines.map((ln) => {
+    const box = ln.spriteName ? rpgBattleSpriteBox(ln.spriteName, false, false, true) : null;
+    y += box ? Math.max(step, box.h + 2) : step;
+    return { y, box };
+  });
+  return { rows, end: y + vh + 12 };
+}
+function rpgRenderCredits(cols, vw, vh) {
+  const cr = rpg.credits, { rows } = rpgCreditsLayout();
+  const compact = vw < 210, rich = !!activeChipset.is16Bit, cx = Math.floor(vw / 2);
+  ctx.fillStyle = "#06040f";
+  ctx.fillRect(0, 0, vw, vh);
+  for (let i = 0; i < 46; i++) {
+    const depth = 1 + i % 3, x = (i * 73 + 11) % vw, y = ((i * 47 - cr.y * depth * 0.16) % vh + vh) % vh;
+    ctx.fillStyle = ((state.frame >> 4) + i) % 9 === 0 ? "#ffffff" : ["#3a2a68", "#6a4aa8", "#4ef2ff"][depth - 1];
+    ctx.fillRect(x, Math.floor(y), rich && depth === 3 ? 2 : 1, 1);
+  }
+  ctx.textAlign = "center";
+  cr.data.lines.forEach((ln, i) => {
+    const y = Math.round(vh + rows[i].y - cr.y);
+    if (y < -30 || y > vh + 30 || !ln.text) return;
+    const heading = i > 0 && !cr.data.lines[i - 1].text && i + 1 < cr.data.lines.length && !!cr.data.lines[i + 1].text;
+    ctx.font = (heading ? "bold " : "") + (compact ? 7 : 9) + "px monospace";
+    const w = ctx.measureText(ln.text).width;
+    let x = cx;
+    if (ln.spriteName) {
+      const box = rows[i].box, s = box.scale;
+      x = cx + 11;
+      rpgDrawScaledSprite(ln.spriteName, ln.spriteTile, ln.palSlot, Math.floor(x - w / 2 - box.w - 6), y - Math.ceil(box.h * 0.7), s, cols, (state.frame & 32) !== 0, true, true);
+    }
+    ctx.fillStyle = heading ? "#ffcd75" : "#edf2ff";
+    ctx.fillText(ln.text, x, y);
+  });
 }
 function rpgRenderAdventure(cols, vw, vh) {
   const av = rpg.adventure;

@@ -224,7 +224,8 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
         if let Some(def) = line.strip_prefix("static const ").filter(|d| d.contains('=')) {
             let decl = def.split('=').next().unwrap_or(def).trim();
             part = match decl.split('[').next().and_then(|d| d.split_whitespace().last()).unwrap_or("") {
-                "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RPG_BANNERS" => 1,
+                "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RPG_BANNERS"
+                | "RPG_CUTS" | "RPG_CREDITS" | "RPG_ROLL_ART" => 1,
                 "RPG_ENCS" | "RPG_FOES" => 2,
                 "RPG_SHOPS" => 3,
                 _ => 0,
@@ -427,6 +428,7 @@ void draw_actors(void);
 #endif
 #define RPG_WIN() rpgb_end(1)
 #define RPG_LOSE() rpgb_end(0)
+#define RPG_TITLE() rpgb_end(2)
 "#;
 
 /// Emit a complete GBDK-2020 C project (`retro_hal_gb.c`, `game_data.h`, `main.c`)
@@ -1392,6 +1394,9 @@ RETRO_SHARED void load_room(uint8_t room_id, int16_t at_x, int16_t at_y);
 #define RETRO_START_TEXT "PRESS START"
 #endif
 
+#ifndef RPG_TITLE_LOAD
+#define RPG_TITLE_LOAD(label) (label)
+#endif
 static void draw_title_stage(uint8_t st) {{
     uint8_t cx = (uint8_t)(RETRO_SCR_W << 2);
     uint8_t uy = (uint8_t)((RETRO_SCR_H - 18u) >> 1);
@@ -1417,7 +1422,7 @@ static void draw_title_stage(uint8_t st) {{
                 retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 12), (title_cursor == 0) ? ">" : " ");
                 retro_gb_print_text((uint8_t)(ux + 7), (uint8_t)(uy + 12), RETRO_MENU_ITEM_0);
                 retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 13), (title_cursor == 1) ? ">" : " ");
-                retro_gb_print_text((uint8_t)(ux + 7), (uint8_t)(uy + 13), RETRO_MENU_ITEM_1);
+                retro_gb_print_text((uint8_t)(ux + 7), (uint8_t)(uy + 13), RPG_TITLE_LOAD(RETRO_MENU_ITEM_1));
             }} else {{
                 print_centered((uint8_t)(uy + 12), "> " RETRO_START_TEXT);
             }}
@@ -1529,6 +1534,7 @@ void rpgb_battery(uint8_t *cart, uint8_t *ram, uint16_t n, uint8_t store) {{
 }}
 void rpgb_end(uint8_t won) {{
     pic_off();
+    if (won == 2) {{ load_menu(); return; }}
     if (won) load_end_screen(3, "VICTORY!"); else load_end_screen(2, "GAME OVER");
 }}
 #endif
@@ -1753,7 +1759,7 @@ void main(void) {{
                     paused = 0; score = 0; player_hp = 0;
 #if RETRO_HAS_RPG
                     player_hp = 9;
-                    if (title_cursor == 1) {{ if (!rpg_resume()) retro_gb_sfx(2); }}
+                    if (title_cursor == 1) {{ if (rpg_resume()) screen_mode = 1; else retro_gb_sfx(2); }}
                     else {{ screen_mode = 1; rpg_begin(RETRO_MENU_TARGET_ROOM); }}
 #else
                     load_room(RETRO_MENU_TARGET_ROOM, -1, -1);

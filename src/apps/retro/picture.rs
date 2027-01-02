@@ -1014,11 +1014,23 @@ pub fn opening(rpg: &RetroRpgData) -> Option<&RpgCutscene> {
     rpg.cutscenes.get("opening").or_else(|| rpg.cutscenes.values().next())
 }
 
+/// The cut scenes a console tells: the opening first, then those a `@Dialog` plays.
+pub fn told(rpg: &RetroRpgData) -> Vec<&RpgCutscene> {
+    let mut list: Vec<&RpgCutscene> = opening(rpg).into_iter().collect();
+    for c in rpg.dialogs.values().filter_map(|d| rpg.cutscenes.get(d.play_cutscene.as_ref()?)) {
+        if !list.iter().any(|t| t.id == c.id) {
+            list.push(c);
+        }
+    }
+    list
+}
+
 /// The pictures a ROM needs, by number: battle backdrops (true), then cut scenes.
 pub fn rom_list(rpg: &RetroRpgData) -> Vec<(String, bool)> {
     let mut list: Vec<(String, bool)> = Vec::new();
     let backdrops = rpg.room_meta.values().filter_map(|m| m.battle_bg.as_deref()).map(|id| (id, true));
-    let panels = opening(rpg).into_iter().flat_map(|c| &c.panels).map(|p| p.art.as_str());
+    let told = told(rpg);
+    let panels = told.iter().flat_map(|c| &c.panels).map(|p| p.art.as_str());
     let scenes = panels.chain(rpg.dialogs.values().filter_map(|d| d.art.as_deref())).map(|id| (id, false));
     for (id, backdrop) in backdrops.chain(scenes) {
         if rpg.pictures.all.contains_key(id) && !list.iter().any(|(p, b)| p == id && *b == backdrop) {

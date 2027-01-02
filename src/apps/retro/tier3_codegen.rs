@@ -699,7 +699,7 @@ static void draw_title_screen(void) {{
 #if RETRO_HAS_RPG
     title_cursor = rpg_load();
     draw_title_cursor();
-    print_at(12, 14, "LOAD");
+    print_at(12, 14, RPG_TITLE_LOAD("LOAD"));
 #else
     print_at(10, 12, ">");
 #endif
@@ -873,6 +873,7 @@ static void draw_actors(void) {{
 #define RPG_PLAYER_SY(y) ((int16_t)((y) + (((int16_t)room_off_y - cam_y) << 3)))
 #define RPG_WIN() load_end_screen(3)
 #define RPG_LOSE() load_end_screen(2)
+#define RPG_TITLE() do {{ game_mode = 0; draw_title_screen(); }} while (0)
 #endif
 {rpg_core}
 
@@ -953,7 +954,7 @@ int main(void) {{
         if (game_mode == 0) {{
 #if RETRO_HAS_RPG
             if (pressed & (KEY_UP | KEY_DOWN)) {{ title_cursor ^= 1; draw_title_cursor(); }}
-            if (title_cursor == 1 && (pressed & (KEY_A | KEY_B | KEY_START))) rpg_resume();
+            if (title_cursor == 1 && (pressed & (KEY_A | KEY_B | KEY_START))) {{ if (rpg_resume()) game_mode = 2; }}
             else
 #endif
             if (pressed & (KEY_A | KEY_B | KEY_START)) {{

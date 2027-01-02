@@ -21,6 +21,7 @@
 #define RPG_GO_LOSE   4
 #define RPG_GO_CLOSE  5
 #define RPG_GO_DISK   6
+#define RPG_GO_SAY    7
 #define RPG_NONE 255
 #define RPG_EXPLORE 0
 #define RPG_DIALOG  1
@@ -29,6 +30,8 @@
 #define RPG_MENU    4
 #define RPG_SHOP    5
 #define RPG_DISK    6
+#define RPG_SAY     7
+#define RPG_ROLL    8
 #define RPG_MAXHP 0
 #define RPG_MAXMP 1
 #define RPG_ATK   2
@@ -73,14 +76,16 @@ typedef struct {
     uint8_t job_on[RPG_JOB_N];
     uint8_t flags[RPG_FLAG_BYTES];
     uint16_t gold;
+    uint8_t plus; /* in a new game+, the level the first hero started it with */
 } RpgState;
 /* What goes before the party state in a battery save. */
 typedef struct { uint16_t id; uint16_t sum; int16_t x; int16_t y; uint16_t room; } RpgSaveHead;
 typedef struct { uint8_t who; uint8_t haste; uint8_t flash; uint8_t bar; int16_t atb; int16_t st[5]; } RpgAlly;
-typedef struct { uint8_t def; uint8_t slow; uint8_t flash; uint8_t guarded; int16_t atb; int16_t hp; } RpgFoe;
+typedef struct { uint8_t def; uint8_t slow; uint8_t flash; uint8_t guarded; uint8_t hits; int16_t atb; int16_t hp; } RpgFoe;
 
 RPG_SAVE static RpgState rpg;
-/* The last safe point: a wipe-out restarts there instead of losing the adventure. */
+/* The last safe point: a wipe-out restarts there instead of losing the adventure. Its room is
+   RPG_NONE once the game is finished, and the title offers a new game+ in place of LOAD. */
 RPG_SAVE static RpgState rpg_ck;
 RPG_SAVE static RpgSaveHead rpg_sv;
 static uint8_t rpg_ck_on = 0, rpg_ck_room = 0;
@@ -99,8 +104,14 @@ static int16_t rpg_go_id = 0;
 static int16_t rpg_dlg = -1, rpg_then = -1;
 static uint8_t rpg_dlg_line = 0, rpg_after = 0;
 static uint8_t rpg_box_row = 0;
-/* Panels of the opening still to show, counting the one on screen. */
-static uint8_t rpg_story = 0;
+/* The cut scene being told, and its panels still to show, counting the one on screen. */
+static uint8_t rpg_cut = 0, rpg_story = 0;
+/* What a friend says in battle: lines still to show, and a pause before the next credit. */
+static uint16_t rpg_say_line = 0;
+static uint8_t rpg_say_n = 0, rpg_roll_wait = 0;
+/* The credit roll: its next line, and how many are left. */
+static uint16_t rpg_roll_line = 0;
+static uint8_t rpg_roll_at = 0, rpg_roll_n = 0;
 /* On a narrow screen a guard's hint takes the place of the message about the hit. */
 static const char *rpg_tip = 0;
 static uint8_t rpg_note_kind[12], rpg_note_a[12], rpg_note_b[12];
@@ -254,47 +265,6 @@ static void rpg_checkpoint(void) {
     rpg_ck_y = rpg_in_y;
     rpg_save();
 }
-static void rpg_new_game(void) {
-    uint8_t i, k;
-    for (i = 0; i < RPG_FLAG_BYTES; ++i) rpg.flags[i] = 0;
-    for (i = 0; i < RPG_JOB_N; ++i) rpg.job_on[i] = RPG_JOBS[i].open;
-    for (i = 0; i < RPG_ITEM_N; ++i) rpg.qty[i] = RPG_ITEMS[i].qty;
-    for (i = 0; i < RPG_PARTY_N; ++i) {
-        RpgHero *h = &rpg.hero[i];
-        h->on = RPG_PARTY[i].on;
-        h->level = RPG_PARTY[i].level;
-        h->job = RPG_PARTY[i].job;
-        h->sub = RPG_PARTY[i].sub;
-        h->xp = 0;
-        h->next_xp = 30;
-        for (k = 0; k < 3; ++k) h->gear[k] = RPG_NONE;
-        for (k = 0; k < RPG_JOB_N; ++k) h->jp[k] = 0;
-        h->hp = rpg_stat(i, RPG_MAXHP);
-        h->mp = rpg_stat(i, RPG_MAXMP);
-    }
-    rpg.gold = 30;
-    rpg_mode = RPG_EXPLORE;
-    rpg_ck_on = 0;
-    rpg_danger = 0;
-}
-/* After a wipe-out: back to the last safe point, rested. Returns 0 if there is none. */
-static uint8_t rpg_continue(void) {
-    int16_t x = rpg_ck_x, y = rpg_ck_y;
-    if (!rpg_ck_on) return 0;
-    rpg_copy((uint8_t *)&rpg, (const uint8_t *)&rpg_ck, sizeof(RpgState));
-    rpg_heal_all(9999, 9999);
-    rpg_mode = RPG_EXPLORE;
-    RPG_LOAD_ROOM(rpg_ck_room, x, y);
-    return 1;
-}
-/* LOAD on the title screen: the last safe point as it was. Returns 0 if there is none. */
-static uint8_t rpg_resume(void) {
-    if (!rpg_load()) return 0;
-    rpg_copy((uint8_t *)&rpg, (const uint8_t *)&rpg_ck, sizeof(RpgState));
-    rpg_mode = RPG_EXPLORE;
-    RPG_LOAD_ROOM(rpg_ck_room, rpg_ck_x, rpg_ck_y);
-    return 1;
-}
 static void rpg_hud(uint8_t row) {
     rpg_b();
     rpg_s("HP:"); rpg_nr(rpg.hero[0].hp, 3);
@@ -314,15 +284,6 @@ static void rpg_refresh_actors(void) {
         entities[i].active = ((h->hide >= 0 && rpg_flag(h->hide)) || (h->req >= 0 && !rpg_flag(h->req))) ? 0 : 1;
     }
 }
-static void rpg_room_entered(int16_t px, int16_t py) {
-    rpg_mode = RPG_EXPLORE;
-    rpg_warp_latch = 1;
-    rpg_danger = 0;
-    rpg_in_x = px;
-    rpg_in_y = py;
-    rpg_refresh_actors();
-    rpg_checkpoint();
-}
 static void rpg_note(uint8_t kind, uint8_t a, uint8_t b) {
     if (rpg_note_n >= 12) return;
     rpg_note_kind[rpg_note_n] = kind;
@@ -334,14 +295,79 @@ static uint8_t rpg_hidden(int16_t sy) {
     if (rpg_mode != RPG_DIALOG && rpg_mode != RPG_NOTICE) return 0;
     return (sy + 16 > ((int16_t)rpg_box_row << 3) && sy < ((int16_t)(rpg_box_row + RPG_BOX_ROWS) << 3)) ? 1 : 0;
 }
-static void rpg_close(void) {
+/* @bank home */
+/* ---- new games and safe points ---- */
+RPG_FAR static void rpg_new_game(void) {
+    uint8_t i, k;
+    for (i = 0; i < RPG_FLAG_BYTES; ++i) rpg.flags[i] = 0;
+    for (i = 0; i < RPG_JOB_N; ++i) rpg.job_on[i] = RPG_JOBS[i].open;
+    for (i = 0; i < RPG_ITEM_N; ++i) rpg.qty[i] = RPG_ITEMS[i].qty;
+    for (i = 0; i < RPG_PARTY_N; ++i) {
+        RpgHero *h = &rpg.hero[i];
+        h->on = RPG_PARTY[i].on;
+        h->level = RPG_PARTY[i].level;
+        h->job = RPG_PARTY[i].job;
+        h->sub = RPG_PARTY[i].sub;
+        h->xp = 0;
+        h->next_xp = 30;
+        for (k = 0; k < 3; ++k) h->gear[k] = RPG_NONE;
+        for (k = 0; k < RPG_JOB_N; ++k) h->jp[k] = 0;
+        h->hp = rpg_stat(i, RPG_MAXHP);
+        h->mp = rpg_stat(i, RPG_MAXMP);
+    }
+    rpg.gold = 30;
+    rpg.plus = 0;
+    rpg_mode = RPG_EXPLORE;
+    rpg_ck_on = 0;
+    rpg_danger = 0;
+}
+/* After a wipe-out: back to the last safe point, rested. Returns 0 if there is none. */
+static uint8_t rpg_continue(void) {
+    int16_t x = rpg_ck_x, y = rpg_ck_y;
+    if (!rpg_ck_on) return 0;
+    rpg_copy((uint8_t *)&rpg, (const uint8_t *)&rpg_ck, sizeof(RpgState));
+    rpg_heal_all(9999, 9999);
+    rpg_mode = RPG_EXPLORE;
+    RPG_LOAD_ROOM(rpg_ck_room, x, y);
+    return 1;
+}
+/* A new story for the party that finished the last one: levels, jobs, gear, gold, and supplies
+   stay. Friends, flags, and story items come back as the story does. */
+RPG_FAR static void rpg_new_plus(void) {
+    uint8_t i;
+    for (i = 0; i < RPG_FLAG_BYTES; ++i) rpg.flags[i] = 0;
+    for (i = 0; i < RPG_ITEM_N; ++i) if (RPG_ITEMS[i].kind == 4) rpg.qty[i] = RPG_ITEMS[i].qty;
+    for (i = 0; i < RPG_PARTY_N; ++i) { rpg_heal(i, 9999, 9999); rpg.hero[i].on = RPG_PARTY[i].on; }
+    rpg.plus = rpg.hero[0].level;
+    rpg_ck_on = 0;
+    rpg_danger = 0;
+}
+/* The title's second choice is a new game+ instead of LOAD. */
+static uint8_t rpg_finished(void) { return (rpg_ck_on && rpg_ck_room == RPG_NONE) ? 1 : 0; }
+/* LOAD on the title screen: the last safe point as it was. Returns 0 if there is none. */
+static uint8_t rpg_resume(void) {
+    if (!rpg_load()) return 0;
+    rpg_copy((uint8_t *)&rpg, (const uint8_t *)&rpg_ck, sizeof(RpgState));
+    rpg_mode = RPG_EXPLORE;
+    if (rpg_finished()) { rpg_new_plus(); rpg_tell_opening(); return 1; }
+    RPG_LOAD_ROOM(rpg_ck_room, rpg_ck_x, rpg_ck_y);
+    return 1;
+}
+RPG_FAR static void rpg_room_entered(int16_t px, int16_t py) {
+    rpg_mode = RPG_EXPLORE;
+    rpg_warp_latch = 1;
+    rpg_danger = 0;
+    rpg_in_x = px;
+    rpg_in_y = py;
+    rpg_refresh_actors();
+    rpg_checkpoint();
+}
+RPG_FAR static void rpg_close(void) {
     rpg_mode = RPG_EXPLORE;
     rpg_warp_latch = 1;
     RPG_REDRAW_ROOM();
     RPG_DRAW_ACTORS();
 }
-
-/* @bank home */
 /* ---- battery saves ---- */
 static uint16_t rpg_add_up(uint16_t sum, const uint8_t *p, uint16_t n) {
     while (n > 0) {
@@ -447,15 +473,85 @@ static void rpg_open_dialog(int16_t id) {
     rpg_show_line();
     RPG_BEEP();
 }
-/* A new adventure: the opening, told as dialogs, or straight into `room`. */
+/* A cut scene is told as dialogs, one for each panel. */
+RPG_FAR static void rpg_start_cut(uint8_t n) {
+    rpg_cut = n;
+    rpg_story = RPG_CUTS[n].n;
+    if (RPG_CUTS[n].music >= 0) RPG_MUSIC(RPG_CUTS[n].music);
+    rpg_open_dialog(RPG_CUTS[n].first);
+}
+RPG_FAR static void rpg_tell_opening(void) {
+    if (RPG_HAS_OPENING) rpg_start_cut(0);
+    else RPG_LOAD_ROOM(RPG_START_ROOM, -1, -1);
+}
+/* A new adventure: the opening, or straight into `room`. */
 static void rpg_begin(uint8_t room) {
     rpg_new_game();
-    rpg_story = RPG_STORY_N;
-    if (rpg_story) {
-        if (RPG_STORY_MUSIC >= 0) RPG_MUSIC(RPG_STORY_MUSIC);
-        rpg_open_dialog(RPG_STORY_FIRST);
-    }
+    if (RPG_HAS_OPENING) rpg_start_cut(0);
     else RPG_LOAD_ROOM(room, -1, -1);
+}
+/* ---- credits ---- */
+/* The lines up to the next empty one share the screen. */
+static void rpg_roll_card(void) {
+    uint8_t i, n = 0, w, col, row;
+    while (rpg_roll_n && !*RPG_LINE(rpg_roll_line)) { ++rpg_roll_line; ++rpg_roll_at; --rpg_roll_n; }
+    while (n < rpg_roll_n && *RPG_LINE(rpg_roll_line + n)) ++n;
+    RPG_CLEAR();
+    if (n * 2 > RPG_ROWS - RPG_TOP) n = (RPG_ROWS - RPG_TOP) >> 1;
+    row = (uint8_t)(RPG_TOP + ((RPG_ROWS - RPG_TOP - n * 2) >> 1));
+    RPG_OAM_BEGIN();
+    for (i = 0; i < n; ++i) {
+        const char *t = RPG_LINE(rpg_roll_line);
+        const RpgRollDef *a = &RPG_ROLL_ART[rpg_roll_at];
+        w = 0;
+        while (t[w]) ++w;
+        if (w > RPG_COLS - 2) col = 1; else col = (uint8_t)((RPG_COLS - w) >> 1);
+        if (a->on) {
+            if (col < 3) col = 3;
+            RPG_SPRITE((int16_t)((col << 3) - 20), (int16_t)((row << 3) - (a->is16 ? 4 : 0)), a->tile, a->is16, a->pal);
+        }
+        RPG_PRINT(col, row, t);
+        row = (uint8_t)(row + 2);
+        ++rpg_roll_line; ++rpg_roll_at; --rpg_roll_n;
+    }
+    RPG_OAM_END();
+    rpg_roll_wait = 200;
+}
+RPG_FAR static void rpg_start_roll(uint8_t n) {
+    rpg_mode = RPG_ROLL;
+    rpg_roll_line = RPG_CREDITS[n].line;
+    rpg_roll_at = RPG_CREDITS[n].at;
+    rpg_roll_n = RPG_CREDITS[n].n;
+    if (RPG_CREDITS[n].music >= 0) RPG_MUSIC(RPG_CREDITS[n].music);
+    rpg_roll_card();
+}
+/* The game is finished when the credits end: keep the party for a new game+. */
+RPG_FAR static void rpg_roll_frame(uint16_t pressed) {
+    if (rpg_roll_wait && !(pressed & (RPG_A | RPG_START))) { --rpg_roll_wait; return; }
+    if (rpg_roll_n) { rpg_roll_card(); return; }
+    rpg_mode = RPG_EXPLORE;
+    rpg_copy((uint8_t *)&rpg_ck, (const uint8_t *)&rpg, sizeof(RpgState));
+    rpg_ck_on = RPG_HAS_PLUS;
+    rpg_ck_room = RPG_NONE;
+    if (RPG_HAS_PLUS) rpg_save();
+    RPG_TITLE();
+}
+/* ---- a friend speaks up in battle ---- */
+RPG_FAR static void rpg_say_page(void) {
+    rpg_wrap(1, RPG_TOP, RPG_COLS - 2, 3, RPG_LINE(rpg_say_line));
+    rpg_b();
+    rpg_s("PRESS " RPG_BTN_A);
+    rpg_wrap(1, RPG_TOP + 3, RPG_COLS - 2, 1, rpg_buf);
+    RPG_BEEP();
+}
+RPG_FAR static void rpg_say_frame(uint16_t pressed) {
+    if (!(pressed & (RPG_A | RPG_B | RPG_START))) return;
+    ++rpg_say_line;
+    --rpg_say_n;
+    if (rpg_say_n) { rpg_say_page(); return; }
+    rpg_wrap(1, RPG_TOP, RPG_COLS - 2, 4, "");
+    rpg_mode = RPG_BATTLE;
+    RPG_BEEP();
 }
 RPG_FAR static void rpg_show_note(void) {
     uint8_t a = rpg_note_a[rpg_note_i], b = rpg_note_b[rpg_note_i];
@@ -543,11 +639,12 @@ RPG_FAR static void rpg_continue_story(void) {
     d = RPG_DIALOG_AT(rpg_dlg);
     if (d->disk >= 0 && !rpg_flag(RPG_DISKS[d->disk].flag)) {
         /* Safe here: the disk is in the bag already, so it can be played from the menu too. */
-        if (d->enc < 0 && !d->win) rpg_checkpoint();
+        if (d->enc < 0 && !d->win && d->scene == RPG_NONE) rpg_checkpoint();
         rpg_after = 1;
         rpg_adv_start((uint8_t)d->disk, 0);
         return;
     }
+    if (d->scene != RPG_NONE) { rpg_start_cut(d->scene); return; }
     if (d->win) { rpg_mode = RPG_EXPLORE; rpg_ck_on = 0; RPG_WIN(); return; }
     /* No safe point between a dialog and its battle, so a lost fight can be started again. */
     if (d->enc >= 0) { rpg_goto(RPG_GO_FIGHT, d->enc); return; }
@@ -605,7 +702,8 @@ RPG_FAR static void rpg_finish_dialog(uint8_t yes) {
     if (rpg_story) {
         --rpg_story;
         if (rpg_story) rpg_open_dialog((int16_t)(rpg_dlg + 1));
-        else RPG_LOAD_ROOM(RPG_STORY_ROOM, -1, -1);
+        else if (RPG_CUTS[rpg_cut].credits != RPG_NONE) rpg_start_roll(RPG_CUTS[rpg_cut].credits);
+        else RPG_LOAD_ROOM(RPG_CUTS[rpg_cut].room, -1, -1);
         return;
     }
     rpg_set_flag(d->set);
@@ -715,6 +813,17 @@ static void rpg_draw_ally(uint8_t i) {
     }
     if (RPG_NARROW) rpg_out(RPG_COLS - 13, (uint8_t)(RPG_ROWS - 5 + i), 13);
     else rpg_out((uint8_t)(RPG_COLS - nw - 14), (uint8_t)(RPG_ROWS - 5 + i), (uint8_t)(nw + 13));
+}
+/* An enemy's numbers, tougher in a new game+ (see @NewGamePlus). */
+static int16_t rpg_foe_hp(const RpgFoeDef *f) {
+    if (!rpg.plus) return f->hp;
+    return (int16_t)((f->hp / 100) * RPG_PLUS_HP + ((f->hp % 100) * RPG_PLUS_HP) / 100 + rpg.plus * RPG_PLUS_HP_LV);
+}
+static int16_t rpg_foe_atk(const RpgFoeDef *f) { return (int16_t)(f->atk + rpg.plus * RPG_PLUS_ATK_LV); }
+static int16_t rpg_foe_def(const RpgFoeDef *f) { return (int16_t)(f->def + rpg.plus * RPG_PLUS_DEF_LV); }
+static uint16_t rpg_foe_xp(const RpgFoeDef *f) {
+    if (!rpg.plus) return f->xp;
+    return (uint16_t)((f->xp / 100) * RPG_PLUS_XP + ((f->xp % 100) * RPG_PLUS_XP) / 100);
 }
 static uint8_t rpg_foe_alive(void) {
     uint8_t i;
@@ -840,7 +949,8 @@ RPG_FAR static void rpg_start_battle(int16_t id) {
     for (i = 0; i < rpg_foe_n; ++i) {
         const RpgFoeDef *f = &RPG_FOES[rpg_enc->foes[i]];
         rpg_foe[i].def = rpg_enc->foes[i];
-        rpg_foe[i].hp = f->hp;
+        rpg_foe[i].hp = rpg_foe_hp(f);
+        rpg_foe[i].hits = 0;
         rpg_foe[i].atb = (int16_t)(rpg_rnd(35) * 100);
         rpg_foe[i].slow = 0;
         rpg_foe[i].flash = 0;
@@ -865,6 +975,7 @@ RPG_FAR static void rpg_start_battle(int16_t id) {
     rpg_cur = 0;
     rpg_phase = 0;
     rpg_wait = 40;
+    rpg_say_n = 0;
     RPG_OAM_BEGIN(); RPG_OAM_END();
     RPG_CLEAR();
     rpg_rule(RPG_ROWS - 6);
@@ -887,7 +998,7 @@ static void rpg_win_battle(void) {
     uint8_t i, k;
     for (i = 0; i < rpg_foe_n; ++i) {
         const RpgFoeDef *f = &RPG_FOES[rpg_foe[i].def];
-        xp = (uint16_t)(xp + f->xp); jp = (uint16_t)(jp + f->jp); gold = (uint16_t)(gold + f->gold);
+        xp = (uint16_t)(xp + rpg_foe_xp(f)); jp = (uint16_t)(jp + f->jp); gold = (uint16_t)(gold + f->gold);
     }
     rpg_phase = 1;
     rpg_active = RPG_NONE;
@@ -944,7 +1055,18 @@ static void rpg_check_battle(void) {
 }
 static int16_t rpg_hit_foe(uint8_t i, int16_t dmg) {
     RpgFoe *f = &rpg_foe[i];
-    if (f->guarded) { dmg = 1; rpg_hint(RPG_FOES[f->def].hint); }
+    if (f->guarded) {
+        const RpgFoeDef *t = &RPG_FOES[f->def];
+        uint8_t ready = (t->guard_item != RPG_NONE && rpg.qty[t->guard_item]) ? 1 : 0;
+        dmg = 1;
+        rpg_hint(t->hint);
+        /* A friend speaks up on the first useless hit, and again now and then. */
+        if ((f->hits & 3) == 0) {
+            rpg_say_line = ready ? t->help : t->lack;
+            rpg_say_n = ready ? t->help_n : t->lack_n;
+        }
+        ++f->hits;
+    }
     f->hp = (int16_t)(f->hp - dmg);
     if (f->hp < 0) f->hp = 0;
     f->flash = 16;
@@ -989,7 +1111,7 @@ static void rpg_do_action(uint8_t target) {
     rpg_wait = 36;
     if (rpg_act == 0) {
         uint8_t crit = (rpg_rnd(100) < 11) ? 1 : 0;
-        dmg = (int16_t)(atk * 2 - RPG_FOES[rpg_foe[target].def].def + (int16_t)rpg_rnd(5));
+        dmg = (int16_t)(atk * 2 - rpg_foe_def(&RPG_FOES[rpg_foe[target].def]) + (int16_t)rpg_rnd(5));
         if (dmg < 2) dmg = 2;
         if (crit) dmg = (int16_t)(dmg + (dmg >> 1) + dmg / 20);
         dmg = rpg_hit_foe(target, dmg);
@@ -1025,7 +1147,7 @@ static void rpg_do_action(uint8_t target) {
         for (i = 0; i < rpg_foe_n; ++i) {
             int16_t def;
             if (rpg_foe[i].hp <= 0 || !(s->target == 1 || (s->target == 0 && i == target))) continue;
-            def = RPG_FOES[rpg_foe[i].def].def;
+            def = rpg_foe_def(&RPG_FOES[rpg_foe[i].def]);
             if (s->kind == 5) { rpg_foe[i].slow = 1; rpg_foe[i].flash = 16; continue; }
             if (s->kind == 6) {
                 dmg = (int16_t)((atk * 6) / 5 + (s->power * 2) / 5 - def);
@@ -1059,7 +1181,7 @@ static void rpg_do_action(uint8_t target) {
 static void rpg_foe_act(uint8_t i) {
     const RpgFoeDef *f = &RPG_FOES[rpg_foe[i].def];
     const RpgSkillDef *s = 0;
-    int16_t dmg = 0, atk = f->atk, def;
+    int16_t dmg = 0, atk = rpg_foe_atk(f), def;
     uint8_t k, n = 0, pick, alive = 0, aoe;
     rpg_foe[i].atb = 0;
     rpg_wait = 36;
@@ -1153,6 +1275,7 @@ RPG_FAR static void rpg_battle_frame(uint16_t pressed) {
         return;
     }
     if (rpg_wait) --rpg_wait;
+    else if (rpg_say_n) { rpg_goto(RPG_GO_SAY, 0); return; }
     else if (rpg_active == RPG_NONE || rpg_sub == 0) {
         /* Gauges fill at the web preview's pace, and wait while a submenu is open. */
         for (i = 0; i < rpg_ally_n; ++i) {
@@ -1460,6 +1583,7 @@ static void rpg_run(void) {
         }
         else if (go == RPG_GO_SCREEN) { RPG_BANK_MENUS(); rpg_open_screen((uint8_t)rpg_go_id); RPG_BANK_HOME(); }
         else if (go == RPG_GO_OVER) rpg_battle_over((uint8_t)rpg_go_id);
+        else if (go == RPG_GO_SAY) { rpg_mode = RPG_SAY; rpg_say_page(); }
         else if (go == RPG_GO_DISK) rpg_adv_start((uint8_t)rpg_go_id, 1);
         else if (go == RPG_GO_LOSE) { rpg_mode = RPG_EXPLORE; RPG_LOSE(); }
         else rpg_close();
@@ -1485,7 +1609,9 @@ static uint8_t rpg_frame(uint16_t pressed) {
             if (rpg_note_i >= rpg_note_n) rpg_continue_story();
             else rpg_show_note();
         }
-    } else if (rpg_mode == RPG_DISK) { if (pressed) rpg_adv_frame(pressed); }
+    } else if (rpg_mode == RPG_SAY) rpg_say_frame(pressed);
+    else if (rpg_mode == RPG_ROLL) rpg_roll_frame(pressed);
+    else if (rpg_mode == RPG_DISK) { if (pressed) rpg_adv_frame(pressed); }
     else if (rpg_mode == RPG_BATTLE) { RPG_BANK_FIGHT(); rpg_battle_frame(pressed); RPG_BANK_HOME(); }
     else { RPG_BANK_MENUS(); rpg_menu_frame(pressed); RPG_BANK_HOME(); }
     rpg_run();

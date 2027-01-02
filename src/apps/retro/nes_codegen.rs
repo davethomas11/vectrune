@@ -531,7 +531,9 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
     let table_bank = |line: &str| -> &'static str {
         let name = line.split('[').next().and_then(|d| d.split_whitespace().last()).unwrap_or("");
         match name {
-            "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RPG_BANNERS" => "RETRO_BANK0_DATA ",
+            "RPG_LINE_AT" => "RETRO_BANK5_DATA ",
+            "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_DISKS" | "RPG_SCENES" | "RPG_BANNERS"
+                | "RPG_CUTS" | "RPG_CREDITS" | "RPG_ROLL_ART" => "RETRO_BANK0_DATA ",
             "RPG_ENCS" | "RPG_FOES" => "RETRO_BANK2_DATA ",
             "RPG_SHOPS" => "RETRO_BANK3_DATA ",
             _ => "",
@@ -1373,6 +1375,9 @@ static void step_retro_voice(void) {{
     }}
 }}
 
+#ifndef RPG_TITLE_LOAD
+#define RPG_TITLE_LOAD(label) (label)
+#endif
 RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
     uint8_t col, row;
     retro_ppu_off();
@@ -1414,7 +1419,7 @@ RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
                 retro_print_text(10, 18, (title_cursor == 0) ? ">" : " ");
                 retro_print_text(12, 18, RETRO_MENU_ITEM_0);
                 retro_print_text(10, 20, (title_cursor == 1) ? ">" : " ");
-                retro_print_text(12, 20, RETRO_MENU_ITEM_1);
+                retro_print_text(12, 20, RPG_TITLE_LOAD(RETRO_MENU_ITEM_1));
             }} else {{
                 retro_print_centered(19, "> PRESS START");
             }}
@@ -1431,7 +1436,7 @@ RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
     retro_ppu_on();
 }}
 
-static void load_menu(void) {{
+RETRO_BANK0_CODE static void load_menu(void) {{
     screen_mode = 0;
 #if RETRO_HAS_RPG
     title_cursor = rpg_load();
@@ -1451,7 +1456,7 @@ static void load_menu(void) {{
     }}
 }}
 
-static void step_title(uint8_t pressed) {{
+RETRO_BANK0_CODE static void step_title(uint8_t pressed) {{
     if (title_phase < 3) {{
         ++title_timer;
         if (title_phase == 0 && title_timer >= 14) {{
@@ -1488,13 +1493,13 @@ static void load_room(uint8_t room_id);
 static void load_room_at(uint8_t room_id, int16_t at_x, int16_t at_y);
 #endif
 
-static void load_gameover(void) {{
+RETRO_BANK0_CODE static void load_gameover(void) {{
     screen_mode = 2;
     select_music(RETRO_GAMEOVER_MUSIC);
     draw_framed_screen(RETRO_GAMEOVER_TITLE, RETRO_GAMEOVER_SUBTITLE, "PRESS START TO RETRY", 1);
 }}
 
-static void load_victory(void) {{
+RETRO_BANK0_CODE static void load_victory(void) {{
     screen_mode = 3;
     select_music(RETRO_VICTORY_MUSIC);
     draw_framed_screen(RETRO_VICTORY_TITLE, RETRO_VICTORY_SUBTITLE, "PRESS START TO PLAY", 1);
@@ -1506,7 +1511,7 @@ __attribute__((noinline)) static void rpg_redraw_room(void) {{
     draw_hud_full();
 }}
 
-__attribute__((noinline)) static void render_actors(void) {{
+RETRO_BANK0_CODE static void render_actors(void) {{
     uint8_t i;
     retro_oam_begin();
     for (i = 0; i < entity_count; ++i) {{
@@ -1535,7 +1540,9 @@ __attribute__((noinline)) static void rpg_copy_line(uint8_t bank, const volatile
     set_prg_bank(0);
 }}
 static const char *rpg_line(uint16_t n) {{
-    uint16_t at = RPG_LINE_AT[n];
+    uint16_t at;
+    set_prg_bank(5);
+    at = *(const volatile uint16_t *)&RPG_LINE_AT[n];
     if (at & 0x4000) rpg_copy_line(5, (const volatile char *)&RPG_TEXT_5[at & 0x3FFF]);
     else rpg_copy_line(4, (const volatile char *)&RPG_TEXT_4[at]);
     return rpg_line_buf;
@@ -1579,6 +1586,7 @@ static void rpg_ram_copy(volatile uint8_t *dst, const volatile uint8_t *src, uin
 #define RPG_PLAYER_SY(y) ((int16_t)((y) - ((int16_t)nes_cam_y << 3) + ((int16_t)nes_pad_y << 3)))
 #define RPG_WIN() load_victory()
 #define RPG_LOSE() load_gameover()
+#define RPG_TITLE() load_menu()
 #endif
 {rpg_core}
 #if RETRO_HAS_RPG
@@ -1941,7 +1949,8 @@ int main(void) {{
                 score = 0;
 #if RETRO_HAS_RPG
                 if (title_cursor == 1) {{
-                    if (!rpg_resume()) retro_play_apu_sfx(0, 0x0355, 8);
+                    if (rpg_resume()) screen_mode = 1;
+                    else retro_play_apu_sfx(0, 0x0355, 8);
                 }} else {{
                     screen_mode = 1;
                     rpg_begin(RETRO_MENU_TARGET_ROOM);
