@@ -104,7 +104,7 @@ fn closest_hue(rgb: u32, colors: impl Iterator<Item = u32>) -> u32 {
 /// Game Boy screen colors, dark to light.
 pub const GB_SHADES: [u32; 4] = [0x0F380F, 0x306230, 0x8BAC0F, 0x9BBC0F];
 
-fn luma(rgb: u32) -> u32 {
+pub fn luma(rgb: u32) -> u32 {
     ((rgb >> 16 & 255) * 299 + (rgb >> 8 & 255) * 587 + (rgb & 255) * 114) / 1000
 }
 
@@ -667,7 +667,8 @@ pub struct Cell {
     pub flip_y: bool,
 }
 
-fn nearest(palette: &[u32], c: u32) -> (usize, u32) {
+/// The place of the closest color, and how far off it is.
+pub fn nearest(palette: &[u32], c: u32) -> (usize, u32) {
     palette.iter().enumerate().map(|(i, &p)| (i, distance(p, c))).min_by_key(|&(_, d)| d).unwrap_or((0, 0))
 }
 
@@ -704,6 +705,41 @@ fn pick_colors(counts: &BTreeMap<u32, u32>, n: usize, shared_black: bool) -> Vec
     colors
 }
 
+/// Group blocks of pixels, given as color counts, into at most `count` palettes of `colors`.
+/// Returns the palettes and the palette of each block.
+pub fn share_palettes(
+    blocks: &[BTreeMap<u32, u32>],
+    count: usize,
+    colors: usize,
+    shared_black: bool,
+) -> (Vec<Vec<u32>>, Vec<usize>) {
+    let cost = |block: &BTreeMap<u32, u32>, pal: &[u32]| -> u64 {
+        block.iter().map(|(&c, &k)| nearest(pal, c).1 as u64 * k as u64).sum()
+    };
+    let mut total: BTreeMap<u32, u32> = BTreeMap::new();
+    for block in blocks {
+        for (&c, &k) in block {
+            *total.entry(c).or_insert(0) += k;
+        }
+    }
+    let pick = |counts: &BTreeMap<u32, u32>| pick_colors(counts, colors, shared_black);
+    let mut palettes = vec![pick(&total)];
+    while palettes.len() < count {
+        let worst = blocks.iter().max_by_key(|bl| palettes.iter().map(|p| cost(bl, p)).min().unwrap_or(0)).cloned();
+        match worst {
+            Some(bl) if palettes.iter().all(|p| cost(&bl, p) > 0) => palettes.push(pick(&bl)),
+            _ => break,
+        }
+        regroup(blocks, &mut palettes, &cost, &pick, 2);
+    }
+    regroup(blocks, &mut palettes, &cost, &pick, 6);
+    let of_block: Vec<usize> = blocks
+        .iter()
+        .map(|bl| (0..palettes.len()).min_by_key(|&p| cost(bl, &palettes[p])).unwrap_or(0))
+        .collect();
+    (palettes, of_block)
+}
+
 /// Reduce a painting to the console's own colors, palettes, and tiles.
 /// Both beats share palettes and tiles.
 pub fn fit(beats: &[Canvas], chipset: Chipset, limits: Limits, keep: Keep) -> Fitted {
@@ -728,30 +764,7 @@ pub fn fit(beats: &[Canvas], chipset: Chipset, limits: Limits, keep: Keep) -> Fi
         let (x, y) = (i % canvas.w / 8 / b, i / canvas.w / 8 % rows / b);
         *blocks[y * bw + x].entry(c).or_insert(0) += 1;
     }
-    let cost = |block: &BTreeMap<u32, u32>, pal: &[u32]| -> u64 {
-        block.iter().map(|(&c, &k)| nearest(pal, c).1 as u64 * k as u64).sum()
-    };
-    let mut total: BTreeMap<u32, u32> = BTreeMap::new();
-    for block in &blocks {
-        for (&c, &k) in block {
-            *total.entry(c).or_insert(0) += k;
-        }
-    }
-    let pick = |counts: &BTreeMap<u32, u32>| pick_colors(counts, limits.colors, limits.shared_black);
-    let mut palettes = vec![pick(&total)];
-    while palettes.len() < limits.palettes {
-        let worst = blocks.iter().max_by_key(|bl| palettes.iter().map(|p| cost(bl, p)).min().unwrap_or(0)).cloned();
-        match worst {
-            Some(bl) if palettes.iter().all(|p| cost(&bl, p) > 0) => palettes.push(pick(&bl)),
-            _ => break,
-        }
-        regroup(&blocks, &mut palettes, &cost, &pick, 2);
-    }
-    regroup(&blocks, &mut palettes, &cost, &pick, 6);
-    let of_block: Vec<usize> = blocks
-        .iter()
-        .map(|bl| (0..palettes.len()).min_by_key(|&p| cost(bl, &palettes[p])).unwrap_or(0))
-        .collect();
+    let (palettes, of_block) = share_palettes(&blocks, limits.palettes, limits.colors, limits.shared_black);
 
     // 2. Tiles: every different one, counting mirrored ones as the same where the console can.
     let mut tiles: Vec<[u8; 64]> = Vec::new();
@@ -955,7 +968,7 @@ pub fn planar_4bpp(tile: &[u8; 64]) -> [u8; 32] {
     for (i, &c) in tile.iter().enumerate() {
         let (row, bit) = (i / 8, 7 - i % 8);
         for plane in 0..4 {
-            out[row * 2 + plane % 2 + plane / 2 * 16] |= ((c + 1) >> plane & 1) << bit;
+            out[row * 2 + plane % 2 + plane / 2 * 16] |= (c.wrapping_add(1) >> plane & 1) << bit;
         }
     }
     out
@@ -963,7 +976,7 @@ pub fn planar_4bpp(tile: &[u8; 64]) -> [u8; 32] {
 
 /// A picture tile as eight words of four bits a pixel, with the left pixel in the high bits.
 pub fn packed_4bpp(tile: &[u8; 64]) -> [u32; 8] {
-    std::array::from_fn(|row| tile[row * 8..row * 8 + 8].iter().fold(0, |word, &c| word << 4 | (c as u32 + 1)))
+    std::array::from_fn(|row| tile[row * 8..row * 8 + 8].iter().fold(0, |word, &c| word << 4 | c.wrapping_add(1) as u32))
 }
 
 /// Words as the inside of a C array.

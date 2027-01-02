@@ -213,6 +213,15 @@ function playRetroVoice(text) {
   } catch (_) {
   }
 }
+for (const [console, art] of Object.entries(RETRO_GAME.consoleArt || {})) {
+  for (const [kind, list] of [["tileOverrides", art.tiles], ["spriteOverrides", art.sprites]]) {
+    const into = RETRO_GAME[kind] || (RETRO_GAME[kind] = {});
+    for (const [name, t] of Object.entries(list)) {
+      const px = Array.from(t.px, (c) => c === "." ? null : t.colors[c.charCodeAt(0) - 48]);
+      into[name + "/" + console] = { w: t.w, h: px.length / t.w, px };
+    }
+  }
+}
 function activePalette(name) {
   const ov = RETRO_GAME.palettes.overrides[name + "/" + activeChipset.id];
   if (ov && ov.length) return ov;
@@ -258,7 +267,8 @@ function quantizeCanvasToDmg(vw, vh) {
   ctx.putImageData(img, 0, 0);
 }
 function resolveColors() {
-  const names = Object.keys(RETRO_GAME.palettes.base);
+  const bySide = RETRO_GAME.paletteSlots || {};
+  const names = bySide.tiles && bySide.tiles.length ? bySide.tiles : Object.keys(RETRO_GAME.palettes.base);
   const p0 = activePalette(names[0] || "");
   const p1 = activePalette(names[1] || names[0] || "");
   const p2 = activePalette(names[2] || names[0] || "");
@@ -266,7 +276,7 @@ function resolveColors() {
   if (activeChipset.id === "gb") {
     const shades = dmgShades();
     const g = [null, shades[1], shades[2], shades[3]];
-    return { bg: shades[0], p0: g, p1: g, p2: g, p3: g, slots: [g, g, g, g] };
+    return { bg: shades[0], p0: g, p1: g, p2: g, p3: g, slots: [g, g, g, g], sprSlots: [g, g, g, g] };
   }
   const bg = p0[0] || "#0f0f1b";
   const pick3 = (arr, f0, f1, f2) => {
@@ -284,7 +294,8 @@ function resolveColors() {
     p1: s1,
     p2: s2,
     p3: s3,
-    slots: [s0, s1, s2, s3]
+    slots: [s0, s1, s2, s3],
+    sprSlots: bySide.sprites && bySide.sprites.length ? [0, 1, 2, 3].map((i) => bySide.sprites[i] ? pick3(activePalette(bySide.sprites[i]), "#1a2038", "#3b5dc9", "#73eff7") : s0) : [s0, s1, s2, s3]
   };
 }
 let taps = {};
@@ -2438,8 +2449,8 @@ function render() {
       }
       if (t >= 88) {
         const sprY = Math.floor(vh * 0.54);
-        if (RETRO_GAME.actors[0]) drawActorSprite(RETRO_GAME.actors[0], cx - (compactTitle ? 44 : 62), sprY, cols.slots && cols.slots[RETRO_GAME.actors[0].palSlot & 3] || cols.p0);
-        if (RETRO_GAME.actors[2]) drawActorSprite(RETRO_GAME.actors[2], cx + (compactTitle ? 36 : 54), sprY, cols.slots && cols.slots[RETRO_GAME.actors[2].palSlot & 3] || cols.p1);
+        if (RETRO_GAME.actors[0]) drawActorSprite(RETRO_GAME.actors[0], cx - (compactTitle ? 44 : 62), sprY, cols.sprSlots && cols.sprSlots[RETRO_GAME.actors[0].palSlot & 3] || cols.p0);
+        if (RETRO_GAME.actors[2]) drawActorSprite(RETRO_GAME.actors[2], cx + (compactTitle ? 36 : 54), sprY, cols.sprSlots && cols.sprSlots[RETRO_GAME.actors[2].palSlot & 3] || cols.p1);
         const items = Array.isArray(scr.items) && scr.items.length ? scr.items : [{ label: "START", target: "start" }];
         const hasSave = typeof rpgHasSave === "function" && rpgHasSave();
         const boxW = compactTitle ? 96 : 122;
@@ -2556,7 +2567,7 @@ function render() {
     if (!ent.active) continue;
     const def = RETRO_GAME.actors[ent.def];
     if (def.behavior === BEHAV_PLATFORMER && state.invuln & 4) continue;
-    const pal = cols.slots && cols.slots[def.palSlot & 3] || (def.palSlot === 1 ? cols.p1 : cols.p0);
+    const pal = cols.sprSlots && cols.sprSlots[def.palSlot & 3] || (def.palSlot === 1 ? cols.p1 : cols.p0);
     drawActorSprite(def, Math.floor(ent.x) - camX + padX + shakeX, Math.floor(ent.y) - camY + padY + shakeY, pal, ent);
   }
   for (const pt of state.particles) {

@@ -20,6 +20,9 @@ pub struct RetroTile {
     pub water: bool,
     pub breakable: bool,
     pub encounter: bool,
+    /// Tiles shown instead where a different tile is above or below.
+    pub top: Option<String>,
+    pub bottom: Option<String>,
     pub pixels: Vec<u8>,
 }
 
@@ -61,7 +64,7 @@ fn bool_flag(section: &crate::rune_ast::Section, key: &str) -> bool {
     }
 }
 
-fn parse_palettes(
+pub fn parse_palettes(
     doc: &RuneDocument,
 ) -> Result<(
     HashMap<String, HashMap<u8, Option<u32>>>,
@@ -123,6 +126,45 @@ fn parse_palettes(
         }
     }
     Ok((palettes, overrides))
+}
+
+/// A color's number in its palette, 1 up from the darkest, as the consoles with 3 colors store
+/// it. Bigger palettes have no fixed numbers.
+pub fn color_rank(palette: &HashMap<u8, Option<u32>>, rgb: u32) -> Option<u8> {
+    let mut colors: Vec<u32> = palette.values().flatten().copied().collect();
+    colors.sort_by_key(|&c| ((c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114, c));
+    colors.dedup();
+    if colors.len() > 3 {
+        return None;
+    }
+    colors.iter().position(|&c| c == rgb).map(|i| i as u8 + 1)
+}
+
+/// The number of each tile: 1 up by name, skipping the font at 0x20 to 0x5F.
+pub fn tile_numbers(tiles: &BTreeMap<String, RetroTile>) -> BTreeMap<String, u8> {
+    let number = |i: usize| if i < 0x1F { i + 1 } else { i + 0x41 };
+    tiles.keys().enumerate().map(|(i, name)| (name.clone(), number(i).min(255) as u8)).collect()
+}
+
+/// Put each tile's `top` and `bottom` edge where a different tile, or none of its own, begins.
+pub fn lay_edges(tiles: &BTreeMap<String, RetroTile>, map: &mut [u8], width: usize) {
+    let numbers = tile_numbers(tiles);
+    let of = |name: &Option<String>| name.as_ref().and_then(|n| numbers.get(n)).copied();
+    let edges: HashMap<u8, (Option<u8>, Option<u8>)> = tiles
+        .iter()
+        .filter(|(_, t)| t.top.is_some() || t.bottom.is_some())
+        .map(|(name, t)| (numbers[name], (of(&t.top), of(&t.bottom))))
+        .collect();
+    let was = map.to_vec();
+    for (at, cell) in map.iter_mut().enumerate() {
+        let Some(&(top, bottom)) = edges.get(&was[at]) else { continue };
+        let other = |next: Option<&u8>| next.is_some_and(|&t| t != 0 && t != was[at]);
+        if let Some(edge) = bottom.filter(|_| other(was.get(at + width))) {
+            *cell = edge;
+        } else if let Some(edge) = top.filter(|_| at >= width && other(was.get(at - width))) {
+            *cell = edge;
+        }
+    }
 }
 
 fn is_sprite_override(path: &[String]) -> Option<&str> {
@@ -342,7 +384,7 @@ pub fn compile_and_validate_assets(
                 let idx = match color {
                     None => 0,
                     Some(rgb) => {
-                        let next = (color_indices.len() + 1) as u8;
+                        let next = color_rank(palette, *rgb).unwrap_or((color_indices.len() + 1) as u8);
                         *color_indices.entry(*rgb).or_insert(next)
                     }
                 };
@@ -357,6 +399,7 @@ pub fn compile_and_validate_assets(
             budget.max_colors_per_palette
         );
         total_bg_8x8_tiles += (width / 8) * (height / 8);
+        let edge = |side: &str| section.kv.get(side).and_then(Value::as_str).map(str::to_string);
         tiles.insert(
             name.clone(),
             RetroTile {
@@ -371,9 +414,27 @@ pub fn compile_and_validate_assets(
                 water: bool_flag(section, "water"),
                 breakable: bool_flag(section, "breakable"),
                 encounter: bool_flag(section, "encounter"),
+                top: edge("top"),
+                bottom: edge("bottom"),
                 pixels,
             },
         );
+    }
+
+    // An edge is as solid, wet, or wild as the tile it ends.
+    for tile in tiles.values().cloned().collect::<Vec<_>>() {
+        for edge in [&tile.top, &tile.bottom].into_iter().flatten() {
+            if let Some(edge) = tiles.get_mut(edge) {
+                edge.solid |= tile.solid;
+                edge.hazard |= tile.hazard;
+                edge.one_way |= tile.one_way;
+                edge.water |= tile.water;
+                edge.encounter |= tile.encounter;
+            }
+        }
+        for edge in [&tile.top, &tile.bottom].into_iter().flatten() {
+            ensure!(tiles.contains_key(edge), "@Tile/{}: unknown edge tile '{edge}'", tile.name);
+        }
     }
 
     ensure!(

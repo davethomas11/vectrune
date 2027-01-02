@@ -5,6 +5,7 @@
 //! + `@Target/<chipset>`), crisp pixelated Canvas rendering, and Web Audio API
 //! 8-bit chiptune SFX.
 
+use crate::apps::retro::assets::lay_edges;
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesRuleAction, BEHAV_BOUNCE, BEHAV_PATROL, BEHAV_PLATFORMER_PLAYER,
@@ -249,6 +250,7 @@ fn collect_web_room_overrides(
                 }
             }
         }
+        lay_edges(&project.assets.tiles, &mut nt, width_tiles);
         let music = section
             .kv
             .get("music")
@@ -488,6 +490,10 @@ pub fn compile_retro_web_html(
     let room_overrides_json = collect_web_room_overrides(doc, &project, &ir);
     let sprite_overrides_json = collect_web_sprite_overrides(doc);
     let tile_overrides_json = collect_web_tile_overrides(doc);
+    // Consoles with few colors show the same tiles and sprites as their ROMs.
+    let few_colors = [Chipset::Gb, Chipset::Gbc, Chipset::Sms, Chipset::Gg, Chipset::Pce];
+    let few_colors: Vec<Chipset> = few_colors.into_iter().filter(|c| project.supported.contains(c)).collect();
+    let console_art_json = crate::apps::retro::console_art::for_web(doc, &project, &ir, &few_colors);
 
     let mut sorted_supported = project.supported.clone();
     sorted_supported.sort_by_key(|c| (c.release_year(), c.id()));
@@ -615,7 +621,6 @@ pub fn compile_retro_web_html(
         let mut tile_ids = BTreeMap::new();
         let mut tile_flags = BTreeMap::new();
         let mut tile_pals = BTreeMap::new();
-        let pal_order: Vec<String> = project.assets.palettes.keys().cloned().collect();
         let mut next_tid: u8 = 1;
         for (tname, tile) in &project.assets.tiles {
             if next_tid == 0x20 {
@@ -639,11 +644,7 @@ pub fn compile_retro_web_html(
                 f |= 0x20;
             }
             tile_flags.insert(tname.clone(), f);
-            let pslot = pal_order
-                .iter()
-                .position(|p| p == &tile.palette)
-                .map(|i| (i & 3) as u8)
-                .unwrap_or(0);
+            let pslot = ir.tile_slots[next_tid as usize] & 3;
             tile_pals.insert(tname.clone(), pslot);
             next_tid = next_tid.saturating_add(1);
         }
@@ -761,6 +762,10 @@ pub fn compile_retro_web_html(
                     coll[cell] = cf;
                     tpal[cell] = tp;
                 }
+            }
+            lay_edges(&project.assets.tiles, &mut nt, w);
+            for (cell, tid) in nt.iter().enumerate().filter(|(_, tid)| **tid != 0) {
+                tpal[cell] = ir.tile_slots[*tid as usize] & 3;
             }
             let music = section
                 .kv
@@ -907,6 +912,8 @@ pub fn compile_retro_web_html(
         "defaultChipset": default_chipset.id(),
         "chipsets": chipsets_meta,
         "palettes": palettes_json,
+        "paletteSlots": { "tiles": ir.tile_palettes, "sprites": ir.sprite_palettes },
+        "consoleArt": console_art_json,
         "bgTiles": bg_tiles,
         "tileNames": tile_names_json,
         "tileOverrides": tile_overrides_json,

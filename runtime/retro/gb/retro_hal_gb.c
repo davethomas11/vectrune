@@ -30,8 +30,8 @@ static void retro_gb_init(void) {
 #if !defined(SEGA)
     /* High-contrast palette: 0=darkest backdrop, 3=brightest text/highlight */
     BGP_REG  = 0x1B;
-    OBP0_REG = 0x1B;
-    OBP1_REG = 0x1E;
+    OBP0_REG = 0x2C; /* sprites: 1=black, 2=dark, 3=white */
+    OBP1_REG = 0x1C; /* fighters: the same with 2=light */
     NR52_REG = 0x80;
     NR51_REG = 0xFF;
     NR50_REG = 0x77;
@@ -55,11 +55,6 @@ static void retro_gb_init(void) {
     set_palette_entry(0, 1, RGB8(0x3C, 0xA3, 0x4B));
     set_palette_entry(0, 2, RGB8(0xF0, 0xC2, 0x59));
     set_palette_entry(0, 3, RGB8(0xF5, 0xFB, 0xFF));
-    /* Sprite palette 1: distinct crimson/coral + bright cyan/gold + white so actors pop! */
-    set_palette_entry(1, 0, RGB8(0x10, 0x18, 0x24));
-    set_palette_entry(1, 1, RGB8(0xD9, 0x46, 0x3E));
-    set_palette_entry(1, 2, RGB8(0x54, 0xF4, 0xFF));
-    set_palette_entry(1, 3, RGB8(0xFF, 0xF7, 0xE6));
     /* Mute all 4 SN76489 PSG channels on boot */
     PSG = 0x9Fu;
     PSG = 0xBFu;
@@ -85,7 +80,7 @@ static void retro_gb_oam_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal_
         o->y = (uint8_t)(y + 16);
         o->x = (uint8_t)(x + 8);
         o->tile = tile;
-        o->prop = pal_slot & 0x07;
+        o->prop = pal_slot; /* a color palette, or 0x10 for OBP1 */
     }
 #else
     set_sprite_tile(retro_gb_oam_cursor, (uint8_t)(RETRO_SPR_TILE_BASE + tile));
@@ -110,6 +105,19 @@ static void retro_gb_oam_end(void) {
     retro_gb_oam_shown = used;
 }
 
+/* Text uses palette 0, whatever was under it. */
+static void retro_gb_text_palette(uint8_t col, uint8_t row, uint8_t n) {
+#if !defined(SEGA)
+    static const uint8_t plain[20] = { 0 };
+    if (_cpu != CGB_TYPE) return;
+    VBK_REG = 1;
+    set_bkg_tiles(col, row, n, 1, plain);
+    VBK_REG = 0;
+#else
+    (void)col; (void)row; (void)n;
+#endif
+}
+
 static void retro_gb_clear_screen(void) {
     uint8_t row;
 #if defined(SEGA)
@@ -126,6 +134,7 @@ static void retro_gb_clear_screen(void) {
     };
     for (row = 0; row < 18; ++row) {
         set_bkg_tiles(0, row, 20, 1, blank);
+        retro_gb_text_palette(0, row, 20);
     }
 #endif
 }
@@ -143,6 +152,7 @@ static void retro_gb_print_text(uint8_t col, uint8_t row, const char *text) {
     }
     if (n > 0) {
         set_bkg_tiles(col, row, n, 1, buf);
+        retro_gb_text_palette(col, row, n);
     }
 }
 

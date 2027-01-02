@@ -21,6 +21,8 @@ pub const TILE_FLAG_LADDER: u8 = 0x08;
 pub const TILE_FLAG_WATER: u8 = 0x10;
 pub const TILE_FLAG_BREAKABLE: u8 = 0x20;
 pub const TILE_FLAG_ENCOUNTER: u8 = 0x40;
+/// Binary files only: the names of the top and bottom edge tiles follow the flags.
+const TILE_FLAG_EDGES: u8 = 0x80;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PixelzPalette {
@@ -36,6 +38,9 @@ pub struct PixelzTile {
     pub width: u8,
     pub height: u8,
     pub flags: u8,
+    /// Tile shown instead where a different tile is above (`top=shore`) or below (`bottom=porch`).
+    pub top: Option<String>,
+    pub bottom: Option<String>,
     pub rows: Vec<String>,
 }
 
@@ -347,9 +352,14 @@ impl PixelzFile {
                     let mut w = file.default_tile_w;
                     let mut h = file.default_tile_h;
                     let mut flags = 0u8;
+                    let (mut top, mut bottom) = (None, None);
                     for &tok in &tokens[2..] {
                         if let Some(f) = parse_flag_token(tok) {
                             flags |= f;
+                        } else if let Some(edge) = tok.strip_prefix("top=") {
+                            top = Some(edge.to_string());
+                        } else if let Some(edge) = tok.strip_prefix("bottom=") {
+                            bottom = Some(edge.to_string());
                         } else if let Some((dw, dh)) = parse_dim(tok) {
                             w = dw;
                             h = dh;
@@ -367,6 +377,8 @@ impl PixelzFile {
                         width: w,
                         height: h,
                         flags,
+                        top,
+                        bottom,
                         rows,
                     });
                 }
@@ -448,6 +460,11 @@ impl PixelzFile {
             for fl in flags_to_tokens(t.flags) {
                 head.push(' ');
                 head.push_str(fl);
+            }
+            for (side, edge) in [("top", &t.top), ("bottom", &t.bottom)] {
+                if let Some(edge) = edge {
+                    head.push_str(&format!(" {side}={edge}"));
+                }
             }
             out.push_str(&format!("{head} : {}\n", encode_rle_grid(&t.rows)));
         }
@@ -539,7 +556,12 @@ impl PixelzFile {
             write_str(&mut buf, &t.palette);
             buf.push(t.width);
             buf.push(t.height);
-            buf.push(t.flags);
+            let edges = t.top.is_some() || t.bottom.is_some();
+            buf.push(t.flags | if edges { TILE_FLAG_EDGES } else { 0 });
+            if edges {
+                write_str(&mut buf, t.top.as_deref().unwrap_or(""));
+                write_str(&mut buf, t.bottom.as_deref().unwrap_or(""));
+            }
             write_rle_rows(&mut buf, &t.rows);
         }
         // Sprites
@@ -644,6 +666,12 @@ impl PixelzFile {
             let width = read_u8(&mut pos)?;
             let height = read_u8(&mut pos)?;
             let flags = read_u8(&mut pos)?;
+            let (mut top, mut bottom) = (None, None);
+            if flags & TILE_FLAG_EDGES != 0 {
+                top = Some(read_str(&mut pos)?).filter(|e| !e.is_empty());
+                bottom = Some(read_str(&mut pos)?).filter(|e| !e.is_empty());
+            }
+            let flags = flags & !TILE_FLAG_EDGES;
             let rows = read_rle_rows(&mut pos, width, height)?;
             tiles.push(PixelzTile {
                 name,
@@ -651,6 +679,8 @@ impl PixelzFile {
                 width,
                 height,
                 flags,
+                top,
+                bottom,
                 rows,
             });
         }
@@ -747,12 +777,16 @@ impl PixelzFile {
                     if bool_kv(sec, "water") { flags |= TILE_FLAG_WATER; }
                     if bool_kv(sec, "breakable") { flags |= TILE_FLAG_BREAKABLE; }
                     if bool_kv(sec, "encounter") { flags |= TILE_FLAG_ENCOUNTER; }
+                    let edge = |side: &str| sec.kv.get(side).and_then(Value::as_str).map(str::to_string);
+                    let (top, bottom) = (edge("top"), edge("bottom"));
                     file.tiles.push(PixelzTile {
                         name,
                         palette,
                         width,
                         height,
                         flags,
+                        top,
+                        bottom,
                         rows,
                     });
                 }
@@ -834,6 +868,11 @@ impl PixelzFile {
             kv.insert("palette".to_string(), Value::String(t.palette.clone()));
             for fl in flags_to_tokens(t.flags) {
                 kv.insert(fl.to_string(), Value::Bool(true));
+            }
+            for (side, edge) in [("top", &t.top), ("bottom", &t.bottom)] {
+                if let Some(edge) = edge {
+                    kv.insert(side.to_string(), Value::String(edge.clone()));
+                }
             }
             let mut series = HashMap::new();
             series.insert(
@@ -945,6 +984,18 @@ anim hero_idle 6 : hero
             pixel_assets["animations"]["hero_idle"]["fps"].as_f64(),
             Some(6.0)
         );
+    }
+
+    #[test]
+    fn tile_edges_survive_every_format() {
+        let text = "PIXELZ 1\nbits = 8\ntile_size = 8x8\npal p : k=#101020 r=#e04060\ntile shore p : 8* / 8*\ntile pond p solid top=shore : 8r / 7*\n";
+        let text = text.replace("8* / 8*", "8k / 7*");
+        let file = PixelzFile::from_text(&text).unwrap();
+        assert_eq!(file.tiles[1].top.as_deref(), Some("shore"));
+        assert_eq!(file.tiles[1].bottom, None);
+        assert_eq!(file.tiles[1].flags, TILE_FLAG_SOLID);
+        assert_eq!(PixelzFile::from_bytes(&file.to_binary()).unwrap(), file);
+        assert_eq!(PixelzFile::from_text(&file.to_text()).unwrap(), file);
     }
 
     #[test]

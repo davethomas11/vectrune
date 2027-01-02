@@ -3,6 +3,7 @@
 //! - Neo Geo (`neogeo` -> `.neo`, `NGDevKit` / `m68k-elf-gcc`)
 //! - Commodore Amiga (`amiga` -> `.adf`, `Amiga GCC` / `m68k-elf-gcc`)
 
+use crate::apps::retro::console_art::{self, is_art};
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::picture;
 use crate::apps::retro::nes_assets::{
@@ -196,6 +197,8 @@ pub fn emit_tier3_c_project(
         chipset.id()
     );
     let mut ir = compile_nes_game(doc)?;
+    let room_art = console_art::room_tiles(doc, &project, chipset);
+    let sprite_art = console_art::sprites(doc, &ir, chipset);
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
 
     let bg_tile_count: usize = 128;
@@ -215,28 +218,24 @@ pub fn emit_tier3_c_project(
     let spr_tile_count = max_spr_tile.min(128);
 
     let mut bg_tiles = Vec::with_capacity(bg_tile_count * 32);
+    // The GBA keeps the left pixel in the low bits.
+    let packed = |t: [u8; 64]| picture::packed_4bpp(&t).into_iter().flat_map(|w| w.to_be_bytes().map(|b| b.rotate_left(4)));
     for t in 0..bg_tile_count {
-        bg_tiles.extend_from_slice(&nes_2bpp_to_gba_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16], ir.tile_slots[t]));
+        if is_art(t) {
+            bg_tiles.extend(packed(room_art.tile(t)));
+        } else {
+            bg_tiles.extend_from_slice(&nes_2bpp_to_gba_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16], ir.tile_slots[t]));
+        }
     }
-    let sprite_slots = ir.sprite_slots();
-    let mut spr_tiles = Vec::with_capacity(spr_tile_count * 32);
-    for t in 0..spr_tile_count {
-        spr_tiles.extend_from_slice(&nes_2bpp_to_gba_4bpp(
-            &ir.chr_rom[4096 + t * 16..4096 + (t + 1) * 16],
-            sprite_slots[t],
-        ));
-    }
+    let spr_tiles: Vec<u8> = (0..spr_tile_count).flat_map(|t| packed(sprite_art.tile(t))).collect();
 
+    // Palette 0 is for text. Rooms and pictures take turns with the next ones.
     let bg_colors = crate::apps::retro::nes_assets::slotted_palette(&ir.bg_palettes);
-    let spr_colors = crate::apps::retro::nes_assets::slotted_palette(&ir.spr_palettes);
     let mut bg_pal = [0u16; 16];
-    let mut spr_pal = [0u16; 16];
     for i in 0..13 {
         bg_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(bg_colors[i] & 0x3F) as usize]);
-        spr_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(spr_colors[i] & 0x3F) as usize]);
     }
     bg_pal[15] = rgb_to_snes_color(0xFFFFFF);
-    spr_pal[15] = rgb_to_snes_color(0xFFFFFF);
 
     let mut hdr = String::with_capacity(64 * 1024);
     let _ = writeln!(
@@ -250,11 +249,13 @@ pub fn emit_tier3_c_project(
     for c in bg_pal {
         let _ = write!(hdr, " 0x{c:04X},");
     }
-    hdr.push_str(" };\nstatic const uint16_t RETRO_SPR_PAL[16] = {");
-    for c in spr_pal {
-        let _ = write!(hdr, " 0x{c:04X},");
-    }
     hdr.push_str(" };\n");
+    let words = |w: Vec<u16>| picture::c_words(w.into_iter().map(u32::from));
+    let _ = writeln!(hdr, "static const uint16_t RETRO_ROOM_PAL[96] = {{{}}};", words(room_art.palette_words(6, 16, 1, rgb_to_snes_color)));
+    let _ = writeln!(hdr, "static const uint16_t RETRO_SPR_PAL[128] = {{{}}};", words(sprite_art.palette_words(8, 16, 1, rgb_to_snes_color)));
+    let cells = room_art.cells(|n| n as u32, |n, p| (p + 1) << 12 | n as u32);
+    let _ = writeln!(hdr, "/* Each tile as the tile map holds it */\nstatic const uint16_t RETRO_TILE_CELL[128] = {{{}}};", picture::c_words(cells));
+    let _ = writeln!(hdr, "static const uint8_t RETRO_SPR_PAL_OF[128] = {{{}}};\n", picture::c_words(sprite_art.palette_of.iter().map(|&p| p as u32)));
     let _ = writeln!(hdr, "static const uint8_t RETRO_BG_TILES[{} * 32] __attribute__((aligned(4))) = {{", bg_tile_count);
     write_u8_array(&mut hdr, &bg_tiles);
     let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_SPR_TILES[{} * 32] __attribute__((aligned(4))) = {{", spr_tile_count);
@@ -281,6 +282,7 @@ pub fn emit_tier3_c_project(
         hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3, 4, 4 },\n");
     }
     hdr.push_str("};\n\n");
+    hdr.push_str(&console_art::walk_c(&ir, spr_tile_count));
 
     // RLE rooms
     let room_count = ir.rooms.len().max(1);
@@ -579,10 +581,11 @@ static void pic_step(void) {{
 
 static void clear_screen(void) {{
     uint32_t i;
+    for (i = 0; i < 1024; ++i) MEM_BG0_MAP[i] = 0;
 #if RPG_PIC_N
+    if (pic_on != 255) for (i = 0; i < 96; ++i) MEM_BG_PAL[16 + i] = RETRO_ROOM_PAL[i];
     pic_on = 255;
 #endif
-    for (i = 0; i < 1024; ++i) MEM_BG0_MAP[i] = 0;
 }}
 
 static void print_at(uint16_t col, uint16_t row, const char *txt) {{
@@ -627,7 +630,8 @@ static void oam_end(void) {{
     }}
 }}
 
-static void draw_sprite_entry(int16_t sx, int16_t sy, uint8_t tile, uint8_t is16) {{
+static void draw_sprite_entry(int16_t sx, int16_t sy, uint8_t t, uint8_t is16) {{
+    uint16_t tile = (uint16_t)(t | RETRO_SPR_PAL_OF[t & 127] << 12);
     if (is16) {{
         oam_sprite(sx, sy, tile);
         oam_sprite(sx + 8, sy, (uint16_t)(tile + 1));
@@ -743,7 +747,7 @@ static void draw_room(void) {{
     for (r = 0; r + cam_y < room_h && (room_off_y + r) < 20; ++r) {{
         for (c = 0; c + cam_x < room_w && (room_off_x + c) < 30; ++c) {{
             uint8_t t = room_tiles[(uint16_t)(r + cam_y) * (uint16_t)room_w + (uint16_t)(c + cam_x)];
-            MEM_BG0_MAP[((uint16_t)(room_off_y + r) << 5) + (uint16_t)(room_off_x + c)] = t;
+            MEM_BG0_MAP[((uint16_t)(room_off_y + r) << 5) + (uint16_t)(room_off_x + c)] = RETRO_TILE_CELL[t & 127];
         }}
     }}
 }}
@@ -831,7 +835,8 @@ static void draw_actors(void) {{
         if (def->is_16x16) {{ sx -= 4; sy -= 8; }}
         if (rpg_hidden(sy)) continue;
 #endif
-        draw_sprite_entry(sx, sy, def->sprite_tile, def->is_16x16);
+        draw_sprite_entry(sx, sy, (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER)
+            ? walk_tile(entities[i].def, (prev_keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) != 0) : def->sprite_tile, def->is_16x16);
     }}
     oam_end();
 }}
@@ -848,7 +853,7 @@ static void draw_actors(void) {{
 #define RPG_B KEY_B
 #define RPG_START KEY_START
 #define RPG_PRINT(c, r, s) print_at(c, r, s)
-#define RPG_TILE(c, r, t) MEM_BG0_MAP[((uint16_t)(r) << 5) + (c)] = (t)
+#define RPG_TILE(c, r, t) MEM_BG0_MAP[((uint16_t)(r) << 5) + (c)] = RETRO_TILE_CELL[(t) & 127]
 #define RPG_TILE_UNDER(x, y) room_tiles[(uint16_t)((y) >> 3) * (uint16_t)room_w + (uint16_t)((x) >> 3)]
 #define RPG_CLEAR() clear_screen()
 #if RPG_PIC_N
@@ -919,8 +924,9 @@ int main(void) {{
 
     for (i = 0; i < 16; ++i) {{
         MEM_BG_PAL[i] = RETRO_BG_PAL[i];
-        MEM_OBJ_PAL[i] = RETRO_SPR_PAL[i];
     }}
+    for (i = 0; i < 96; ++i) MEM_BG_PAL[16 + i] = RETRO_ROOM_PAL[i];
+    for (i = 0; i < 128; ++i) MEM_OBJ_PAL[i] = RETRO_SPR_PAL[i];
     for (i = 0; i < sizeof(RETRO_BG_TILES) / 2; ++i) {{
         MEM_VRAM[i] = ((const uint16_t *)RETRO_BG_TILES)[i];
     }}

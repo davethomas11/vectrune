@@ -172,6 +172,13 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
     if is_rpg {
         out.push_str("static const uint8_t RETRO_TILE_SLOTS[128] = {");
         write_byte_array(&mut out, &game.tile_slots[..128]);
+        out.push_str("};\n/* How wrong a tile looks in each background palette */\nRETRO_BANK0_DATA static const uint8_t RETRO_TILE_CLASH[4][128] = {");
+        let clash = game.tile_clash();
+        for slot in 0..4 {
+            out.push('{');
+            write_byte_array(&mut out, &clash.iter().map(|t| t[slot]).collect::<Vec<u8>>());
+            out.push_str("},");
+        }
         out.push_str("};\n");
     }
     out.push('\n');
@@ -735,6 +742,8 @@ pub fn generate_game_main_c(game: &NesCompiledGame) -> String {
 #define BEHAV_PLATFORMER_PLAYER {behav_plat}
 #define BEHAV_TOPDOWN_PLAYER    {behav_top}
 #define BEHAV_COLLECTIBLE       {behav_col}
+/* A player without a direction held stands still. */
+#define STANDS(def) (((def)->behavior == BEHAV_PLATFORMER_PLAYER || (def)->behavior == BEHAV_TOPDOWN_PLAYER) && !(prev_pad & 0x0F))
 #define BEHAV_PATROL            {behav_pat}
 #define BEHAV_BOUNCE            {behav_bounce}
 
@@ -1088,15 +1097,15 @@ __attribute__((noinline)) static void load_room_nt_and_coll(uint8_t room_id) {{
         }}
     }}
     set_prg_bank(0);
-    /* Colour comes in 2x2 blocks: use the palette that most of a block's tiles want. */
+    /* Colour comes in 2x2 blocks: use the palette that is least wrong for a block's tiles. */
     for (y = 2; y < 30; y += 2) for (vx = 0; vx < 32; vx += 2) {{
-        uint8_t votes[4] = {{ 0, 0, 0, 0 }}, k, best = 0;
-        at = ((uint16_t)y << 5) + vx;
-        for (k = 0; k < 4; ++k) {{
-            uint8_t t = nt_shadow[at + ((k & 2) ? 32 : 0) + (k & 1)];
-            if (t && t < 128) ++votes[RETRO_TILE_SLOTS[t] & 3];
+        uint8_t n, best = 0, least = 255;
+        const uint8_t *t = &nt_shadow[((uint16_t)y << 5) + vx];
+        for (n = 0; n < 4; ++n) {{
+            const uint8_t *clash = RETRO_TILE_CLASH[n];
+            uint8_t wrong = (uint8_t)(clash[t[0]] + clash[t[1]] + clash[t[32]] + clash[t[33]]);
+            if (wrong < least) {{ least = wrong; best = n; }}
         }}
-        for (k = 1; k < 4; ++k) if (votes[k] > votes[best]) best = k;
         nt_color(vx, y, best);
     }}
 }}
@@ -1509,7 +1518,7 @@ __attribute__((noinline)) static void render_actors(void) {{
         sy = (int16_t)entities[i].y - ((int16_t)nes_cam_y << 3) + ((int16_t)nes_pad_y << 3);
         if (sx < 0 || sx >= 256 || sy < 32 || sy >= 240) continue;
         if (rpg_hidden((int16_t)(sy - (def->is_16x16 ? 8 : 0)))) continue;
-        draw_actor_sprite((uint8_t)sx, (uint8_t)sy, (def->anim_len > 1)
+        draw_actor_sprite((uint8_t)sx, (uint8_t)sy, (def->anim_len > 1 && !STANDS(def))
             ? def->anim_tiles[(uint8_t)((frame_count >> 3) % def->anim_len)]
             : def->sprite_tile, def->pal_slot, def->is_16x16);
     }}
@@ -1889,7 +1898,7 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
         if (def->behavior == BEHAV_PLATFORMER_PLAYER && (invuln_timer & 4)) {{
             continue;
         }}
-        uint8_t tile = (def->anim_len > 1)
+        uint8_t tile = (def->anim_len > 1 && !STANDS(def))
             ? def->anim_tiles[(uint8_t)((frame_count >> 3) % def->anim_len)]
             : def->sprite_tile;
         draw_actor_sprite(entities[i].x, entities[i].y, tile, def->pal_slot, def->is_16x16);

@@ -204,44 +204,34 @@ __attribute__((noinline, section(".data.pce_far"))) static void pce_far_copy(uin
     __asm__ volatile("lda #1\n\ttam #4\n\tinc\n\ttam #8" : : : "a", "p");
 }
 
-static uint8_t pce_tile_buf[16];
+static uint8_t pce_tile_buf[32];
 
-/* Upload NES-style 2bpp BG tiles (16 bytes each: 8B plane0 + 8B plane1) into PCE 4bpp BG VRAM */
+/* Upload 4bpp BG tiles: 8 words of planes 0 and 1, then 8 words of planes 2 and 3 */
 static void retro_pce_upload_bg_tiles(uint16_t far, uint16_t count) {
     uint16_t t;
     uint8_t r;
     vdc_reg(VDC_REG_VRAM_WRITE_ADDR, PCE_VRAM_BG);
     *IO_VDC_INDEX = VDC_REG_VRAM_DATA;
     for (t = 0; t < count; ++t) {
-        const uint8_t *src = pce_tile_buf;
-        pce_far_copy(pce_tile_buf, (uint16_t)(far + (t << 4)), 16);
-        /* PCE BG tile: 8 words of interleaved (p0, p1), followed by 8 words of (p2, p3)=0 */
-        for (r = 0; r < 8; ++r) {
-            pce_vram_write16((uint16_t)src[r] | ((uint16_t)src[r + 8] << 8));
-        }
-        for (r = 0; r < 8; ++r) {
-            pce_vram_write16(0x0000u);
-        }
+        pce_far_copy(pce_tile_buf, (uint16_t)(far + (t << 5)), 32);
+        for (r = 0; r < 32; r += 2) pce_vram_write16((uint16_t)pce_tile_buf[r] | ((uint16_t)pce_tile_buf[r + 1] << 8));
     }
 }
 
-/* Upload NES-style 2bpp 8x8 sprite tiles into PCE 16x16 4bpp sprite patterns (top-left 8x8) */
+/* Upload 8x8 sprite tiles in the same format into 16x16 sprite patterns (top-left 8x8) */
 static void retro_pce_upload_spr_tiles(uint16_t far, uint16_t count) {
+    static const uint8_t plane_at[4] = { 0, 1, 16, 17 };
     uint16_t t;
-    uint8_t r;
+    uint8_t r, p;
     vdc_reg(VDC_REG_VRAM_WRITE_ADDR, PCE_VRAM_SPR);
     *IO_VDC_INDEX = VDC_REG_VRAM_DATA;
     for (t = 0; t < count; ++t) {
-        const uint8_t *src = pce_tile_buf;
-        pce_far_copy(pce_tile_buf, (uint16_t)(far + (t << 4)), 16);
-        /* Plane 0: 16 words (bit 15..8 = left 8 px) */
-        for (r = 0; r < 8; ++r) pce_vram_write16((uint16_t)src[r] << 8);
-        for (r = 0; r < 8; ++r) pce_vram_write16(0x0000u);
-        /* Plane 1: 16 words */
-        for (r = 0; r < 8; ++r) pce_vram_write16((uint16_t)src[r + 8] << 8);
-        for (r = 0; r < 8; ++r) pce_vram_write16(0x0000u);
-        /* Planes 2 & 3: 32 zero words */
-        for (r = 0; r < 32; ++r) pce_vram_write16(0x0000u);
+        pce_far_copy(pce_tile_buf, (uint16_t)(far + (t << 5)), 32);
+        /* Each plane is 16 words, with the left 8 pixels in the high byte */
+        for (p = 0; p < 4; ++p) {
+            for (r = 0; r < 16; r += 2) pce_vram_write16((uint16_t)pce_tile_buf[(uint8_t)(plane_at[p] + r)] << 8);
+            for (r = 0; r < 8; ++r) pce_vram_write16(0x0000u);
+        }
     }
 }
 
@@ -250,15 +240,17 @@ static inline void pce_vce_write(uint16_t idx, uint16_t val) {
     *IO_VCE_COLOR_DATA = val;
 }
 
-static void retro_pce_load_palettes(const uint16_t *bg_pal, const uint16_t *spr_pal) {
+/* Text in palette 0, then six room palettes from 10 and all eight of the sprites, kept far */
+static void retro_pce_load_palettes(const uint16_t *text, uint16_t far) {
+    uint16_t color[16];
     uint8_t p, c;
     /* Overscan / backdrop color = BG palette 0 color 0 */
-    pce_vce_write(0x0100u, bg_pal[0]);
-    for (p = 0; p < 4; ++p) {
-        for (c = 0; c < 4; ++c) {
-            pce_vce_write(VCE_COLOR_INDEX(p, c), bg_pal[(p << 2) + c]);
-            pce_vce_write(VCE_COLOR_INDEX(16u + p, c), spr_pal[(p << 2) + c]);
-        }
+    pce_vce_write(0x0100u, text[0]);
+    for (c = 0; c < 4; ++c) pce_vce_write(VCE_COLOR_INDEX(0, c), text[c]);
+    for (p = 10; p < 24; ++p) {
+        pce_far_copy((uint8_t *)color, far, 32);
+        for (c = 1; c < 16; ++c) pce_vce_write(VCE_COLOR_INDEX(p, c), color[c]);
+        far += 32;
     }
 }
 

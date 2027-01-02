@@ -175,6 +175,9 @@ pub struct NesCompiledGame {
     pub tile_slots: [u8; 256],
     pub bg_palettes: [u8; 16],
     pub spr_palettes: [u8; 16],
+    /// Names of the palettes in the slots, first four of each.
+    pub tile_palettes: Vec<String>,
+    pub sprite_palettes: Vec<String>,
     pub actors: Vec<NesActorDef>,
     pub rooms: Vec<NesRoomData>,
     pub rules: Vec<NesRule>,
@@ -193,6 +196,31 @@ pub struct NesCompiledGame {
 }
 
 impl NesCompiledGame {
+    /// How wrong each of the first 128 tiles looks in each background palette, 0 to 63 by slot,
+    /// so four of them fit in a byte.
+    pub fn tile_clash(&self) -> Vec<[u8; 4]> {
+        let color = |slot: usize, v: usize| {
+            let c = NES_MASTER_PALETTE[(self.bg_palettes[slot * 4 + v] & 0x3F) as usize];
+            [16, 8, 0].map(|s| (c >> s & 255) as i32)
+        };
+        (0..128)
+            .map(|t| {
+                let chr = &self.chr_rom[t * 16..(t + 1) * 16];
+                let own = (self.tile_slots[t] & 3) as usize;
+                std::array::from_fn(|slot| {
+                    let off = |i: usize| {
+                        let bit = 7 - i % 8;
+                        let v = (chr[i / 8] >> bit & 1) as usize | ((chr[i / 8 + 8] >> bit & 1) as usize) << 1;
+                        let (a, b) = (color(own, v), color(slot, v));
+                        (0..3).map(|k| (a[k] - b[k]).pow(2)).sum::<i32>()
+                    };
+                    let total: i32 = (0..64).map(off).sum();
+                    (total / 64 / 512).min(63) as u8
+                })
+            })
+            .collect()
+    }
+
     /// Palette slot of each sprite tile, for backends that show all four slots at once.
     pub fn sprite_slots(&self) -> [u8; 256] {
         let mut slots = [0u8; 256];
@@ -439,10 +467,14 @@ fn parse_drum_channel(rows: Option<&Vec<Value>>, tempo_bpm: f64) -> Vec<NesMusic
 
 fn parse_palette_entries(doc: &RuneDocument) -> Result<HashMap<String, Vec<u8>>> {
     let mut out = HashMap::new();
-    for section in &doc.sections {
-        if section.path.first().map(String::as_str) != Some("Palette") || section.path.len() != 2 {
-            continue;
-        }
+    let for_nes = |s: &Section| s.path.get(2).is_some_and(|c| c.eq_ignore_ascii_case("nes"));
+    // `@Palette/<name>/nes` comes last, in place of the plain one.
+    let (plain, own): (Vec<&Section>, Vec<&Section>) = doc
+        .sections
+        .iter()
+        .filter(|s| s.path.first().map(String::as_str) == Some("Palette") && (s.path.len() == 2 || for_nes(s)))
+        .partition(|s| s.path.len() == 2);
+    for section in plain.into_iter().chain(own) {
         let name = section.path[1].clone();
         let colors_obj = section
             .kv
@@ -488,23 +520,40 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
     bg_palettes[2] = 0x10;
     bg_palettes[3] = 0x30;
 
-    let mut palette_slots: HashMap<String, u8> = HashMap::new();
-    for (idx, (pal_name, _)) in project.assets.palettes.iter().enumerate() {
-        let slot = (idx.min(3)) as u8;
-        palette_slots.insert(pal_name.clone(), slot);
-        if let Some(colors) = raw_palettes.get(pal_name) {
-            let base = (slot as usize) * 4;
-            bg_palettes[base] = 0x0F;
-            spr_palettes[base] = 0x0F;
-            for (c_i, &nes_col) in colors.iter().take(3).enumerate() {
-                bg_palettes[base + 1 + c_i] = nes_col;
-                spr_palettes[base + 1 + c_i] = nes_col;
-            }
-            // Ensure slot 0 color 3 (used for HUD/Menu font) is always bright and visible against 0x0F black.
-            if slot == 0 && (bg_palettes[3] == 0x0F || colors.len() < 3) {
-                bg_palettes[3] = 0x30;
+    // Up to four palettes serve tiles and sprites alike. With more, each side gets its own four.
+    let tile_palettes: std::collections::BTreeSet<&str> = project.assets.tiles.values().map(|t| t.palette.as_str()).collect();
+    let sprite_palettes: std::collections::BTreeSet<&str> = doc
+        .sections
+        .iter()
+        .filter(|s| s.path.first().map(String::as_str) == Some("Sprite"))
+        .filter(|s| project.assets.sprites.contains_key(&s.path[1..].join("/")))
+        .filter_map(|s| section_str(s, "palette"))
+        .collect();
+    let all: Vec<&str> = project.assets.palettes.keys().map(String::as_str).collect();
+    let (tile_side, sprite_side): (Vec<&str>, Vec<&str>) = if all.len() > 4 {
+        (tile_palettes.into_iter().collect(), sprite_palettes.into_iter().collect())
+    } else {
+        (all.clone(), all)
+    };
+    let fill = |names: &[&str], palettes: &mut [u8; 16]| -> HashMap<String, u8> {
+        let mut slots = HashMap::new();
+        for (idx, name) in names.iter().enumerate() {
+            let slot = idx.min(3);
+            slots.insert(name.to_string(), slot as u8);
+            if let Some(colors) = raw_palettes.get(*name) {
+                palettes[slot * 4] = 0x0F;
+                for (i, &color) in colors.iter().take(3).enumerate() {
+                    palettes[slot * 4 + 1 + i] = color;
+                }
             }
         }
+        slots
+    };
+    let palette_slots = fill(&tile_side, &mut bg_palettes);
+    let sprite_slots = fill(&sprite_side, &mut spr_palettes);
+    // The HUD and menu font uses slot 0 color 3, which must show on black.
+    if bg_palettes[3] == 0x0F || tile_side.first().and_then(|n| raw_palettes.get(*n)).is_some_and(|c| c.len() < 3) {
+        bg_palettes[3] = 0x30;
     }
 
     // 2. Build 8KB CHR-ROM: Pattern Table 0 (BG + ASCII font 0x20..=0x5F), Pattern Table 1 (Sprites).
@@ -588,7 +637,7 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         if section.path.first().map(String::as_str) == Some("Sprite") && section.path.len() >= 2 {
             let sname = section.path[1..].join("/");
             let pal = section_str(section, "palette").unwrap_or_default();
-            sprite_pal_slots.insert(sname, palette_slots.get(pal).copied().unwrap_or(0));
+            sprite_pal_slots.insert(sname, sprite_slots.get(pal).copied().unwrap_or(0));
         }
     }
     // Prioritize sprites directly referenced by @Actor, @Party, and @Enemy so they get full 16x16 CHR slots first.
@@ -608,6 +657,13 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             }
         }
     }
+    let (color_sets, _) = crate::apps::retro::assets::parse_palettes(doc)?;
+    let sprite_colors: HashMap<String, &str> = doc
+        .sections
+        .iter()
+        .filter(|s| s.path.first().map(String::as_str) == Some("Sprite"))
+        .filter_map(|s| Some((s.path[1..].join("/"), section_str(s, "palette")?)))
+        .collect();
     let mut next_spr_tile: u8 = 1;
     if let Some(spr_map) = pixel_assets.get("sprites").and_then(Json::as_object) {
         let mut ordered_sprites: Vec<(&String, &Json)> = spr_map.iter().collect();
@@ -618,10 +674,20 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             }
             let w = data.get("width").and_then(Json::as_u64).unwrap_or(8) as usize;
             let h = data.get("height").and_then(Json::as_u64).unwrap_or(8) as usize;
+            // `pixel::assets` numbers colors as it meets them: use the palette's own order.
+            let rank: Vec<u8> = {
+                let palette = sprite_colors.get(sname.as_str()).and_then(|p| color_sets.get(*p));
+                let of = |c: &Json| {
+                    let rgb = c.as_u64().map(|n| n as u32).or_else(|| c.as_str().and_then(|s| u32::from_str_radix(s.trim_start_matches('#').get(..6)?, 16).ok()))?;
+                    crate::apps::retro::assets::color_rank(palette?, rgb)
+                };
+                let colors = data.get("colors").and_then(Json::as_array).map(Vec::as_slice).unwrap_or_default();
+                colors.iter().enumerate().map(|(i, c)| of(c).unwrap_or(i as u8)).collect()
+            };
             let pixels_u8: Vec<u8> = data
                 .get("pixels")
                 .and_then(Json::as_array)
-                .map(|arr| arr.iter().map(|v| v.as_u64().unwrap_or(0) as u8).collect())
+                .map(|arr| arr.iter().map(|v| v.as_u64().and_then(|i| rank.get(i as usize)).copied().unwrap_or(0)).collect())
                 .unwrap_or_default();
             if w == 16 && h == 16 && pixels_u8.len() >= 256 && next_spr_tile <= 251 && actor_sprite_priority.contains(sname) {
                 let id = next_spr_tile;
@@ -967,6 +1033,8 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
             }
         }
 
+        crate::apps::retro::assets::lay_edges(&project.assets.tiles, &mut nametable, 32);
+
         // Full unclipped tile grid & spawns for scrolling RPG maps (up to 64x48)
         let full_h = grid.len().min(48);
         let full_w = grid
@@ -1014,6 +1082,8 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
                 }
             }
         }
+
+        crate::apps::retro::assets::lay_edges(&project.assets.tiles, &mut full_tiles, full_w);
 
         let hud_index = section_str(section, "hud")
             .and_then(|h| hud_indices.get(h).copied())
@@ -1289,6 +1359,8 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         victory_menu,
         sprite_tile_map,
         sprite_16x16_map,
+        tile_palettes: tile_side.iter().map(|n| n.to_string()).collect(),
+        sprite_palettes: sprite_side.iter().map(|n| n.to_string()).collect(),
         rpg: project.rpg,
     })
 }

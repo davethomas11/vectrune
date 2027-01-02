@@ -4,6 +4,7 @@
 //! - Sega Master System (`sms` -> `.sms`, `lcc -mz80:sms`)
 //! - Sega Game Gear (`gg` -> `.gg`, `lcc -mz80:gg`)
 
+use crate::apps::retro::console_art::{self, is_art};
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
@@ -63,6 +64,25 @@ pub fn encode_sms_tile_4bpp(pixels_8x8: &[u8]) -> [u8; 32] {
             }
         }
         out[y * 4..y * 4 + 4].copy_from_slice(&p);
+    }
+    out
+}
+
+/// A color as the Master System or Game Gear holds it.
+fn sega_color(chipset: Chipset, c: u32) -> u16 {
+    let (r, g, b) = ((c >> 16 & 255) as u16, (c >> 8 & 255) as u16, (c & 255) as u16);
+    match chipset {
+        Chipset::Gg => r >> 4 | (g >> 4) << 4 | (b >> 4) << 8,
+        _ => r >> 6 | (g >> 6) << 2 | (b >> 6) << 4,
+    }
+}
+
+/// A tile of color numbers 0 to 3. A blank room tile holds 255, which shows as black.
+fn gb_2bpp(pixels: &[u8; 64]) -> [u8; 16] {
+    let mut out = [0u8; 16];
+    for (i, &c) in pixels.iter().enumerate().filter(|(_, &c)| c < 4) {
+        out[i / 8 * 2] |= (c & 1) << (7 - i % 8);
+        out[i / 8 * 2 + 1] |= (c >> 1) << (7 - i % 8);
     }
     out
 }
@@ -277,12 +297,7 @@ fn picture_data(chipset: Chipset, p: &Fitted) -> (Vec<u8>, usize) {
         for slot in 0..palettes {
             for i in 0..colors {
                 let c = p.palettes.get(slot).and_then(|p| p.get(i)).copied().unwrap_or(0);
-                let (r, g, b) = ((c >> 16 & 255) as u16, (c >> 8 & 255) as u16, (c & 255) as u16);
-                let value = match chipset {
-                    Chipset::Sms => r >> 6 | (g >> 6) << 2 | (b >> 6) << 4,
-                    Chipset::Gg => r >> 4 | (g >> 4) << 4 | (b >> 4) << 8,
-                    _ => rgb_to_snes_color(c),
-                };
+                let value = if sega { sega_color(chipset, c) } else { rgb_to_snes_color(c) };
                 data.extend(value.to_le_bytes());
             }
         }
@@ -429,6 +444,8 @@ pub fn emit_gbdk_c_project(
         chipset.id()
     );
     let mut ir = compile_nes_game(doc)?;
+    let room_art = console_art::room_tiles(doc, &project, chipset);
+    let sprite_art = console_art::sprites(doc, &ir, chipset);
 
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     fs::write(dir.join("retro_hal_gb.c"), RETRO_HAL_GB_C).context("writing retro_hal_gb.c")?;
@@ -456,16 +473,32 @@ pub fn emit_gbdk_c_project(
     }
     let spr_tile_count = max_spr_tile.min(128);
 
-    // GBDK-2020's `set_bkg_data` and `set_sprite_data` take 16-byte 2bpp tiles on all four targets
-    // (GB, GBC, SMS, and GG — on SMS/GG, GBDK expands 2bpp -> 4bpp via `_current_2bpp_palette`).
-    let mut bg_tiles = Vec::with_capacity(bg_tile_count * 16);
-    let mut spr_tiles = Vec::with_capacity(spr_tile_count * 16);
+    // The font has two planes on every console, and art has four on the Master System and Game Gear.
+    let is_sega = matches!(chipset, Chipset::Sms | Chipset::Gg);
+    let mut bg_tiles = Vec::with_capacity(bg_tile_count * 32);
+    let mut spr_tiles = Vec::with_capacity(spr_tile_count * 32);
     for t in 0..bg_tile_count {
-        bg_tiles.extend_from_slice(&nes_2bpp_to_gb_2bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
+        if is_sega {
+            // Colors 0 to 3 are for text.
+            let px = if is_art(t) {
+                room_art.tiles[t].map(|c| if c == 0 { 0 } else { c + 3 })
+            } else {
+                let font = &ir.chr_rom[t * 16..(t + 1) * 16];
+                std::array::from_fn(|i| (font[i / 8] >> (7 - i % 8) & 1) | (font[i / 8 + 8] >> (7 - i % 8) & 1) << 1)
+            };
+            bg_tiles.extend_from_slice(&encode_sms_tile_4bpp(&px));
+        } else if is_art(t) {
+            bg_tiles.extend_from_slice(&gb_2bpp(&room_art.tile(t)));
+        } else {
+            bg_tiles.extend_from_slice(&nes_2bpp_to_gb_2bpp(&ir.chr_rom[t * 16..(t + 1) * 16]));
+        }
     }
     for t in 0..spr_tile_count {
-        let off = 4096 + t * 16;
-        spr_tiles.extend_from_slice(&nes_2bpp_to_gb_2bpp(&ir.chr_rom[off..off + 16]));
+        if is_sega {
+            spr_tiles.extend_from_slice(&encode_sms_tile_4bpp(&sprite_art.tiles[t]));
+        } else {
+            spr_tiles.extend_from_slice(&gb_2bpp(&sprite_art.tiles[t]));
+        }
     }
 
     let cgb_pal: [u16; 4] = [
@@ -488,12 +521,28 @@ pub fn emit_gbdk_c_project(
         "static const uint16_t RETRO_CGB_PAL0[4] = {{ 0x{:04X}, 0x{:04X}, 0x{:04X}, 0x{:04X} }};",
         cgb_pal[0], cgb_pal[1], cgb_pal[2], cgb_pal[3]
     );
+    // Rooms and pictures take turns with the palettes after the text.
+    let words = |w: Vec<u16>| picture::c_words(w.into_iter().map(u32::from));
+    match chipset {
+        Chipset::Gbc => {
+            let _ = writeln!(hdr, "#define RETRO_ROOM_PAL_N 7\nstatic const uint16_t RETRO_ROOM_PAL[28] = {{{}}};", words(room_art.palette_words(7, 4, 0, rgb_to_snes_color)));
+            let _ = writeln!(hdr, "static const uint16_t RETRO_SPR_PAL[32] = {{{}}};", words(sprite_art.palette_words(8, 4, 1, rgb_to_snes_color)));
+            hdr.push_str("#ifndef RETRO_DATA_BANK1_DEFS_ONLY\n");
+            let _ = writeln!(hdr, "static const uint8_t RETRO_TILE_PAL[128] = {{{}}};", picture::c_words(room_art.cells(|_| 0, |_, p| p + 1)));
+            let _ = writeln!(hdr, "static const uint8_t RETRO_SPR_PAL_OF[128] = {{{}}};\n#endif", picture::c_words(sprite_art.palette_of.iter().map(|&p| p as u32)));
+        }
+        Chipset::Sms | Chipset::Gg => {
+            let color = |rgb: u32| sega_color(chipset, rgb);
+            let _ = writeln!(hdr, "static const uint16_t RETRO_ROOM_PAL[12] = {{{}}};", words(room_art.palette_words(1, 12, 0, color)));
+            let _ = writeln!(hdr, "static const uint16_t RETRO_SPR_PAL[16] = {{{}}};", words(sprite_art.palette_words(1, 16, 1, color)));
+        }
+        _ => {}
+    }
     // Put BG & Sprite tile data in ROM Bank 2 (`tiles_data.c`) on all GBDK targets so Bank 0+1
     // stays well below 0x7FF0 (SMS TMR SEGA header) and large RPGs fit cleanly.
     // On GB/GBC, we also place music & RPG tables in ROM Bank 1 (`data_bank1.c`,
     // mapped by default at 0x4000..0x7FFF) so `main.c` + GBDK `_HOME` stay strictly in Bank 0
     // (< 0x4000), making `SWITCH_ROM(2)` inside `retro_load_bank2_tiles()` 100% safe!
-    let is_sega = matches!(chipset, Chipset::Sms | Chipset::Gg);
     let mut bank1_c = String::with_capacity(32 * 1024);
     bank1_c.push_str("#pragma bank 1\n#define RETRO_DATA_BANK1_DEFS_ONLY\n#include <stdint.h>\n#include <gbdk/platform.h>\n#include \"game_data.h\"\n\n");
     let _ = writeln!(hdr, "#define RETRO_MAPS_ALWAYS_MAPPED {}", is_sega as u8);
@@ -552,6 +601,7 @@ pub fn emit_gbdk_c_project(
         hdr.push_str("    { 1, 0, 0, 0, 8, 8, 2, 1, 5, 3, 4, 4 },\n");
     }
     hdr.push_str("};\n\n");
+    hdr.push_str(&console_art::walk_c(&ir, spr_tile_count));
 
     // Compile all rooms as RLE-compressed full-size maps (up to 64x40) with full tile-coord spawns.
     let room_count = ir.rooms.len();
@@ -1034,6 +1084,16 @@ static void step_music(void) {{
 #endif
 }}
 
+/* Colors of the room's tiles, which pictures borrow. */
+static void room_palettes(void) {{
+#if defined(SEGA)
+    uint8_t i;
+    for (i = 0; i < 12; ++i) set_palette_entry(0, (uint8_t)(i + 4), RETRO_ROOM_PAL[i]);
+#elif RETRO_GB_COLOR
+    if (_cpu == CGB_TYPE) set_bkg_palette(1, 7, RETRO_ROOM_PAL);
+#endif
+}}
+
 #if RETRO_HAS_RPG
 static void draw_hud(void);
 {rpg_common}
@@ -1123,15 +1183,18 @@ static void pic_off(void) {{
         uint8_t r;
         for (r = 0; r < RETRO_SCR_H; ++r) set_tile_map(0, r, RETRO_SCR_W, 1, blank);
     }}
-#elif RETRO_GB_COLOR
-    if (_cpu == CGB_TYPE) {{ VBK_REG = 1; retro_gb_clear_screen(); VBK_REG = 0; }}
 #endif
     retro_gb_clear_screen();
 #if RETRO_GB_BG_COUNT > 96
     RPG_BANK(2);
+#if defined(SEGA)
+    set_bkg_native_data(96, RETRO_GB_BG_COUNT - 96, RETRO_GB_BG_TILES + 96 * 32);
+#else
     set_bkg_data(96, RETRO_GB_BG_COUNT - 96, RETRO_GB_BG_TILES + 96 * 16);
+#endif
     RPG_BANK_HOME();
 #endif
+    room_palettes();
 }}
 #else
 #define pic_off()
@@ -1171,9 +1234,18 @@ static void draw_hline(uint8_t row, uint8_t ch) {{
     if (row >= RETRO_SCR_H) return;
     for (i = 0; i < RETRO_SCR_W; ++i) buf[i] = ch;
     set_bkg_tiles(0, row, RETRO_SCR_W, 1, buf);
+    retro_gb_text_palette(0, row, RETRO_SCR_W);
 }}
 
+/* The Game Boy's lighter sprite palette, for fighters in front of a dark backdrop. */
+static uint8_t sprite_light = 0;
+
 static void draw_actor_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal, uint8_t is16) {{
+#if RETRO_GB_COLOR
+    pal = RETRO_SPR_PAL_OF[tile & 127];
+#else
+    pal = sprite_light;
+#endif
     if (is16) {{
         uint8_t dx = (x >= 4) ? (uint8_t)(x - 4) : 0;
         uint8_t dy = (y >= 8) ? (uint8_t)(y - 8) : 0;
@@ -1194,13 +1266,27 @@ RETRO_SHARED uint8_t tile_flags_at(uint16_t px, uint16_t py) {{
     return (t < 128) ? RETRO_TILE_FLAGS[t] : 0;
 }}
 
+/* A row of room tiles, and their palettes on the Game Boy Color. */
+static void room_row(uint8_t row, const uint8_t *tiles) {{
+    set_bkg_tiles(0, row, RETRO_SCR_W, 1, tiles);
+#if RETRO_GB_COLOR
+    if (_cpu == CGB_TYPE) {{
+        uint8_t pal[RETRO_SCR_W], i;
+        for (i = 0; i < RETRO_SCR_W; ++i) pal[i] = RETRO_TILE_PAL[tiles[i] & 127];
+        VBK_REG = 1;
+        set_bkg_tiles(0, row, RETRO_SCR_W, 1, pal);
+        VBK_REG = 0;
+    }}
+#endif
+}}
+
 static void draw_viewport(void) {{
     uint8_t sy, sx;
     if (pad_x == 0 && pad_y == 1 && (uint8_t)(cam_x + RETRO_SCR_W) <= cur_w && (uint8_t)(cam_y + RETRO_VIEW_H) <= cur_h) {{
         /* Fast path for scrolling rooms: zero multiplies and zero row buffer copies */
         uint16_t off = row_offsets[cam_y] + cam_x;
         for (sy = 1; sy < RETRO_SCR_H; ++sy) {{
-            set_bkg_tiles(0, sy, RETRO_SCR_W, 1, &cur_map[off]);
+            room_row(sy, &cur_map[off]);
             off += cur_w;
         }}
         return;
@@ -1221,7 +1307,7 @@ static void draw_viewport(void) {{
             }} else {{
                 for (sx = 0; sx < RETRO_SCR_W; ++sx) row_buf[sx] = 0;
             }}
-            set_bkg_tiles(0, sy, RETRO_SCR_W, 1, row_buf);
+            room_row(sy, row_buf);
         }}
     }}
 }}
@@ -1391,21 +1477,29 @@ RETRO_SHARED void draw_actors(void) {{
 #if RETRO_HAS_RPG
         if (rpg_hidden(def->is_16x16 ? (int16_t)(sy - 8) : sy)) continue;
 #endif
-        draw_actor_sprite((uint8_t)sx, (uint8_t)sy, def->sprite_tile, def->pal_slot, def->is_16x16);
+        draw_actor_sprite((uint8_t)sx, (uint8_t)sy, (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER)
+            ? walk_tile(e->def, (prev_pad & (J_UP | J_DOWN | J_LEFT | J_RIGHT)) != 0) : def->sprite_tile, def->pal_slot, def->is_16x16);
     }}
     retro_gb_oam_end();
 }}
 
 #if RETRO_HAS_RPG
 void rpgb_print(uint8_t col, uint8_t row, const char *s) {{ retro_gb_print_text(col, row, s); }}
-void rpgb_tile(uint8_t col, uint8_t row, uint8_t tile) {{ set_bkg_tiles(col, row, 1, 1, &tile); }}
+void rpgb_tile(uint8_t col, uint8_t row, uint8_t tile) {{
+    set_bkg_tiles(col, row, 1, 1, &tile);
+#if RETRO_GB_COLOR
+    if (_cpu == CGB_TYPE) {{ VBK_REG = 1; set_bkg_tiles(col, row, 1, 1, &RETRO_TILE_PAL[tile & 127]); VBK_REG = 0; }}
+#endif
+}}
 uint8_t rpgb_tile_under(uint16_t x, uint16_t y) {{ return cur_map[row_offsets[(uint8_t)(y >> 3)] + (uint8_t)(x >> 3)]; }}
 void rpgb_clear(void) {{ pic_off(); retro_gb_clear_screen(); }}
 void rpgb_oam_begin(void) {{ retro_gb_oam_begin(); }}
 /* draw_actor_sprite takes the map position a 16x16 character stands on. */
 void rpgb_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t is16, uint8_t pal) {{
     if (is16) {{ x += 4; y += 8; }}
+    sprite_light = 0x10;
     draw_actor_sprite((uint8_t)x, (uint8_t)y, tile, pal, is16);
+    sprite_light = 0;
 }}
 void rpgb_oam_end(void) {{ retro_gb_oam_end(); }}
 void rpgb_beep(void) {{ retro_gb_sfx(0); }}
@@ -1595,20 +1689,27 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
 void main(void) {{
     DISPLAY_OFF;
 #if defined(SEGA)
-    set_2bpp_palette(COMPAT_PALETTE(0, 1, 2, 3));
     SWITCH_ROM2(2);
-    set_bkg_data(0, RETRO_GB_BG_COUNT, RETRO_GB_BG_TILES);
-    set_sprite_data(RETRO_SPR_TILE_BASE, RETRO_GB_SPR_COUNT, RETRO_GB_SPR_TILES);
+    set_bkg_native_data(0, RETRO_GB_BG_COUNT, RETRO_GB_BG_TILES);
+    set_sprite_native_data(RETRO_SPR_TILE_BASE, RETRO_GB_SPR_COUNT, RETRO_GB_SPR_TILES);
 #else
     retro_load_bank2_tiles();
 #endif
 #if !defined(SEGA)
     if (_cpu == CGB_TYPE) {{
 {gbc_speed_stmt}        set_bkg_palette(0, 1, RETRO_CGB_PAL0);
+#if RETRO_GB_COLOR
+        set_sprite_palette(0, 8, RETRO_SPR_PAL);
+#else
         set_sprite_palette(0, 1, RETRO_CGB_PAL0);
+#endif
     }}
 #endif
     retro_gb_init();
+#if defined(SEGA)
+    {{ uint8_t i; for (i = 1; i < 16; ++i) set_palette_entry(1, i, RETRO_SPR_PAL[i]); }}
+#endif
+    room_palettes();
     add_VBL(step_music);
 #if RETRO_HAS_RPG
     RPG_BANK_HOME();

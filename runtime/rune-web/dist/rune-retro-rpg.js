@@ -1852,10 +1852,10 @@ function rpgDrawBox(x, y, w, h, borderCol) {
 function rpgGbShade(hex) {
   const n = parseInt(String(hex).slice(1, 7), 16);
   const lum = ((n >> 16) * 3 + (n >> 8 & 255) * 6 + (n & 255)) / 10;
-  return lum < 50 ? "#0f380f" : lum < 105 ? "#306230" : lum < 170 ? "#8bac0f" : "#9bbc0f";
+  return lum < 50 ? "#0f380f" : lum < 80 ? "#306230" : lum < 170 ? "#8bac0f" : "#9bbc0f";
 }
 function rpgDrawScaledSprite(spriteName, spriteTile, palSlot, dx, dy, scale, cols, flipX, rawScale, isBattle) {
-  const pal = cols.slots && cols.slots[palSlot & 3] || (palSlot === 1 ? cols.p1 : cols.p0);
+  const pal = cols.sprSlots && cols.sprSlots[palSlot & 3] || (palSlot === 1 ? cols.p1 : cols.p0);
   const ovs = RETRO_GAME.spriteOverrides || {};
   const is16 = !!activeChipset.is16Bit;
   const ov = (isBattle && is16 ? ovs[spriteName + "/battle16"] : null) || ovs[spriteName + "/" + activeChipset.id] || (is16 ? ovs[spriteName + "/16bit"] : null) || ovs[spriteName];
@@ -1910,7 +1910,7 @@ function rpgDrawPortrait(member, x, y, boxSize, cols) {
     const sc = Math.max(1, Math.floor((boxSize - 4) / Math.max(ov.w, ov.h)));
     const ox = x + Math.floor((boxSize - ov.w * sc) / 2);
     const oy = y + Math.floor((boxSize - ov.h * sc) / 2);
-    const pal = cols.slots && cols.slots[member.palSlot & 3] || cols.p0;
+    const pal = cols.sprSlots && cols.sprSlots[member.palSlot & 3] || cols.p0;
     const isGb = activeChipset.id === "gb";
     for (let py = 0; py < ov.h; py++) {
       for (let px = 0; px < ov.w; px++) {
