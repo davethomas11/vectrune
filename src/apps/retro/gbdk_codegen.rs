@@ -1239,22 +1239,23 @@ static void draw_hline(uint8_t row, uint8_t ch) {{
 
 /* The Game Boy's lighter sprite palette, for fighters in front of a dark backdrop. */
 static uint8_t sprite_light = 0;
+#if RETRO_GB_COLOR
+#define SPR_PAL(n) RETRO_SPR_PAL_OF[(uint8_t)(n)] /* each 8x8 part has its own palette */
+#else
+#define SPR_PAL(n) pal
+#endif
 
 static void draw_actor_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal, uint8_t is16) {{
-#if RETRO_GB_COLOR
-    pal = RETRO_SPR_PAL_OF[tile & 127];
-#else
     pal = sprite_light;
-#endif
     if (is16) {{
         uint8_t dx = (x >= 4) ? (uint8_t)(x - 4) : 0;
         uint8_t dy = (y >= 8) ? (uint8_t)(y - 8) : 0;
-        retro_gb_oam_sprite(dx, dy, tile, pal);
-        retro_gb_oam_sprite((uint8_t)(dx + 8), dy, (uint8_t)(tile + 1), pal);
-        retro_gb_oam_sprite(dx, (uint8_t)(dy + 8), (uint8_t)(tile + 2), pal);
-        retro_gb_oam_sprite((uint8_t)(dx + 8), (uint8_t)(dy + 8), (uint8_t)(tile + 3), pal);
+        retro_gb_oam_sprite(dx, dy, tile, SPR_PAL(tile));
+        retro_gb_oam_sprite((uint8_t)(dx + 8), dy, (uint8_t)(tile + 1), SPR_PAL(tile + 1));
+        retro_gb_oam_sprite(dx, (uint8_t)(dy + 8), (uint8_t)(tile + 2), SPR_PAL(tile + 2));
+        retro_gb_oam_sprite((uint8_t)(dx + 8), (uint8_t)(dy + 8), (uint8_t)(tile + 3), SPR_PAL(tile + 3));
     }} else {{
-        retro_gb_oam_sprite(x, y, tile, pal);
+        retro_gb_oam_sprite(x, y, tile, SPR_PAL(tile));
     }}
 }}
 

@@ -630,15 +630,17 @@ static void oam_end(void) {{
     }}
 }}
 
+/* A sprite tile with its palette: each 8x8 part has its own. */
+#define SPR(n) ((uint16_t)((n) | RETRO_SPR_PAL_OF[n] << 12))
+
 static void draw_sprite_entry(int16_t sx, int16_t sy, uint8_t t, uint8_t is16) {{
-    uint16_t tile = (uint16_t)(t | RETRO_SPR_PAL_OF[t & 127] << 12);
     if (is16) {{
-        oam_sprite(sx, sy, tile);
-        oam_sprite(sx + 8, sy, (uint16_t)(tile + 1));
-        oam_sprite(sx, sy + 8, (uint16_t)(tile + 2));
-        oam_sprite(sx + 8, sy + 8, (uint16_t)(tile + 3));
+        oam_sprite(sx, sy, SPR(t));
+        oam_sprite(sx + 8, sy, SPR(t + 1));
+        oam_sprite(sx, sy + 8, SPR(t + 2));
+        oam_sprite(sx + 8, sy + 8, SPR(t + 3));
     }} else {{
-        oam_sprite(sx, sy, tile);
+        oam_sprite(sx, sy, SPR(t));
     }}
 }}
 

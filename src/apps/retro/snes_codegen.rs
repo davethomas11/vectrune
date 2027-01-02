@@ -515,14 +515,15 @@ static u8 tile_flags_at(s16 px, s16 py) {{
 }}
 
 static void draw_sprite_entry(s16 sx, s16 sy, u8 tile, u8 pal, u8 is16) {{
-    pal = RETRO_SPR_PAL_OF[tile & 127];
+    const u8 *p = &RETRO_SPR_PAL_OF[tile]; /* each 8x8 part has its own palette */
+    (void)pal;
     if (is16) {{
-        retro_snes_oam_sprite(sx, sy, tile, pal);
-        retro_snes_oam_sprite(sx + 8, sy, (u16)(tile + 1), pal);
-        retro_snes_oam_sprite(sx, sy + 8, (u16)(tile + 2), pal);
-        retro_snes_oam_sprite(sx + 8, sy + 8, (u16)(tile + 3), pal);
+        retro_snes_oam_sprite(sx, sy, tile, p[0]);
+        retro_snes_oam_sprite(sx + 8, sy, (u16)(tile + 1), p[1]);
+        retro_snes_oam_sprite(sx, sy + 8, (u16)(tile + 2), p[2]);
+        retro_snes_oam_sprite(sx + 8, sy + 8, (u16)(tile + 3), p[3]);
     }} else {{
-        retro_snes_oam_sprite(sx, sy, tile, pal);
+        retro_snes_oam_sprite(sx, sy, tile, p[0]);
     }}
 }}
 

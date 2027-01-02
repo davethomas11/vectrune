@@ -415,19 +415,19 @@ static void draw_hline(uint8_t y, char ch) {{
 }}
 
 static void draw_actor_sprite(int16_t sx, int16_t sy, uint8_t tile, uint8_t pal, uint8_t is16) {{
-    pal = RETRO_SPR_PAL_OF[tile & 127u];
+    (void)pal; /* each 8x8 part has its own palette */
 #if RETRO_HAS_RPG
     /* 16x16 characters stand on their 8x8 map tile, as on the other consoles. */
     if (is16) {{ sx -= 4; sy -= 8; }}
 #endif
     if (sx < -16 || sx >= 256 || sy < 0 || sy >= 224) return;
     if (is16) {{
-        retro_pce_oam_sprite((uint8_t)sx, (uint8_t)sy, tile, pal);
-        retro_pce_oam_sprite((uint8_t)(sx + 8), (uint8_t)sy, (uint8_t)(tile + 1u), pal);
-        retro_pce_oam_sprite((uint8_t)sx, (uint8_t)(sy + 8), (uint8_t)(tile + 2u), pal);
-        retro_pce_oam_sprite((uint8_t)(sx + 8), (uint8_t)(sy + 8), (uint8_t)(tile + 3u), pal);
+        retro_pce_oam_sprite((uint8_t)sx, (uint8_t)sy, tile, RETRO_SPR_PAL_OF[tile]);
+        retro_pce_oam_sprite((uint8_t)(sx + 8), (uint8_t)sy, (uint8_t)(tile + 1u), RETRO_SPR_PAL_OF[tile + 1u]);
+        retro_pce_oam_sprite((uint8_t)sx, (uint8_t)(sy + 8), (uint8_t)(tile + 2u), RETRO_SPR_PAL_OF[tile + 2u]);
+        retro_pce_oam_sprite((uint8_t)(sx + 8), (uint8_t)(sy + 8), (uint8_t)(tile + 3u), RETRO_SPR_PAL_OF[tile + 3u]);
     }} else {{
-        retro_pce_oam_sprite((uint8_t)sx, (uint8_t)sy, tile, pal);
+        retro_pce_oam_sprite((uint8_t)sx, (uint8_t)sy, tile, RETRO_SPR_PAL_OF[tile]);
     }}
 }}
 

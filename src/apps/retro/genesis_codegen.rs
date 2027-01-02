@@ -374,7 +374,7 @@ static void select_music(s8 idx) {{
 
 static void draw_actor_sprite(s16 sx, s16 sy, u8 stile, u8 pal, u8 is16) {{
     u16 base = (u16)(RETRO_GEN_SPR_TILE_BASE + stile);
-    u8 p = RETRO_SPR_PAL_OF[stile & 127];
+    const u8 *p = &RETRO_SPR_PAL_OF[stile]; /* each 8x8 part has its own palette */
     (void)pal;
 #if RETRO_HAS_RPG
     /* 16x16 characters stand on their 8x8 map tile, as on the other consoles. */
@@ -382,12 +382,12 @@ static void draw_actor_sprite(s16 sx, s16 sy, u8 stile, u8 pal, u8 is16) {{
 #endif
     if (sx < -16 || sx >= 320 || sy < -16 || sy >= 224) return;
     if (is16) {{
-        retro_gen_oam_sprite(sx, sy, base, p);
-        retro_gen_oam_sprite(sx + 8, sy, base + 1, p);
-        retro_gen_oam_sprite(sx, sy + 8, base + 2, p);
-        retro_gen_oam_sprite(sx + 8, sy + 8, base + 3, p);
+        retro_gen_oam_sprite(sx, sy, base, p[0]);
+        retro_gen_oam_sprite(sx + 8, sy, base + 1, p[1]);
+        retro_gen_oam_sprite(sx, sy + 8, base + 2, p[2]);
+        retro_gen_oam_sprite(sx + 8, sy + 8, base + 3, p[3]);
     }} else {{
-        retro_gen_oam_sprite(sx, sy, base, p);
+        retro_gen_oam_sprite(sx, sy, base, p[0]);
     }}
 }}
 
