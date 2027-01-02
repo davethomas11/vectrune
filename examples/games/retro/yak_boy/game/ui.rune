@@ -35,6 +35,13 @@ scenes:
     "room_again | SOUTH VANCOUVER, 1996. THE PIZZA IS STACKED. THE BOOMBOX IS CRANKED. | MINA: ALL 4 YAKBOY FLOPPIES, SAFE. DEX: I MADE BACKUPS! GORDY: WHAT'S A BACKUP? | GORDY: SO... DO WE WRITE YAKBOY 5?"
     "the_end | '...HEH. MOO. YAK YAK!!'"
 
+# Plays when the whole squad is out. The game over menu comes after it.
+@Cutscene/clean_corp_wins
+music = gameover_theme
+scenes:
+    "spotless_city | MEGA-CLEAN CORP WINS. CANADA IS MOPPED FROM COAST TO COAST. | EVEN THE COBRA GEESE SMELL LIKE LEMON NOW."
+    "beige_yak | YAK BOY GETS A HAIRCUT, A BEIGE TIE, AND A DESK WITH NO STICKERS ON IT. | '...moo.'"
+
 # A line after a gap is a heading. "sprite | text" puts a sprite next to the text.
 @Credits/credits
 music = title_theme
@@ -106,8 +113,10 @@ items:
 title = "GAME OVER"
 subtitle = "CANADA WAS SANITIZED"
 music = gameover_theme
+cutscene = clean_corp_wins
 items:
-    "TRY AGAIN" -> yak_room
+    "LOAD A SAVE" -> load
+    "BACK TO TITLE" -> title
 
 @Menu/victory
 title = "THE NEXT FRONTIER SAVED!"

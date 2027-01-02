@@ -390,6 +390,8 @@ fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<
     }
     out.push_str("    { 0, 0, -1, 0, 255 }\n};\n");
 
+    let _ = writeln!(out, "#define RPG_LOST_CUT {}", scene(&rpg.lost_scene));
+
     // Credits: lines in a row, and what stands next to each.
     let mut roll_art = String::new();
     let mut roll_at = 0;

@@ -858,14 +858,11 @@ pub fn compile_retro_web_html(
         .unwrap_or_else(|| "PRESS START".to_string());
     let title_intro = menu.map(|m| m.intro.clone()).unwrap_or_default();
     let title_intro_voice = menu.map(|m| m.intro_voice.clone()).unwrap_or_default();
-    let title_items: Vec<Json> = menu
-        .map(|m| {
-            m.items
-                .iter()
-                .map(|(label, target)| json!({ "label": label, "target": target }))
-                .collect()
-        })
-        .unwrap_or_default();
+    let choices = |m: &crate::apps::retro::nes_assets::NesMenu| -> Vec<Json> {
+        m.items.iter().map(|(label, target)| json!({ "label": label, "target": target })).collect()
+    };
+    let title_items = menu.map(choices).unwrap_or_default();
+    let go_items = ir.gameover_menu.and_then(|idx| ir.menus.get(idx as usize)).map(choices).unwrap_or_default();
     let title_music = menu.map(|m| m.music_index).unwrap_or(-1);
     let (go_title, go_sub, go_music) = ir
         .gameover_menu
@@ -928,7 +925,7 @@ pub fn compile_retro_web_html(
         "musicOverrides": music_overrides_json,
         "startIsMenu": ir.start_is_menu,
         "menu": { "title": title_text, "subtitle": subtitle_text, "intro": title_intro, "introVoice": title_intro_voice, "items": title_items, "music": title_music },
-        "gameover": { "title": go_title, "subtitle": go_sub, "music": go_music },
+        "gameover": { "title": go_title, "subtitle": go_sub, "music": go_music, "items": go_items },
         "victory": { "title": vic_title, "subtitle": vic_sub, "music": vic_music },
         "ramEstimate": project.estimated_ram_bytes,
         "oamEstimate": project.estimated_max_oam,

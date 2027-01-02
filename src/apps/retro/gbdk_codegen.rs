@@ -1714,6 +1714,8 @@ void main(void) {{
 #endif
     retro_gb_init();
 #if defined(SEGA)
+    /* Sprites never show color 0, but the screen does while a picture loads: keep it dark. */
+    set_palette_entry(1, 0, RGB8(0, 0, 0));
     {{ uint8_t i; for (i = 1; i < 16; ++i) set_palette_entry(1, i, RETRO_SPR_PAL[i]); }}
 #endif
     room_palettes();

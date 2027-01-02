@@ -2025,6 +2025,7 @@ function tick() {
   if (state.mode !== 1) {
     state.frame++;
     stepMusic();
+    if (rpg.active && rpgTickScreen(pressed)) return;
     const isCrtIntro = state.mode === 0 && RETRO_GAME.menu && RETRO_GAME.menu.intro === "crt_slam";
     const titleItems = state.mode === 0 ? titleMenuItems() : [];
     const menuItems = titleItems.length ? titleItems : null;
@@ -2064,7 +2065,7 @@ function tick() {
       if (!audioCtx) try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
       const picked = menuItems ? menuItems[state.titleCursor % menuItems.length] : null;
       if (picked && String(picked.target).toLowerCase() === "load") {
-        if (rpg.active && rpgLoad()) return;
+        if (rpg.active && rpgHasSave()) { rpgOpenSaves(); return; }
         if (typeof rpgPlayBeep === "function") rpgPlayBeep(170, 0.08, "sawtooth", 0.06);
         return;
       }
@@ -2472,6 +2473,7 @@ function render() {
   }
 
   if (state.mode !== 1) {
+    if (rpg.active && rpgRenderScreen(cols, vw, vh)) { drawDisplayOverlay(vw, vh); return; }
     const scr = state.mode === 2 ? RETRO_GAME.gameover : (state.mode === 3 ? RETRO_GAME.victory : RETRO_GAME.menu);
     const compactTitle = vw < 200;
     if (state.mode === 0 && scr.intro === "crt_slam") {
@@ -2627,7 +2629,9 @@ function render() {
     ctx.font = compactTitle ? "6px monospace" : "9px monospace";
     const maxSubChars = compactTitle ? 24 : 34;
     ctx.fillText(scr.subtitle.slice(0, maxSubChars), vw / 2, Math.floor(vh * 0.58));
-    if (state.mode === 2 || state.mode === 3) {
+    if (rpg.active) {
+      // Nobody keeps score in an RPG
+    } else if (state.mode === 2 || state.mode === 3) {
       ctx.fillStyle = cols.p0[3];
       ctx.fillText("SCORE:" + String(state.score).padStart(5, "0") + " HI:" + String(hiScore).padStart(5, "0"), vw / 2, Math.floor(vh * 0.74));
     } else if (hiScore > 0) {
@@ -2773,6 +2777,7 @@ function render() {
       ctx.font = vw < 200 ? "7px monospace" : "9px monospace";
       ctx.fillText("SELECT / P TO RESUME", vw / 2, Math.floor(vh * 0.60));
     }
+    if (rpg.encFlash > 0) rpgDrawWipe(vw, vh);
     drawDisplayOverlay(vw, vh);
     return;
   }

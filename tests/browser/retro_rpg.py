@@ -158,6 +158,67 @@ ENDING = """() => {
 }"""
 
 
+# Losing tells a sad scene and leads to a menu. From there or the title, any save can be picked.
+LOSING = """() => {
+  const out = {}, wipe = () => { let n = 0; while (rpg.encFlash) { hold([], 1); render(); n++; } return n; };
+  const lose = () => {
+    rpgMeetBattle("roomba_boss_fight"); out.wipe = wipe(); out.started = rpg.mode;
+    for (const a of rpg.battle.allies) a.member.hp = 0;
+    while (rpg.battle.phase === "active") { rpg.battle.intro = 0; rpgCheckBattleOutcome(); }
+    press("a");
+  };
+  localStorage.clear();
+  rpgInit(); loadRoom(0); rpgRefreshRoomActors(); rpg.mode = "explore"; rpg.qol.skipBattles = true;
+  rpg.party[0].level = 3; rpg.gold = 111; rpgSave(true, "1");
+  rpg.party[0].level = 8; rpg.party[0].hp = 1; rpg.gold = 222; rpgSave(true, "3");
+  lose();
+  out.scene = rpg.mode; out.art = [];
+  while (rpg.mode === "cutscene") { out.art[rpg.cutscene.panelIdx] = rpg.cutscene.data.panels[rpg.cutscene.panelIdx].art; press("a"); }
+  out.over = state.mode; out.items = RETRO_GAME.gameover.items.map(i => i.target);
+  const words = [], print = ctx.fillText;
+  ctx.fillText = (t, ...rest) => { words.push(String(t)); print.call(ctx, t, ...rest); };
+  render(); ctx.fillText = print;
+  out.score = words.filter(t => t.includes("SCORE"));
+  press("a"); render();
+  out.newest = RPG_SLOTS[rpg.saves.cursor];
+  press("up"); press("a"); out.empty = [state.mode, rpg.saves.note];
+  press("down"); press("a");
+  const st = rpgEffStats(rpg.party[0]);
+  out.loaded = [state.mode, rpg.party[0].level, rpg.gold, rpg.party[0].hp === st.maxHp, rpg.saves];
+  rpg.qol.skipBattles = true;
+  lose();
+  while (rpg.mode === "cutscene") press("a");
+  press("down"); press("a");
+  out.title = [state.mode, rpgTitleItems()[state.titleCursor].target];
+  state.titleTick = 999; render();
+  press("a"); press("b"); out.back = [state.mode, rpg.saves];
+  press("a"); while (RPG_SLOTS[rpg.saves.cursor] !== "1") press("up");
+  press("a"); out.picked = [state.mode, rpg.party[0].level, rpg.gold];
+  localStorage.clear();
+  return out;
+}"""
+
+# Winning shows what each one gained, page by page.
+WINNING = """() => {
+  rpgInit(); loadRoom(0); rpg.mode = "explore"; rpg.party[1].recruited = true;
+  rpgStartBattle("roomba_boss_fight");
+  const b = rpg.battle, hp = rpgEffStats(rpg.party[0]).maxHp, out = { pages: [] };
+  for (const e of b.enemies) { e.guarded = false; e.hp = 0; }
+  rpgCheckBattleOutcome();
+  let last = null;
+  for (let i = 0; i < 60 && rpg.battle; i++) {
+    render();
+    if (b.rewards.page !== last) out.pages.push(last = b.rewards.page);
+    press("a");
+  }
+  const g = b.rewards.gains[0];
+  out.levels = [g.before.level, g.member.level]; out.more = g.after.maxHp > hp;
+  out.count = [rpgCountXp(g.before, b.rewards.xp).level === g.member.level, rpgCountXp(g.before, b.rewards.xp).xp === g.member.xp];
+  out.news = b.rewards.news; out.shown = b.rewards.shown; out.done = !rpg.battle;
+  return out;
+}"""
+
+
 # Starts a new game and returns helpers that play it with real button presses.
 PLAYER = """() => {
   window.newGame = () => {
@@ -361,6 +422,18 @@ def main():
         assert ending["kept"] == [15, "metalhead", "flying_v", 777, 7], ending
         assert ending["reset"] == [0, False, False, "yak_room"], ending
         assert ending["tougher"] and ending["saved"] == 15, ending
+        losing = page.evaluate(LOSING)
+        assert losing["wipe"] > 30 and losing["started"] == "battle" and losing["scene"] == "cutscene", losing
+        assert losing["art"] == ["spotless_city", "beige_yak"], losing
+        assert losing["over"] == 2 and losing["items"] == ["load", "title"] and not losing["score"], losing
+        assert losing["newest"] == "3" and losing["empty"] == [2, "THAT SLOT IS EMPTY!"], losing
+        assert losing["loaded"] == [1, 8, 222, True, None], losing
+        assert losing["title"] == [0, "load"] and losing["back"] == [0, None], losing
+        assert losing["picked"] == [1, 3, 111], losing
+        winning = page.evaluate(WINNING)
+        assert winning["pages"][:3] == [-1, 0, 1] and winning["done"], winning
+        assert winning["levels"][1] > winning["levels"][0] and winning["more"] and all(winning["count"]), winning
+        assert winning["news"] and winning["shown"] >= len(winning["news"]), winning
         bad = page.evaluate(LAYOUT)
         assert not bad, json.dumps(bad[:5])
         assert not errors, errors

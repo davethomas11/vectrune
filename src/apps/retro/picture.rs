@@ -1014,10 +1014,12 @@ pub fn opening(rpg: &RetroRpgData) -> Option<&RpgCutscene> {
     rpg.cutscenes.get("opening").or_else(|| rpg.cutscenes.values().next())
 }
 
-/// The cut scenes a console tells: the opening first, then those a `@Dialog` plays.
+/// The cut scenes a console tells: the opening first, then those a `@Dialog` plays,
+/// and the one for a lost battle.
 pub fn told(rpg: &RetroRpgData) -> Vec<&RpgCutscene> {
     let mut list: Vec<&RpgCutscene> = opening(rpg).into_iter().collect();
-    for c in rpg.dialogs.values().filter_map(|d| rpg.cutscenes.get(d.play_cutscene.as_ref()?)) {
+    let played = rpg.dialogs.values().filter_map(|d| d.play_cutscene.as_ref());
+    for c in played.chain(&rpg.lost_scene).filter_map(|id| rpg.cutscenes.get(id)) {
         if !list.iter().any(|t| t.id == c.id) {
             list.push(c);
         }

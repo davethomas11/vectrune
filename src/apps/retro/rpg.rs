@@ -337,6 +337,8 @@ pub struct RetroRpgData {
     pub encounters: BTreeMap<String, RpgEncounter>,
     pub dialogs: BTreeMap<String, RpgDialog>,
     pub cutscenes: BTreeMap<String, RpgCutscene>,
+    /// The `@Cutscene` that tells a lost battle, before the game over menu.
+    pub lost_scene: Option<String>,
     pub credits: BTreeMap<String, RpgCredits>,
     pub new_game_plus: RpgNewGamePlus,
     pub adventures: BTreeMap<String, RpgTextAdventure>,
@@ -1115,6 +1117,13 @@ pub fn parse_and_validate_rpg(
         "@NewGamePlus: hp_per_level goes up to 100, atk_per_level and def_per_level up to 20"
     );
 
+    // `cutscene = <id>` on the game over menu tells the loss before the menu shows.
+    let menus = || doc.sections.iter().filter(|s| s.path.len() == 2 && s.path[0] == "Menu");
+    let lost_scene = menus().find(|s| s.path[1] == "gameover").and_then(|s| sec_str(s, "cutscene")).map(str::to_string);
+    if let Some(menu) = menus().find(|s| s.path[1] != "gameover" && s.kv.contains_key("cutscene")) {
+        bail!("@Menu/{}: only @Menu/gameover takes a cutscene", menu.path[1]);
+    }
+
     // @Cutscene/<id> (Ninja Gaiden-style cinema scenes)
     let mut cutscenes = BTreeMap::new();
     for section in &doc.sections {
@@ -1123,11 +1132,18 @@ pub fn parse_and_validate_rpg(
         }
         ensure!(section.path.len() == 2, "Expected @Cutscene/<id>");
         let id = section.path[1].clone();
-        let next = sec_str(section, "next")
-            .with_context(|| format!("@Cutscene/{id}: missing next = <room or credits>"))?
-            .to_string();
+        let after_loss = lost_scene.as_deref() == Some(id.as_str());
+        let next = match sec_str(section, "next") {
+            Some(next) => next.to_string(),
+            None if after_loss => String::new(),
+            None => bail!("@Cutscene/{id}: missing next = <room or credits>"),
+        };
         ensure!(
-            rooms.contains_key(&next) || credits.contains_key(&next),
+            after_loss != section.kv.contains_key("next"),
+            "@Cutscene/{id}: the game over menu follows it, so leave out next"
+        );
+        ensure!(
+            after_loss || rooms.contains_key(&next) || credits.contains_key(&next),
             "@Cutscene/{id}: next = {next} is not a @Room or @Credits"
         );
         let cs_music = sec_str(section, "music").map(str::to_string);
@@ -1165,6 +1181,10 @@ pub fn parse_and_validate_rpg(
                 panels,
             },
         );
+    }
+
+    if let Some(ref id) = lost_scene {
+        ensure!(cutscenes.contains_key(id), "@Menu/gameover: unknown @Cutscene/{id}");
     }
 
     // 12. @TextAdventure/<id> (Retro QBasic / DOS playable text adventure mini-games!)
@@ -1296,6 +1316,7 @@ pub fn parse_and_validate_rpg(
         encounters,
         dialogs,
         cutscenes,
+        lost_scene,
         credits,
         new_game_plus,
         adventures,
@@ -1632,6 +1653,7 @@ pub fn rpg_to_json(
         "encounters": encounters_json,
         "dialogs": dialogs_json,
         "cutscenes": cutscenes_json,
+        "lostScene": rpg.lost_scene,
         "credits": credits_json,
         "newGamePlus": {
             "enemyHp": rpg.new_game_plus.enemy_hp,

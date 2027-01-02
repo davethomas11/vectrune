@@ -109,6 +109,9 @@ Just like *Final Fantasy V*, each character equips **1 Primary Job** (determines
 
 ---
 
+### When the party falls: *Canada Was Sanitized*
+Mega-Clean Corp wins (`clean_corp_wins`). Director Vance beams down from a billboard over a spotless, white Vancouver, and Yak gets a haircut, a beige tie, and a desk with no stickers on it. "...Moo." Then the player picks a save or goes back to the title.
+
 ## 6. Sample Dialogue Voice
 
 > **Gordy:** "Whoa, dude... your room is *spotless*. That's messed up."  

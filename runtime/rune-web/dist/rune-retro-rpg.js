@@ -23,6 +23,8 @@ const rpg = {
   cutscene: null,
   adventure: null,
   credits: null,
+  saves: null,
+  // the save list, opened from the title or the game over menu
   plusLevel: 0,
   // in a new game+, the level the party's leader started it with
   qol: { xpBoost: 1, skipBattles: false }
@@ -160,6 +162,7 @@ function rpgInit() {
   rpg.cutscene = null;
   rpg.adventure = null;
   rpg.credits = null;
+  rpg.saves = null;
   rpg.plusLevel = 0;
   rpg.qol = { xpBoost: 1, skipBattles: false };
   rpg.jobs = RETRO_GAME.rpg.jobs.map((j) => ({ ...j }));
@@ -317,11 +320,130 @@ function rpgFinishGame() {
   } catch (_) {
   }
   rpg.credits = null;
+  rpgGoToTitle("new_game_plus");
+}
+function rpgGoToTitle(target) {
   rpg.mode = "explore";
   state.mode = 0;
   state.titleTick = 0;
-  state.titleCursor = Math.max(0, rpgTitleItems().findIndex((it) => it.target === "new_game_plus"));
+  state.titleCursor = Math.max(0, rpgTitleItems().findIndex((it) => it.target === target));
   selectMusic(RETRO_GAME.menu.music);
+}
+function rpgLose() {
+  rpg.battle = null;
+  const id = RETRO_GAME.rpg.lostScene;
+  if (id && rpgStartCutscene(id)) rpg.cutscene.lost = true;
+  else rpgGameOver();
+}
+function rpgGameOver() {
+  rpg.mode = "explore";
+  state.mode = 2;
+  state.titleCursor = 0;
+}
+function rpgOpenSaves() {
+  const at = RPG_SLOTS.map((s) => rpgGetSlotMeta(s)).map((m) => m ? m.savedAt : -1);
+  rpg.saves = { cursor: at.lastIndexOf(Math.max(...at)), note: "" };
+  rpgPlayBeep(640, 0.04);
+}
+function rpgTickScreen(pressed) {
+  const ok = pressed.a || pressed.start, step = (pressed.down || pressed.right ? 1 : 0) - (pressed.up || pressed.left ? 1 : 0);
+  if (rpg.saves) {
+    const sv = rpg.saves, slot = RPG_SLOTS[sv.cursor];
+    if (step) {
+      sv.cursor = (sv.cursor + step + RPG_SLOTS.length) % RPG_SLOTS.length;
+      sv.note = "";
+      rpgPlayBeep(500, 0.03);
+    } else if (pressed.b) {
+      rpg.saves = null;
+      rpgPlayBeep(360, 0.04);
+    } else if (ok) {
+      const lost = state.mode === 2;
+      if (rpgGetSlotMeta(slot) && rpgLoad(slot)) {
+        if (lost) for (const m of rpg.party) {
+          const st = rpgEffStats(m);
+          m.hp = st.maxHp;
+          m.mp = st.maxMp;
+        }
+        rpgPlayBeep(780, 0.07, "triangle", 0.07);
+      } else {
+        sv.note = "THAT SLOT IS EMPTY!";
+        rpgPlayBeep(180, 0.07, "sawtooth", 0.05);
+      }
+    }
+    return true;
+  }
+  const items = state.mode === 2 ? RETRO_GAME.gameover.items || [] : [];
+  if (!items.length) return false;
+  if (step) {
+    state.titleCursor = (state.titleCursor + step + items.length) % items.length;
+    rpgPlayBeep(540, 0.04, "square", 0.05);
+  }
+  if (!ok) return true;
+  const target = items[state.titleCursor % items.length].target;
+  if (target === "title") {
+    rpgGoToTitle(rpgHasSave() ? "load" : "");
+    return true;
+  }
+  if (target !== "load") return false;
+  if (rpgHasSave()) rpgOpenSaves();
+  else rpgPlayBeep(170, 0.08, "sawtooth", 0.06);
+  return true;
+}
+function rpgRenderScreen(cols, vw, vh) {
+  const compact = vw < 210, font = (n, s) => {
+    ctx.font = "bold " + (compact ? n : s) + "px monospace";
+  };
+  if (rpg.saves) {
+    ctx.fillStyle = "#06040f";
+    ctx.fillRect(0, 0, vw, vh);
+    rpgDrawBox(4, 18, vw - 8, vh - 22, cols.p0[3]);
+    font(8, 10);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffcd75";
+    ctx.fillText("PICK A SAVE", vw / 2, 13);
+    font(6, 8);
+    rpgDrawSaveCards(rpg.saves.cursor, compact ? 32 : 50, cols, vw, vh, compact);
+    ctx.textAlign = "left";
+    ctx.fillStyle = rpg.saves.note ? "#ff6b6b" : "#8ea0c4";
+    ctx.fillText(rpg.saves.note || "[A] LOAD  [B] BACK", 9, vh - 10);
+    return true;
+  }
+  const over = RETRO_GAME.gameover, items = over.items || [];
+  if (state.mode !== 2 || !items.length) return false;
+  const lost = RETRO_GAME.rpg.cutscenes[RETRO_GAME.rpg.lostScene];
+  const artH = Math.floor(vh * 0.54), lh = compact ? 12 : 14;
+  ctx.fillStyle = "#06040f";
+  ctx.fillRect(0, 0, vw, vh);
+  if (lost) {
+    const img = rpgPictureImage(lost.panels[lost.panels.length - 1].art, state.frame);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, vw, artH);
+    ctx.clip();
+    if (img) ctx.drawImage(img, Math.round((vw - img.naturalWidth) / 2), Math.round((artH - img.naturalHeight) / 2));
+    ctx.restore();
+    ctx.fillStyle = "rgba(6, 4, 15, 0.45)";
+    ctx.fillRect(0, 0, vw, artH);
+  }
+  ctx.textAlign = "center";
+  ctx.font = "bold " + (compact ? 16 : 24) + "px monospace";
+  ctx.fillStyle = "#06040f";
+  ctx.fillText(over.title, vw / 2 + 2, artH * 0.55 + 2);
+  ctx.fillStyle = "#ff595e";
+  ctx.fillText(over.title, vw / 2, artH * 0.55);
+  font(6, 9);
+  ctx.fillStyle = "#edf2ff";
+  ctx.fillText(over.subtitle, vw / 2, artH + (compact ? 12 : 18));
+  const w = compact ? 100 : 130, h = items.length * lh + 10, x = Math.floor((vw - w) / 2), y = artH + (compact ? 20 : 30);
+  rpgDrawBox(x, y, w, h, cols.p0[3]);
+  ctx.textAlign = "left";
+  font(7, 9);
+  items.forEach((it, i) => {
+    const off = it.target === "load" && !rpgHasSave(), sel = i === state.titleCursor % items.length;
+    ctx.fillStyle = off ? "#64748b" : sel ? "#ffd166" : "#edf2ff";
+    ctx.fillText((sel ? "\u25B6 " : "  ") + it.label, x + 9, y + lh + i * lh);
+  });
+  return true;
 }
 function rpgCanPlus() {
   try {
@@ -533,7 +655,7 @@ function rpgFinishDialog(innConfirm) {
     return;
   }
   if (d.startBattle) {
-    rpgStartBattle(d.startBattle);
+    rpgMeetBattle(d.startBattle);
     return;
   }
   if (d.openShop && RETRO_GAME.rpg.shops && RETRO_GAME.rpg.shops[d.openShop]) {
@@ -554,6 +676,60 @@ function rpgOpenShop(shopId) {
   rpg.mode = "shop";
   rpg.shop = { data: sh, tab: 0, cursor: 0, scroll: 0 };
   rpgPlayBeep(740, 0.06, "triangle", 0.06);
+}
+const RPG_INTRO = 26;
+const RPG_WIPE = 52;
+function rpgMeetBattle(encId) {
+  const enc = RETRO_GAME.rpg.encounters[encId];
+  if (!enc) return;
+  rpg.pendingEnc = encId;
+  rpg.encFlash = RPG_WIPE;
+  rpg.wipe = { boss: enc.enemies.some((id) => RETRO_GAME.rpg.enemies[id].boss), shot: null };
+  selectMusic(-1);
+  for (let i = 0; i < 9; i++) {
+    const f = rpg.wipe.boss ? 620 - i * 58 : 240 + i % 3 * 180 + i * 46;
+    setTimeout(() => rpgPlayBeep(f, 0.07, "sawtooth", 0.06), i * 62);
+  }
+}
+function rpgDrawWipe(vw, vh) {
+  const w = rpg.wipe, cv = ctx.canvas;
+  if (!w) return;
+  if (!w.shot) {
+    w.shot = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height });
+    w.shot.getContext("2d").drawImage(cv, 0, 0);
+    w.small = document.createElement("canvas");
+  }
+  const t = RPG_WIPE - rpg.encFlash, p = Math.max(0, (t - 16) / (RPG_WIPE - 16));
+  ctx.fillStyle = "#04050a";
+  ctx.fillRect(0, 0, vw, vh);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (w.boss) {
+    const h = Math.ceil(vh / 14), sy = w.shot.height / vh;
+    for (let i = 0; i * h < vh; i++) {
+      const off = (i & 1 ? 1 : -1) * Math.round(p * p * (vw + 20) + (t < 16 ? 0 : Math.sin(t + i) * 3));
+      ctx.drawImage(w.shot, 0, i * h * sy, w.shot.width, h * sy, off, i * h, vw, h);
+    }
+  } else {
+    const block = 1 + Math.floor(p * 15), zoom = 1 + p * p * 2.6;
+    w.small.width = Math.max(1, Math.ceil(vw / block));
+    w.small.height = Math.max(1, Math.ceil(vh / block));
+    w.small.getContext("2d").drawImage(w.shot, 0, 0, w.small.width, w.small.height);
+    ctx.translate(vw / 2, vh / 2);
+    ctx.rotate(p * p * 0.9);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(w.small, -vw / 2, -vh / 2, vw, vh);
+  }
+  ctx.restore();
+  const flash = t < 8 ? 1 - t / 8 : t < 16 ? 1 - (t - 8) / 8 : 0;
+  if (flash > 0) {
+    ctx.fillStyle = "rgba(255, 255, 255, " + (flash * 0.6).toFixed(2) + ")";
+    ctx.fillRect(0, 0, vw, vh);
+  }
+  if (p > 0.55) {
+    ctx.fillStyle = "rgba(4, 5, 10, " + Math.min(1, (p - 0.55) / 0.4).toFixed(2) + ")";
+    ctx.fillRect(0, 0, vw, vh);
+  }
 }
 function rpgStartBattle(encId) {
   const enc = RETRO_GAME.rpg.encounters[encId];
@@ -614,6 +790,8 @@ function rpgStartBattle(encId) {
     activeAlly: null,
     phase: "active",
     // "active" | "victory" | "defeat"
+    intro: RPG_INTRO,
+    // both sides still running in
     subMenu: "main",
     // "main" | "skills" | "items" | "target"
     cursor: 0,
@@ -912,6 +1090,130 @@ function rpgEnemyAct(enemy) {
   }
   rpgCheckBattleOutcome();
 }
+function rpgNextXp(nextXp) {
+  return Math.floor(nextXp * 1.38);
+}
+const RPG_CHEER = 70, RPG_COUNT = 70;
+function rpgTickVictory(b, ok) {
+  const r = b.rewards, grew = r.news.length || r.gains.some((g) => g.member.level > g.before.level);
+  r.tick++;
+  if (r.page < 0) {
+    if (ok || r.tick >= RPG_CHEER) {
+      r.page = 0;
+      r.tick = 0;
+    }
+  } else if (r.page === 0 && r.tick < RPG_COUNT) {
+    if (r.tick % 6 === 0 && r.xp > 0) rpgPlayBeep(520 + r.tick * 5, 0.03, "square", 0.03);
+    if (ok) r.tick = RPG_COUNT;
+    if (r.tick >= RPG_COUNT && r.gains.some((g) => g.member.level > g.before.level)) {
+      [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => rpgPlayBeep(f, 0.09, "square", 0.06), i * 80));
+    }
+  } else if (ok) {
+    if (r.page === 0 ? grew : r.news.length > r.shown) {
+      r.page++;
+      r.tick = 0;
+      r.from = r.shown;
+      r.shown += rpgVictoryPage(r).room;
+      rpgPlayBeep(660, 0.05);
+    } else rpgEndBattle(true);
+  }
+}
+function rpgVictoryPage(r) {
+  const vw = activeChipset.width, vh = activeChipset.height, compact = vw < 210, top = compact ? 16 : 24;
+  const up = r.page === 1 ? r.gains.filter((g) => g.member.level > g.before.level) : [];
+  const h = compact ? 46 : 66, lh = compact ? 7 : 9, ny = top + 2 + Math.ceil(up.length / 2) * (h + 3) + lh;
+  return { up, h, lh, ny, room: Math.max(0, Math.floor((vh - 14 - ny) / (lh + 2)) + 1) };
+}
+function rpgCountXp(before, xp) {
+  let { level, nextXp } = before, have = before.xp + xp;
+  while (have >= nextXp) {
+    have -= nextXp;
+    level++;
+    nextXp = rpgNextXp(nextXp);
+  }
+  return { level, xp: have, nextXp };
+}
+function rpgRenderVictory(b, cols, vw, vh) {
+  const r = b.rewards, compact = vw < 210, font = (n, s, bold) => {
+    ctx.font = (bold ? "bold " : "") + (compact ? n : s) + "px monospace";
+  };
+  ctx.fillStyle = "rgba(6, 4, 20, 0.93)";
+  ctx.fillRect(0, 0, vw, vh);
+  const top = compact ? 16 : 24;
+  ctx.textAlign = "center";
+  font(11, 16, true);
+  ctx.fillStyle = "#ffd166";
+  const leveled = r.gains.some((g) => g.member.level > g.before.level);
+  ctx.fillText(r.page === 0 ? "VICTORY!" : r.page === 1 && leveled ? "LEVEL UP!" : "GOOD NEWS!", vw / 2, top - (compact ? 4 : 6));
+  const foot = (text) => {
+    font(6, 8, true);
+    ctx.textAlign = "right";
+    ctx.fillStyle = state.frame & 32 ? "#73eff7" : "#8ea0c4";
+    ctx.fillText(text, vw - 8, vh - 6);
+  };
+  if (r.page === 0) {
+    font(7, 9, true);
+    ctx.fillStyle = "#4ae396";
+    ctx.fillText("+" + r.xp + " XP   +" + r.jp + " JP   +" + r.gold + " G", vw / 2, top + (compact ? 7 : 9));
+    const p = Math.min(1, r.tick / RPG_COUNT), face = compact ? 20 : 30, y0 = top + (compact ? 13 : 18);
+    const rowH = Math.min(compact ? 27 : 40, Math.floor((vh - y0 - 14) / r.gains.length));
+    r.gains.forEach((g, i) => {
+      const y = y0 + i * rowH, now = rpgCountXp(g.before, Math.floor(r.xp * p)), x = 12 + face, barW = vw - x - 12;
+      rpgDrawBox(4, y, vw - 8, rowH - 2, now.level > g.before.level ? "#ffd166" : cols.p0[3]);
+      const size = Math.min(face, rowH - 6);
+      rpgDrawPortrait(g.member, 7, y + 2, size, cols);
+      font(7, 9, true);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#edf2ff";
+      ctx.fillText(g.member.name, x, y + (compact ? 9 : 13));
+      ctx.fillStyle = "#ffcd75";
+      ctx.fillText("LV " + now.level, x + (compact ? 42 : 60), y + (compact ? 9 : 13));
+      if (now.level > g.before.level && (state.frame & 16 || p < 1)) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#4ae396";
+        ctx.fillText("LEVEL UP!", vw - 12, y + (compact ? 9 : 13));
+      }
+      const by = y + (compact ? 11 : 18);
+      ctx.fillStyle = "#1a2238";
+      ctx.fillRect(x, by, barW, compact ? 4 : 6);
+      ctx.fillStyle = "#4ef2ff";
+      ctx.fillRect(x, by, Math.floor(barW * now.xp / now.nextXp), compact ? 4 : 6);
+      font(6, 7);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#8ea0c4";
+      ctx.fillText(now.nextXp - now.xp + " TO LV " + (now.level + 1), vw - 12, by + (compact ? 9 : 15));
+    });
+    foot("[A] NEXT");
+    return;
+  }
+  const { up, h, lh, ny } = rpgVictoryPage(r), w = Math.floor((vw - 12) / 2);
+  up.forEach((g, i) => {
+    const x = 4 + (i & 1) * (w + 4), y = top + 2 + (i >> 1) * (h + 3);
+    rpgDrawBox(x, y, w, h, "#ffd166");
+    font(6, 8, true);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#edf2ff";
+    ctx.fillText(g.member.name, x + 5, y + lh + 1);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffcd75";
+    ctx.fillText("LV" + g.before.level + ">" + g.member.level, x + w - 5, y + lh + 1);
+    [["HP", "maxHp"], ["MP", "maxMp"], ["ATK", "atk"], ["DEF", "def"], ["SPD", "spd"]].forEach(([label, key], k) => {
+      const was = g.before.stats[key], is = g.after[key], sy = y + lh * (k + 2) + (compact ? 1 : 5);
+      font(6, 8);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#8ea0c4";
+      ctx.fillText(label, x + 5, sy);
+      ctx.textAlign = "right";
+      ctx.fillStyle = is > was ? "#4ae396" : "#edf2ff";
+      ctx.fillText(was + " > " + is, x + w - 5, sy);
+    });
+  });
+  font(6, 8);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#73eff7";
+  r.news.slice(r.from, r.shown).forEach((line, i) => ctx.fillText("* " + line, 8, ny + i * (lh + 2)));
+  foot(r.news.length > r.shown ? "[A] NEXT" : "[A] DONE");
+}
 function rpgCheckBattleOutcome() {
   const b = rpg.battle;
   if (!b || b.phase !== "active") return;
@@ -929,8 +1231,9 @@ function rpgCheckBattleOutcome() {
       jp = Math.floor(jp * boost);
     }
     rpg.gold += gold;
-    const lvUps = [];
+    const gains = [], news = [];
     for (const a of b.allies) {
+      const before = { level: a.member.level, xp: a.member.xp, nextXp: a.member.nextXp, stats: rpgEffStats(a.member) };
       if (a.member.hp <= 0) a.member.hp = 1;
       a.member.xp += xp;
       const oldJp = a.member.jobJp[a.member.job] || 0;
@@ -941,12 +1244,12 @@ function rpgCheckBattleOutcome() {
         for (const sid of pj.skills) {
           const sk = RETRO_GAME.rpg.skills[sid];
           if (sk && sk.jpCost > 0 && oldJp < sk.jpCost && newJp >= sk.jpCost) {
-            lvUps.push(a.member.name.slice(0, 4) + "+" + sk.name);
+            news.push(a.member.name + " LEARNED " + sk.name + "!");
           }
         }
         const mxJp = rpgJobMaxJp(pj);
         if (mxJp > 0 && oldJp < mxJp && newJp >= mxJp) {
-          lvUps.push("\u2605" + a.member.name.slice(0, 4) + " MASTER!");
+          news.push(a.member.name + " MASTERED " + pj.name + "!");
         }
       }
       if (a.member.subJob && a.member.subJob !== a.member.job && jp > 0) {
@@ -956,23 +1259,27 @@ function rpgCheckBattleOutcome() {
       while (a.member.xp >= a.member.nextXp) {
         a.member.xp -= a.member.nextXp;
         a.member.level++;
-        a.member.nextXp = Math.floor(a.member.nextXp * 1.38);
+        a.member.nextXp = rpgNextXp(a.member.nextXp);
         const st = rpgEffStats(a.member);
         a.member.hp = st.maxHp;
         a.member.mp = st.maxMp;
-        lvUps.push(a.member.name + " LV" + a.member.level);
       }
+      gains.push({ member: a.member, before, after: rpgEffStats(a.member) });
     }
     if (b.enc.victoryFlag) rpg.flags[b.enc.victoryFlag] = true;
     if (b.enc.victoryItem) {
       const it = rpg.items.find((i) => i.id === b.enc.victoryItem);
-      if (it) it.qty = (it.qty || 0) + 1;
+      if (it) {
+        it.qty = (it.qty || 0) + 1;
+        news.push("FOUND " + it.name + "!");
+      }
     }
     if (b.enc.victoryJob) {
       const j = rpgGetJob(b.enc.victoryJob);
+      if (j && !j.unlocked) news.push("NEW JOB: " + j.name + "!");
       if (j) j.unlocked = true;
     }
-    b.rewards = { xp, jp, gold, lvUps };
+    b.rewards = { xp, jp, gold, gains, news, page: -1, tick: 0, from: 0, shown: 0 };
     b.log = "VICTORY! +" + xp + "XP +" + jp + "JP +" + gold + "G";
     if (RETRO_GAME.victory && RETRO_GAME.victory.music >= 0) selectMusic(RETRO_GAME.victory.music);
     rpgPlayBeep(784, 0.14, "triangle", 0.08);
@@ -1047,8 +1354,13 @@ function rpgStartCutscene(csId) {
 }
 function rpgFinishCutscene() {
   const cs = rpg.cutscene ? rpg.cutscene.data : null;
+  const lost = rpg.cutscene && rpg.cutscene.lost;
   rpg.cutscene = null;
   rpg.mode = "explore";
+  if (lost) {
+    rpgGameOver();
+    return;
+  }
   if (cs && cs.nextCredits) {
     rpgStartCredits(cs.nextCredits);
     return;
@@ -1656,15 +1968,15 @@ function rpgTick(pressed) {
       if (a.lunge > 0) a.lunge--;
     }
     if (b.phase === "victory") {
-      if (pressed.a || pressed.start) rpgEndBattle(true);
+      rpgTickVictory(b, pressed.a || pressed.start);
       return;
     }
     if (b.phase === "defeat") {
-      if (pressed.a || pressed.start) {
-        state.mode = 2;
-        rpg.battle = null;
-        rpg.mode = "explore";
-      }
+      if (pressed.a || pressed.start) rpgLose();
+      return;
+    }
+    if (b.intro > 0) {
+      b.intro--;
       return;
     }
     if (b.speech) {
@@ -1906,8 +2218,7 @@ function rpgTick(pressed) {
       }
     }
     if (hook.encounter && dist < 8) {
-      rpg.pendingEnc = hook.encounter;
-      rpg.encFlash = 16;
+      rpgMeetBattle(hook.encounter);
       return;
     }
     if (hook.dialog && dist < bestDist) {
@@ -1932,9 +2243,7 @@ function rpgTick(pressed) {
       if (rpg.stepAccum >= target) {
         rpg.stepAccum = 0;
         rpg.nextEncSteps = 165 + Math.floor(Math.random() * 115);
-        rpg.pendingEnc = meta.encounter;
-        rpg.encFlash = 18;
-        rpgPlayBeep(260, 0.14, "sawtooth", 0.08);
+        rpgMeetBattle(meta.encounter);
       }
     }
   }
@@ -2103,10 +2412,6 @@ function rpgRenderExploreOverlay(cols, vw, vh, camX, camY, padX, padY) {
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffcd75";
   ctx.fillText(compact ? rpg.gold + "G [ST]" : rpg.gold + "G [START:MENU]", vw - 3, 10);
-  if (rpg.encFlash > 0 && rpg.encFlash & 2) {
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
-    ctx.fillRect(0, 0, vw, vh);
-  }
   if (rpg.toastTimer > 0) {
     const chW = compact ? 4.2 : 5.4;
     const maxCh = Math.max(16, Math.floor((vw - 20) / chW));
@@ -2209,6 +2514,7 @@ function rpgRenderBattle(cols, vw, vh) {
   const is16 = !!activeChipset.is16Bit;
   const { boxH, boxY } = rpgBattleGround(vw, vh);
   const layout = rpgBattleLayout(vw, vh);
+  const runIn = Math.round((b.intro / RPG_INTRO) ** 2 * vw * 0.6);
   const curRoom = activeRoom(state.roomIdx);
   const rmeta = curRoom && RETRO_GAME.rpg.roomMeta && RETRO_GAME.rpg.roomMeta[curRoom.name] || null;
   rpgDrawBattleBackdrop(rmeta && rmeta.battleBg, vw, boxY);
@@ -2225,7 +2531,7 @@ function rpgRenderBattle(cols, vw, vh) {
     if (e.hp <= 0) return;
     const pos = layout.enemies[idx];
     const drawScale = pos.scale, drawW = pos.w, drawH = pos.h;
-    const ex = pos.x + (e.lunge > 0 ? 10 : 0);
+    const ex = pos.x + (e.lunge > 0 ? 10 : 0) - runIn;
     const ey = pos.y - Math.round((1 + Math.sin(state.frame * 0.08 + idx)) * (is16 ? 0.9 : 0.6));
     ctx.fillStyle = is16 ? "rgba(0, 0, 0, 0.45)" : "rgba(0, 0, 0, 0.25)";
     ctx.beginPath();
@@ -2274,9 +2580,10 @@ function rpgRenderBattle(cols, vw, vh) {
   b.allies.forEach((a, idx) => {
     const pos = layout.allies[idx];
     const drawScale = pos.scale, drawW = pos.w, drawH = pos.h;
-    const ax = pos.x - (a.lunge > 0 ? 10 : 0) - (b.activeAlly === a ? 4 : 0);
+    const ax = pos.x - (a.lunge > 0 ? 10 : 0) - (b.activeAlly === a ? 4 : 0) + runIn;
     const bob = is16 && a.member.hp > 0 ? Math.round((1 + Math.sin(state.frame * 0.1 + idx * 1.4)) * 0.6) : 0;
-    const ay = pos.y - bob;
+    const cheer = b.phase === "victory" && a.member.hp > 0 ? Math.round(Math.abs(Math.sin(state.frame * 0.16 + idx * 0.7)) * 9) : 0;
+    const ay = pos.y - bob - cheer;
     const job = rpgGetJob(a.member.job);
     ctx.fillStyle = is16 ? "rgba(0, 0, 0, 0.42)" : "rgba(0, 0, 0, 0.25)";
     ctx.beginPath();
@@ -2360,15 +2667,7 @@ function rpgRenderBattle(cols, vw, vh) {
   const cStep = shortH ? 8.5 : 10;
   if (b.phase === "victory" && b.rewards) {
     ctx.fillStyle = "#4ae396";
-    ctx.fillText("VICTORY!", 7, boxY + 11);
-    ctx.fillStyle = "#edf2ff";
-    ctx.fillText("+" + b.rewards.xp + "X +" + b.rewards.jp + "J +" + b.rewards.gold + "G", 7, boxY + 21);
-    if (b.rewards.lvUps.length) {
-      ctx.fillStyle = "#ffcd75";
-      ctx.fillText(b.rewards.lvUps[0].slice(0, compact ? 12 : 18), 7, boxY + 31);
-    }
-    ctx.fillStyle = "#73eff7";
-    ctx.fillText("[A] NEXT", 7, boxY + boxH - 6);
+    ctx.fillText("VICTORY!", 7, boxY + 24);
   } else if (b.phase === "defeat") {
     ctx.fillStyle = "#ff595e";
     ctx.fillText("DEFEATED...", 7, boxY + 18);
@@ -2409,6 +2708,55 @@ function rpgRenderBattle(cols, vw, vh) {
     ctx.fillStyle = "#73eff7";
     ctx.fillText("[A]OK [B]BK", 7, boxY + 30);
   }
+  if (b.intro > 0) {
+    const bar = Math.ceil(b.intro / RPG_INTRO * vh / 2);
+    ctx.fillStyle = "#04050a";
+    ctx.fillRect(0, 0, vw, bar);
+    ctx.fillRect(0, vh - bar, vw, bar);
+  }
+  if (b.phase === "victory" && b.rewards && b.rewards.page >= 0) rpgRenderVictory(b, cols, vw, vh);
+}
+function rpgDrawSaveCards(slotIdx, top, cols, vw, vh, compact) {
+  const rowH = compact ? 19 : 27;
+  const faceSize = compact ? 13 : 19;
+  RPG_SLOTS.forEach((sid, i) => {
+    const topY = top + i * rowH;
+    const sel = i === slotIdx;
+    const sm = rpgGetSlotMeta(sid);
+    const tag = sid === "auto" ? "AUTO" : "SL." + sid;
+    if (sel) {
+      ctx.fillStyle = "rgba(115, 239, 247, 0.12)";
+      ctx.fillRect(8, topY - 1, vw - 16, rowH - 2);
+    }
+    ctx.fillStyle = sel ? "#ffcd75" : "#edf2ff";
+    ctx.textAlign = "left";
+    ctx.fillText((sel ? ">" : " ") + tag, 9, topY + (compact ? 9 : 11));
+    if (sm) {
+      const faceStartX = compact ? 34 : 46;
+      const faceStep = faceSize + (compact ? 2 : 3);
+      (sm.members || []).slice(0, 4).forEach((pm, mi) => {
+        const baseM = rpg.party.find((x) => x.id === pm.id) || RETRO_GAME.rpg.party && RETRO_GAME.rpg.party.find((x) => x.id === pm.id);
+        if (baseM) {
+          const drawM = { ...baseM, job: pm.job || baseM.job };
+          rpgDrawPortrait(drawM, faceStartX + mi * faceStep, topY + (compact ? 1 : 2), faceSize, cols);
+        }
+      });
+      const roomShort = sm.roomLabel.slice(0, compact ? 8 : 21);
+      ctx.fillStyle = sel ? "#4ae396" : "#73eff7";
+      ctx.textAlign = "right";
+      if (compact) {
+        ctx.fillText("L" + sm.level + " " + sm.gold + "G", vw - 9, topY + 9);
+      } else {
+        ctx.fillText(roomShort, vw - 9, topY + 9);
+        ctx.fillStyle = "#ffcd75";
+        ctx.fillText("LV" + sm.level + "  " + sm.gold + "G", vw - 9, topY + 19);
+      }
+    } else {
+      ctx.fillStyle = "#6c7a99";
+      ctx.textAlign = "right";
+      ctx.fillText("- EMPTY -", vw - 9, topY + (compact ? 9 : 12));
+    }
+  });
 }
 function rpgRenderMenu(cols, vw, vh) {
   const mm = rpg.menu;
@@ -2609,46 +2957,7 @@ function rpgRenderMenu(cols, vw, vh) {
     const slotIdx = ((mm.cursor || 0) % 4 + 4) % 4;
     ctx.fillStyle = "#8ea0c4";
     ctx.fillText(compact ? "SAVE / LOAD SLOTS:" : "SAVE & LOAD SLOTS ([A] PICK SLOT):", 9, 40);
-    const rowH = compact ? 19 : 27;
-    const faceSize = compact ? 13 : 19;
-    RPG_SLOTS.forEach((sid, i) => {
-      const topY = (compact ? 45 : 46) + i * rowH;
-      const sel = i === slotIdx;
-      const sm = rpgGetSlotMeta(sid);
-      const tag = sid === "auto" ? "AUTO" : "SL." + sid;
-      if (sel) {
-        ctx.fillStyle = "rgba(115, 239, 247, 0.12)";
-        ctx.fillRect(8, topY - 1, vw - 16, rowH - 2);
-      }
-      ctx.fillStyle = sel ? "#ffcd75" : "#edf2ff";
-      ctx.textAlign = "left";
-      ctx.fillText((sel ? ">" : " ") + tag, 9, topY + (compact ? 9 : 11));
-      if (sm) {
-        const faceStartX = compact ? 34 : 46;
-        const faceStep = faceSize + (compact ? 2 : 3);
-        (sm.members || []).slice(0, 4).forEach((pm, mi) => {
-          const baseM = rpg.party.find((x) => x.id === pm.id) || RETRO_GAME.rpg.party && RETRO_GAME.rpg.party.find((x) => x.id === pm.id);
-          if (baseM) {
-            const drawM = { ...baseM, job: pm.job || baseM.job };
-            rpgDrawPortrait(drawM, faceStartX + mi * faceStep, topY + (compact ? 1 : 2), faceSize, cols);
-          }
-        });
-        const roomShort = sm.roomLabel.slice(0, compact ? 8 : 13);
-        ctx.fillStyle = sel ? "#4ae396" : "#73eff7";
-        ctx.textAlign = "right";
-        if (compact) {
-          ctx.fillText("L" + sm.level + " " + sm.gold + "G", vw - 9, topY + 9);
-        } else {
-          ctx.fillText(roomShort, vw - 9, topY + 9);
-          ctx.fillStyle = "#ffcd75";
-          ctx.fillText("LV" + sm.level + "  " + sm.gold + "G", vw - 9, topY + 19);
-        }
-      } else {
-        ctx.fillStyle = "#6c7a99";
-        ctx.textAlign = "right";
-        ctx.fillText("- EMPTY -", vw - 9, topY + (compact ? 9 : 12));
-      }
-    });
+    rpgDrawSaveCards(slotIdx, compact ? 45 : 46, cols, vw, vh, compact);
     ctx.textAlign = "left";
     if (mm.saveAction && RPG_SLOTS[slotIdx] !== "auto") {
       const a0 = (mm.saveActIdx || 0) === 0;
