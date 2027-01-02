@@ -2676,10 +2676,13 @@ function rpgDrawCinemaArt(id, artY, artH, vw, t, compact) {
 // Rows of the credit roll, and how far past the last one it goes on.
 function rpgCreditsLayout() {
   const vh = activeChipset.height, step = vh <= 165 ? 12 : 15;
-  let y = 0;
+  let y = 0, below = 0;
   const rows = rpg.credits.data.lines.map(ln => {
-    const box = ln.spriteName ? rpgBattleSpriteBox(ln.spriteName, false, false, true) : null;
-    y += box ? Math.max(step, box.h + 2) : step;
+    // Measured as the battle art it is drawn with, so tall sprites push the next row down
+    const box = ln.spriteName ? rpgBattleSpriteBox(ln.spriteName, true, false, true) : null;
+    const above = box ? Math.ceil(box.h * 0.7) : 0;
+    y += Math.max(step, below + above + 2);
+    below = box ? box.h - above : 0;
     return { y, box };
   });
   return { rows, end: y + vh + 12 };
