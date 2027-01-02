@@ -259,7 +259,7 @@ fn compile_rom_for_chipset(
 ) -> Result<()> {
     match chipset {
         Chipset::Nes => {
-            let ir = crate::apps::retro::nes_assets::compile_nes_game(doc)?;
+            let ir = nes_codegen::compile(doc)?;
             nes_codegen::build_nes_rom(&ir, tc, out_rom, None)
         }
         Chipset::Gb | Chipset::Gbc | Chipset::Sms | Chipset::Gg => {

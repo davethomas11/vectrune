@@ -140,7 +140,12 @@ pub fn room_tiles(doc: &RuneDocument, project: &RetroProject, chipset: Chipset) 
             parts.insert(number as usize, px);
         }
     }
-    let solid = matches!(chipset, Chipset::Gb | Chipset::Gbc);
+    // An RPG's windows are filled with the backdrop's color, which must not show through a room.
+    let solid = match chipset {
+        Chipset::Gb | Chipset::Gbc => true,
+        Chipset::Nes => false,
+        _ => project.rpg.is_some(),
+    };
     fit(&parts, chipset, limits(chipset).tiles, solid)
 }
 
@@ -225,6 +230,12 @@ impl ConsoleArt {
     pub fn palette_words(&self, count: usize, slots: usize, first: usize, color: impl Fn(u32) -> u16) -> Vec<u16> {
         let at = |p: usize, i: usize| self.palettes.get(p).and_then(|p| p.get(i.checked_sub(first)?)).copied().unwrap_or(0);
         (0..count * slots).map(|i| color(at(i / slots, i % slots))).collect()
+    }
+
+    /// The colors of one tile.
+    pub fn pixels(&self, number: usize) -> [Option<u32>; 64] {
+        let part = self.part(number, 1);
+        std::array::from_fn(|i| part[i])
     }
 
     fn part(&self, number: usize, size: usize) -> Vec<Option<u32>> {

@@ -6,6 +6,7 @@
 use crate::apps::retro::console_art::{self, is_art};
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::picture;
+use crate::apps::retro::look;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
 };
@@ -227,6 +228,13 @@ pub fn emit_tier3_c_project(
             bg_tiles.extend_from_slice(&nes_2bpp_to_gba_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16], ir.tile_slots[t]));
         }
     }
+    // An RPG's letters and windows have palette 0 to themselves, with the look's own inks.
+    let plain = |t: &[u8; 64]| packed(t.map(|c| c.wrapping_sub(1)));
+    let ui = look::ui(doc, &ir, chipset)?.filter(|_| chipset == Chipset::Gba);
+    if let Some(ui) = &ui {
+        bg_tiles.splice(..32, plain(&ui.windows[0]));
+        bg_tiles.splice(0x20 * 32..0x60 * 32, ui.small.iter().flat_map(plain));
+    }
     let spr_tiles: Vec<u8> = (0..spr_tile_count).flat_map(|t| packed(sprite_art.tile(t))).collect();
 
     // Palette 0 is for text. Rooms and pictures take turns with the next ones.
@@ -236,6 +244,9 @@ pub fn emit_tier3_c_project(
         bg_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(bg_colors[i] & 0x3F) as usize]);
     }
     bg_pal[15] = rgb_to_snes_color(0xFFFFFF);
+    if let Some(ui) = &ui {
+        bg_pal[..7].copy_from_slice(&look::colors_4bpp(&ui.look, false).map(rgb_to_snes_color));
+    }
 
     let mut hdr = String::with_capacity(64 * 1024);
     let _ = writeln!(
@@ -256,6 +267,19 @@ pub fn emit_tier3_c_project(
     let cells = room_art.cells(|n| n as u32, |n, p| (p + 1) << 12 | n as u32);
     let _ = writeln!(hdr, "/* Each tile as the tile map holds it */\nstatic const uint16_t RETRO_TILE_CELL[128] = {{{}}};", picture::c_words(cells));
     let _ = writeln!(hdr, "static const uint8_t RETRO_SPR_PAL_OF[128] = {{{}}};\n", picture::c_words(sprite_art.palette_of.iter().map(|&p| p as u32)));
+    if let Some(ui) = &ui {
+        let faces = look::faces(&ir, &ui.look, &sprite_art);
+        let face_tiles: Vec<[u8; 64]> = faces.iter().flat_map(|f| f.0.iter().copied()).collect();
+        for (name, tiles) in [("UI", &ui.windows), ("TALL", &ui.tall), ("FACE", &face_tiles)] {
+            let bytes: Vec<u8> = tiles.iter().flat_map(plain).collect();
+            let _ = writeln!(hdr, "static const uint8_t RETRO_{name}_TILES[{}] __attribute__((aligned(4))) = {{", bytes.len().max(4));
+            write_u8_array(&mut hdr, &bytes);
+            hdr.push_str("};\n");
+        }
+        let _ = writeln!(hdr, "static const uint16_t RETRO_INK_PAL[7] = {{{}}};", words(look::colors_4bpp(&ui.look, true).map(rgb_to_snes_color).to_vec()));
+        let _ = writeln!(hdr, "static const uint8_t RETRO_FACE_PAL[{}] = {{{}}};", faces.len() * 4 + 1, picture::c_words(faces.iter().flat_map(|f| f.1).map(u32::from)));
+        let _ = writeln!(hdr, "/* The fill of a window from top to bottom */\n#define RETRO_FADE_N {}\nstatic const uint16_t RETRO_FADE[RETRO_FADE_N] = {{{}}};", look::FADE, words(ui.look.fade().map(rgb_to_snes_color).to_vec()));
+    }
     let _ = writeln!(hdr, "static const uint8_t RETRO_BG_TILES[{} * 32] __attribute__((aligned(4))) = {{", bg_tile_count);
     write_u8_array(&mut hdr, &bg_tiles);
     let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_SPR_TILES[{} * 32] __attribute__((aligned(4))) = {{", spr_tile_count);
@@ -475,9 +499,38 @@ static uint8_t m_bass_wait = 0;
 static uint8_t m_loop = 1, m_on = 0;
 static int8_t active_music = -2;
 
+#if RETRO_HAS_RPG
+/* The fill of windows is the backdrop color, and DMA changes it after every line. */
+#define REG_DMA0SAD    (*(volatile uint32_t *)0x040000B0)
+#define REG_DMA0DAD    (*(volatile uint32_t *)0x040000B4)
+#define REG_DMA0CNT    (*(volatile uint32_t *)0x040000B8)
+static uint16_t fade_line[161];
+static uint8_t fade_top[2], fade_rows[2];
+static void fade_window(uint8_t n, uint8_t row, uint8_t rows) {{
+    uint16_t y, i, c = RETRO_FADE[0];
+    fade_top[n] = row;
+    fade_rows[n] = rows;
+    for (y = 0; y < 160; ++y) {{
+        for (i = 0; i < 2; ++i) {{
+            uint16_t top = (uint16_t)(fade_top[i] << 3), h = (uint16_t)(fade_rows[i] << 3);
+            if (y >= top && y < top + h) c = RETRO_FADE[(y - top) * RETRO_FADE_N / h];
+        }}
+        fade_line[y] = c;
+    }}
+    fade_line[160] = c;
+}}
+#define RPG_SHADE(n, row, rows) fade_window(n, row, rows)
+#endif
 static void gba_wait_vblank(void) {{
     while (REG_VCOUNT >= 160) {{}}
     while (REG_VCOUNT < 160) {{}}
+#if RETRO_HAS_RPG
+    REG_DMA0CNT = 0;
+    MEM_BG_PAL[0] = fade_line[0];
+    REG_DMA0SAD = (uint32_t)&fade_line[1];
+    REG_DMA0DAD = (uint32_t)MEM_BG_PAL;
+    REG_DMA0CNT = 0xA2400001; /* one color a line, to the same place, again every line */
+#endif
 }}
 
 static void gba_audio_init(void) {{
@@ -588,17 +641,34 @@ static void clear_screen(void) {{
 #endif
 }}
 
+static uint16_t text_ink = 0; /* the palette of text, as the map has it */
 static void print_at(uint16_t col, uint16_t row, const char *txt) {{
     uint16_t c = col;
     if (!txt || row >= 20) return;
     while (*txt && c < 30) {{
         uint8_t ch = (uint8_t)(*txt++);
         if (ch >= 'a' && ch <= 'z') ch = (uint8_t)(ch - 32);
-        if (ch < 0x20 || ch > 0x5F) ch = 0x20;
-        MEM_BG0_MAP[(row << 5) + c] = ch;
+        if (ch > 0x5F) ch = 0x20;
+        MEM_BG0_MAP[(row << 5) + c] = (uint16_t)((ch < 0x20 ? 448 + ch : ch) | text_ink);
         c++;
     }}
 }}
+#if RETRO_HAS_RPG
+/* Letters two tiles high. */
+static void print_tall(uint16_t col, uint16_t row, const char *txt) {{
+    volatile uint16_t *d = &MEM_BG0_MAP[(row << 5) + col];
+    for (; *txt && col < 30; ++txt, ++d, ++col) {{
+        uint16_t ch = (uint8_t)*txt;
+        if (ch < 0x20) {{
+            d[0] = 448 + 5;
+            d[32] = (uint16_t)((448 + ch) | text_ink);
+        }} else {{
+            d[0] = (uint16_t)((480 + ((ch - 0x20) << 1)) | text_ink);
+            d[32] = (uint16_t)(d[0] + 1);
+        }}
+    }}
+}}
+#endif
 
 static void print_u16(uint16_t col, uint16_t row, uint16_t val, uint8_t digits) {{
     char buf[8];
@@ -686,15 +756,29 @@ static void gba_sram_copy(volatile uint8_t *dst, const volatile uint8_t *src, ui
 #define RPG_FETCH(at, dst, n) gba_sram_copy(dst, GBA_SRAM + (at), n)
 static uint8_t title_cursor = 0;
 static void draw_title_cursor(void) {{
-    print_at(10, 12, title_cursor ? " " : ">");
-    print_at(10, 14, title_cursor ? ">" : " ");
+    print_at(10, 12, title_cursor ? " " : "\017");
+    print_at(10, 14, title_cursor ? "\017" : " ");
 }}
 #endif
 static void draw_title_screen(void) {{
     const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
     clear_screen();
+#if RETRO_HAS_RPG
+    RPG_SHADE(0, 0, 20);
+    RPG_SHADE(1, 0, 0);
+    rpg_panel(0, 0, 30, 20);
+    text_ink = 0xF000;
+#if RPG_TALL
+    print_tall(11, 3, RETRO_MENU_TITLE);
+#else
+    print_at(11, 3, RETRO_MENU_TITLE);
+#endif
+    text_ink = 0;
+#else
     print_at(1, 1, "============================");
     print_at(11, 3, RETRO_MENU_TITLE);
+    print_at(1, 18, "============================");
+#endif
     print_at(6, 9, RETRO_MENU_SUBTITLE);
 #if RETRO_HAS_RPG
     title_cursor = rpg_load();
@@ -705,7 +789,6 @@ static void draw_title_screen(void) {{
 #endif
     print_at(12, 12, "START");
     print_at(3, 16, "D-PAD MOVE   A/START GO");
-    print_at(1, 18, "============================");
     oam_begin();
     draw_sprite_entry(112, 44, pdef->sprite_tile, pdef->is_16x16);
     oam_end();
@@ -759,6 +842,11 @@ static void load_end_screen(uint8_t mode) {{
     game_mode = (uint8_t)(mode + 1); /* 3 = game over, 4 = victory */
     clear_screen();
     oam_begin(); oam_end();
+#if RETRO_HAS_RPG
+    RPG_SHADE(0, 6, 12);
+    RPG_SHADE(1, 0, 0);
+    rpg_panel(0, 6, 30, 12);
+#endif
     if (mode == 3) {{
         print_at((30 - RETRO_VICTORY_TITLE_LEN) / 2, 8, RETRO_VICTORY_TITLE);
         print_at((30 - RETRO_VICTORY_SUBTITLE_LEN) / 2, 11, RETRO_VICTORY_SUBTITLE);
@@ -840,10 +928,27 @@ static void draw_actors(void) {{
         draw_sprite_entry(sx, sy, (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER)
             ? walk_tile(entities[i].def, (prev_keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) != 0) : def->sprite_tile, def->is_16x16);
     }}
+#if RPG_FACES
+    rpg_draw_face();
+#endif
     oam_end();
 }}
+#if RPG_FACES
+/* A party member at twice the size, as 16 sprites. */
+static void draw_face(int16_t x, int16_t y, uint8_t who) {{
+    uint8_t i;
+    for (i = 0; i < 16; ++i) {{
+        oam_sprite((int16_t)(x + ((i & 3) << 3)), (int16_t)(y + ((i >> 2) << 3)),
+            (uint16_t)((256 + who * 16 + i) | RETRO_FACE_PAL[who * 4 + ((i >> 2) & 2) + ((i >> 1) & 1)] << 12));
+    }}
+}}
+#define RPG_FACE(x, y, who) draw_face(x, y, who)
+#endif
 
 #if RETRO_HAS_RPG
+#define RPG_DARK 31
+#define RPG_INK(on) text_ink = (on) ? 0xF000 : 0
+#define RPG_PRINT_TALL(c, r, s) print_tall(c, r, s)
 #define RPG_COLS 30
 #define RPG_ROWS 20
 #define RPG_TOP 0
@@ -939,6 +1044,11 @@ int main(void) {{
     gba_audio_init();
 
 #if RETRO_HAS_RPG
+    for (i = 0; i < 7; ++i) MEM_BG_PAL[240 + i] = RETRO_INK_PAL[i];
+    for (i = 0; i < sizeof(RETRO_UI_TILES) / 2; ++i) MEM_VRAM[448 * 16 + i] = ((const uint16_t *)RETRO_UI_TILES)[i];
+    for (i = 0; i < sizeof(RETRO_TALL_TILES) / 2; ++i) MEM_VRAM[480 * 16 + i] = ((const uint16_t *)RETRO_TALL_TILES)[i];
+    for (i = 0; i < sizeof(RETRO_FACE_TILES) / 2; ++i) MEM_OBJ_TILES[256 * 16 + i] = ((const uint16_t *)RETRO_FACE_TILES)[i];
+    fade_window(0, 0, 20);
     rpg_new_game();
 #endif
     if (game_mode == 0) draw_title_screen();

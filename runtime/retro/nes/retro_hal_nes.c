@@ -126,7 +126,9 @@ static void retro_print_text(uint8_t col, uint8_t row, const char *text) {
         if (ch >= 'a' && ch <= 'z') {
             ch = (uint8_t)(ch - 32);
         }
-        if (ch < 0x20 || ch > 0x5F) {
+        if (ch < 0x20) {
+            ch += 128; /* window tiles */
+        } else if (ch > 0x5F) {
             ch = 0x20;
         }
         PPUDATA = ch;

@@ -974,6 +974,11 @@ pub fn planar_4bpp(tile: &[u8; 64]) -> [u8; 32] {
     out
 }
 
+/// The same for a tile with 0 as color 0.
+pub fn planar_4bpp_plain(tile: &[u8; 64]) -> [u8; 32] {
+    planar_4bpp(&tile.map(|c| c.wrapping_sub(1)))
+}
+
 /// A picture tile as eight words of four bits a pixel, with the left pixel in the high bits.
 pub fn packed_4bpp(tile: &[u8; 64]) -> [u32; 8] {
     std::array::from_fn(|row| tile[row * 8..row * 8 + 8].iter().fold(0, |word, &c| word << 4 | c.wrapping_add(1) as u32))

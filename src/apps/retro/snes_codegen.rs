@@ -4,6 +4,7 @@
 use crate::apps::retro::console_art::{self, is_art};
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::picture;
+use crate::apps::retro::look;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER,
     BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
@@ -170,6 +171,31 @@ fn emit_pictures(hdr: &mut String, ir: &NesCompiledGame, dir: &Path) -> Result<u
     Ok(files.len())
 }
 
+/// Write the window tiles, the tall font, and the portraits into a file of their own.
+fn emit_ui(hdr: &mut String, ir: &NesCompiledGame, ui: &look::Ui, art: &console_art::ConsoleArt, dir: &Path) -> Result<()> {
+    let mut file = String::from("#include <snes.h>\n");
+    let mut array = |hdr: &mut String, name: &str, tiles: &[[u8; 64]]| {
+        let bytes: Vec<u8> = tiles.iter().flat_map(picture::planar_4bpp_plain).collect();
+        let len = bytes.len().max(1);
+        let _ = writeln!(hdr, "extern const u8 {name}[{len}];");
+        let _ = writeln!(file, "const u8 {name}[{len}] = {{");
+        write_u8_array(&mut file, if bytes.is_empty() { &[0] } else { &bytes });
+        file.push_str("};\n");
+    };
+    array(hdr, "RETRO_SNES_UI_TILES", &ui.windows);
+    array(hdr, "RETRO_SNES_TALL_TILES", &ui.tall);
+    let faces = look::faces(ir, &ui.look, art);
+    array(hdr, "RETRO_SNES_FACE_TILES", &faces.iter().flat_map(|f| f.0.iter().copied()).collect::<Vec<_>>());
+    fs::write(dir.join("game_ui.c"), file).context("writing SNES game_ui.c")?;
+    let words = |w: Vec<u32>| picture::c_words(w);
+    let color = |c: u32| rgb_to_snes_color(c) as u32;
+    let _ = writeln!(hdr, "static const u16 RETRO_SNES_INK_PAL[7] = {{{}}};", words(look::colors_4bpp(&ui.look, true).map(color).to_vec()));
+    let _ = writeln!(hdr, "static const u8 RETRO_FACE_PAL[{}] = {{{}}};", faces.len() * 4, words(faces.iter().flat_map(|f| f.1).map(u32::from).collect()));
+    let _ = writeln!(hdr, "#define RETRO_FACE_N {}", faces.iter().filter(|_| ui.look.portrait).count());
+    let _ = writeln!(hdr, "/* The fill of a window from top to bottom */\nstatic const u16 RETRO_FADE[{}] = {{{}}};\n#define RETRO_FADE_N (16)\n", look::FADE, words(ui.look.fade().map(color).to_vec()));
+    Ok(())
+}
+
 /// Emit a complete PVSnesLib C project (`retro_hal_snes.c`, `game_data.h`, `main.c`, `Makefile`).
 pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let project = parse_and_validate(doc)?;
@@ -211,6 +237,14 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
             bg_tiles_bytes.extend_from_slice(&nes_2bpp_to_snes_4bpp(&ir.chr_rom[t * 16..(t + 1) * 16], ir.tile_slots[t]));
         }
     }
+    // An RPG's letters and windows have palette 0 to themselves, with the look's own inks.
+    let ui = look::ui(doc, &ir, Chipset::Snes)?;
+    if let Some(ui) = &ui {
+        bg_tiles_bytes[..32].copy_from_slice(&picture::planar_4bpp_plain(&ui.windows[0]));
+        for (n, tile) in ui.small.iter().enumerate() {
+            bg_tiles_bytes[(0x20 + n) * 32..][..32].copy_from_slice(&picture::planar_4bpp_plain(tile));
+        }
+    }
     let spr_tiles_bytes: Vec<u8> = (0..spr_tile_count).flat_map(|t| picture::planar_4bpp(&sprite_art.tile(t))).collect();
 
     // Palette 0 is for text. Rooms and pictures take turns with 1 to 6.
@@ -220,6 +254,9 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
         bg_pal[i] = rgb_to_snes_color(NES_PALETTE_RGB[(bg_colors[i] & 0x3F) as usize]);
     }
     bg_pal[15] = rgb_to_snes_color(0xFFFFFF);
+    if let Some(ui) = &ui {
+        bg_pal[..7].copy_from_slice(&look::colors_4bpp(&ui.look, false).map(rgb_to_snes_color));
+    }
 
     let brr0 = generate_brr_square(16, 28);
     let brr1 = generate_brr_square(14, 28);
@@ -251,6 +288,10 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = writeln!(data, "}};\nconst u8 RETRO_SNES_SPR_TILES[{} * 32] = {{", spr_tile_count);
     write_u8_array(&mut data, &spr_tiles_bytes);
     data.push_str("};\n\n");
+
+    if let Some(ui) = &ui {
+        emit_ui(&mut hdr, &ir, ui, &sprite_art, dir)?;
+    }
 
     for (idx, brr) in [&brr0, &brr1, &brr2, &brr3].iter().enumerate() {
         let _ = writeln!(hdr, "static const u8 RETRO_SNES_BRR_{idx}[{}] = {{", brr.len());
@@ -427,7 +468,7 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
     // A LoROM bank holds 32 KB, so dialog text gets a file, and with it a bank, of its own.
     let mut text = Vec::new();
-    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Snes, &mut text, None, false);
+    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Snes, &mut text, false);
     if !text.is_empty() {
         ensure!(text.len() <= 0x7F00, "SNES dialog text needs {} bytes, and 32512 fit", text.len());
         let _ = writeln!(hdr, "extern const u8 RPG_TEXT[{}];\n#define RPG_LINE(n) ((const char *)&RPG_TEXT[RPG_LINE_AT[n]])", text.len());
@@ -527,6 +568,48 @@ static void draw_sprite_entry(s16 sx, s16 sy, u8 tile, u8 pal, u8 is16) {{
     }}
 }}
 
+#if RETRO_HAS_RPG
+/* The fill of windows is the backdrop color, and HDMA channel 6 changes it every four lines. */
+static u8 fade_table[56 * 5 + 1];
+static u8 fade_top[2], fade_rows[2];
+static void fade_window(u8 n, u8 row, u8 rows) {{
+    u8 *d = &fade_table[3];
+    u8 r, k, i, at, size;
+    u16 c, pos, step;
+    fade_top[n] = row;
+    fade_rows[n] = rows;
+    pos = 0; step = 0; size = 0;
+    for (r = 0; r < 28; ++r) {{
+        for (i = 0; i < 2; ++i) if (fade_rows[i] && r == fade_top[i]) {{
+            pos = 0;
+            size = fade_rows[i];
+            step = (RETRO_FADE_N << 7) / size;
+        }}
+        for (k = 0; k < 2; ++k) {{
+            at = (u8)(pos >> 8);
+            if (at >= RETRO_FADE_N) at = RETRO_FADE_N - 1;
+            c = RETRO_FADE[at];
+            d[0] = (u8)c;
+            d[1] = (u8)(c >> 8);
+            d += 5;
+            pos += step;
+        }}
+    }}
+}}
+static void fade_init(void) {{
+    u16 i;
+    u8 *d = fade_table;
+    for (i = 0; i < 56; ++i) {{ d[0] = 4; d[1] = 0; d[2] = 0; d += 5; }}
+    *d = 0;
+    fade_window(0, 0, 28);
+    REG_DMAP6 = 3; /* two bytes to the color number, then two to the color */
+    REG_BBAD6 = 0x21;
+    REG_A1T6LH = (u16)fade_table;
+    REG_A1B6 = 0x7E; /* where the compiler puts variables */
+    REG_HDMAEN = 0x40;
+}}
+#define RPG_SHADE(n, row, rows) fade_window(n, row, rows)
+#endif
 #if RPG_PIC_N
 /* Pictures use the room's palettes 1 to 6, and the tiles after the font. `clear_screen` takes them down. */
 static u8 pic_on = 255, pic_beat = 0, pic_wait = 0;
@@ -535,6 +618,7 @@ static void pic_show(u8 n, u8 row) {{
     const u16 *map = RPG_PICS[n].map;
     u16 i, cells = RPG_PICS[n].cells;
     WaitForVBlank();
+    REG_HDMAEN = 0; /* it writes colors too */
     setScreenOff();
     dmaCopyVram((u8 *)RPG_PICS[n].tiles, 0x2800, RPG_PICS[n].tile_bytes);
     dmaCopyCGram((u8 *)RPG_PICS[n].pal, 16, 192);
@@ -543,6 +627,8 @@ static void pic_show(u8 n, u8 row) {{
     dmaCopyVram((u8 *)retro_snes_bg_map, 0x0000, 2048);
     retro_snes_bg_dirty = 1;
     pic_on = n; pic_beat = 0; pic_wait = 30;
+    WaitForVBlank();
+    REG_HDMAEN = 0x40;
     setScreenOn();
 }}
 static void pic_step(void) {{
@@ -565,9 +651,11 @@ static void clear_screen(void) {{
 #if RPG_PIC_N
     if (pic_on != 255) {{
         WaitForVBlank();
+        REG_HDMAEN = 0;
         dmaCopyVram((u8 *)retro_snes_bg_map, 0x0000, 2048);
         dmaCopyCGram((u8 *)RETRO_SNES_ROOM_PAL, 16, 192);
         pic_on = 255;
+        REG_HDMAEN = 0x40;
     }}
 #endif
 }}
@@ -587,15 +675,29 @@ static void draw_hud(void) {{
 #if RETRO_HAS_RPG
 static u8 title_cursor = 0;
 static void draw_title_cursor(void) {{
-    retro_snes_print(10, 17, title_cursor ? " " : ">");
-    retro_snes_print(10, 19, title_cursor ? ">" : " ");
+    retro_snes_print(10, 17, title_cursor ? " " : "\017");
+    retro_snes_print(10, 19, title_cursor ? "\017" : " ");
 }}
 #endif
 static void draw_title_screen(void) {{
     const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
     clear_screen();
+#if RETRO_HAS_RPG
+    RPG_SHADE(0, 1, 26);
+    RPG_SHADE(1, 0, 0);
+    rpg_panel(1, 1, 30, 26);
+    retro_snes_ink = 0x1C00;
+#if RPG_TALL
+    retro_snes_print_tall(11, 5, RETRO_MENU_TITLE);
+#else
+    retro_snes_print(11, 6, RETRO_MENU_TITLE);
+#endif
+    retro_snes_ink = 0;
+#else
     retro_snes_print(2, 3, "============================");
     retro_snes_print(11, 6, RETRO_MENU_TITLE);
+    retro_snes_print(2, 24, "============================");
+#endif
     retro_snes_print(6, 13, RETRO_MENU_SUBTITLE);
 #if RETRO_HAS_RPG
     title_cursor = rpg_load();
@@ -606,7 +708,6 @@ static void draw_title_screen(void) {{
 #endif
     retro_snes_print(12, 17, "START");
     retro_snes_print(4, 22, "D-PAD MOVE   A/START GO");
-    retro_snes_print(2, 24, "============================");
 
     retro_snes_oam_begin();
     draw_sprite_entry(120, 76, pdef->sprite_tile, 0, pdef->is_16x16);
@@ -635,6 +736,11 @@ static void load_end_screen(u8 mode) {{
     game_mode = (u8)(mode + 1); /* 3 = game over, 4 = victory */
     clear_screen();
     retro_snes_oam_begin(); retro_snes_oam_end();
+#if RETRO_HAS_RPG
+    RPG_SHADE(0, 6, 12);
+    RPG_SHADE(1, 0, 0);
+    rpg_panel(1, 6, 30, 12);
+#endif
     if (mode == 3) {{
         retro_snes_print((32 - RETRO_VICTORY_TITLE_LEN) / 2, 8, RETRO_VICTORY_TITLE);
         retro_snes_print((32 - RETRO_VICTORY_SUBTITLE_LEN) / 2, 11, RETRO_VICTORY_SUBTITLE);
@@ -761,10 +867,29 @@ static void draw_actors(void) {{
         draw_sprite_entry(sx, sy, (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER)
             ? walk_tile(entities[i].def, (prev_pad & (RETRO_BTN_UP | RETRO_BTN_DOWN | RETRO_BTN_LEFT | RETRO_BTN_RIGHT)) != 0) : def->sprite_tile, 0, def->is_16x16);
     }}
+#if RPG_FACES
+    rpg_draw_face();
+#endif
     retro_snes_oam_end();
 }}
 
 #if RETRO_HAS_RPG
+#if RPG_FACES
+/* A party member at twice the size, as 16 sprites. */
+static void draw_face(s16 x, s16 y, u8 who) {{
+    u8 i;
+    for (i = 0; i < 16; ++i) {{
+        retro_snes_oam_sprite(x + ((s16)(i & 3) << 3), y + ((s16)(i >> 2) << 3), 256 + ((u16)who << 4) + i,
+            RETRO_FACE_PAL[((u16)who << 2) + ((i >> 2) & 2) + ((i >> 1) & 1)]);
+    }}
+}}
+#define RPG_FACE(x, y, who) draw_face(x, y, who)
+#endif
+#define RPG_DARK 31
+#define RPG_HUD_BOX
+#define RPG_BOX_TOP 3
+#define RPG_INK(on) retro_snes_ink = (on) ? 0x1C00 : 0
+#define RPG_PRINT_TALL(c, r, s) retro_snes_print_tall(c, r, s)
 #define RPG_COLS 32
 #define RPG_ROWS 28
 #define RPG_TOP 1
@@ -854,6 +979,11 @@ int main(void) {{
     dmaCopyCGram((u8 *)RETRO_SNES_BG_PAL, 0, 32);
     dmaCopyCGram((u8 *)RETRO_SNES_ROOM_PAL, 16, 192);
     dmaCopyVram((u8 *)RETRO_SNES_BG_TILES, 0x2000, sizeof(RETRO_SNES_BG_TILES));
+#if RETRO_HAS_RPG
+    dmaCopyCGram((u8 *)RETRO_SNES_INK_PAL, 112, 14);
+    dmaCopyVram((u8 *)RETRO_SNES_UI_TILES, 0x3C00, sizeof(RETRO_SNES_UI_TILES));
+    dmaCopyVram((u8 *)RETRO_SNES_TALL_TILES, 0x4800, sizeof(RETRO_SNES_TALL_TILES));
+#endif
     oamInitGfxSet(
         (u8 *)RETRO_SNES_SPR_TILES,
         sizeof(RETRO_SNES_SPR_TILES),
@@ -863,6 +993,12 @@ int main(void) {{
         0x4000,
         OBJ_SIZE8_L16
     );
+#if RPG_FACES
+    dmaCopyVram((u8 *)RETRO_SNES_FACE_TILES, 0x5000, sizeof(RETRO_SNES_FACE_TILES));
+#endif
+#if RETRO_HAS_RPG
+    fade_init();
+#endif
 
 #if RETRO_HAS_RPG
     rpg_new_game();

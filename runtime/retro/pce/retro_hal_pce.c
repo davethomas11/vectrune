@@ -254,12 +254,15 @@ static void retro_pce_load_palettes(const uint16_t *text, uint16_t far) {
     }
 }
 
+/* What an empty cell holds, and the palette of text, as the map has them. */
+static uint16_t retro_pce_blank = 0x0100u, retro_pce_ink = 0;
+
 static void retro_pce_clear(void) {
     uint16_t i;
     vdc_reg(VDC_REG_VRAM_WRITE_ADDR, PCE_VRAM_BAT);
     *IO_VDC_INDEX = VDC_REG_VRAM_DATA;
     for (i = 0; i < 1024u; ++i) {
-        pce_vram_write16(0x0100u); /* tile 0, palette 0 */
+        pce_vram_write16(retro_pce_blank);
     }
 }
 
@@ -297,8 +300,12 @@ static void retro_pce_text(uint8_t x, uint8_t y, const char *s) {
     while (*s && col < 32u) {
         unsigned char c = (unsigned char)*s++;
         if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 32u);
-        uint8_t tile = (c >= 0x20u && c <= 0x5Fu) ? (uint8_t)c : 0x20u;
-        pce_vram_write16((uint16_t)(0x0100u + tile));
+        if (c == 31u) pce_vram_write16(retro_pce_blank);
+        else {
+            if (c < 0x20u) c += 128u; /* window tiles */
+            else if (c > 0x5Fu) c = 0x20u;
+            pce_vram_write16((uint16_t)((0x0100u + c) | retro_pce_ink));
+        }
         ++col;
     }
 }

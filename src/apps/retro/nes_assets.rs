@@ -193,6 +193,8 @@ pub struct NesCompiledGame {
     pub sprite_tile_map: std::collections::BTreeMap<String, (u8, u8)>,
     pub sprite_16x16_map: std::collections::BTreeSet<String>,
     pub rpg: Option<crate::apps::retro::rpg::RetroRpgData>,
+    pub looks: crate::apps::retro::look::Looks,
+    pub screens: crate::apps::retro::screen::Screens,
 }
 
 impl NesCompiledGame {
@@ -1362,6 +1364,8 @@ pub fn compile_nes_game(doc: &RuneDocument) -> Result<NesCompiledGame> {
         tile_palettes: tile_side.iter().map(|n| n.to_string()).collect(),
         sprite_palettes: sprite_side.iter().map(|n| n.to_string()).collect(),
         rpg: project.rpg,
+        looks: project.looks,
+        screens: project.screens,
     })
 }
 

@@ -11,6 +11,7 @@ use crate::apps::retro::nes_assets::{
     COLL_SOLID,
 };
 use crate::apps::retro::parse_and_validate;
+use crate::apps::retro::look;
 use crate::apps::retro::picture::{self, Cell, Fitted};
 use crate::apps::retro::rpg_core;
 use crate::apps::retro::snes_codegen::rgb_to_snes_color;
@@ -194,7 +195,7 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
 
     let mut tables = String::new();
     let mut text = Vec::new();
-    rpg_core::emit_tables_far(&mut tables, ir, chipset, &mut text, Some((cols - 2, 5)), true);
+    rpg_core::emit_tables_far(&mut tables, ir, chipset, &mut text, true);
     ensure!(text.len() <= 2 * rpg_core::TEXT_BANK, "Dialog text needs {} bytes, and 32768 fit", text.len());
 
     let mut hdr = format!(
@@ -288,8 +289,8 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
 
 /// A picture as the console stores it: colors, tiles, map, then the cells that move.
 ///
-/// Tiles go where no text needs them: 128..=255, then 96..=127, whose room tiles come back with
-/// the room. Returns the bytes and the number of tiles.
+/// Tiles go where no text needs them (on Game Boy see [`look::around_windows`], on Sega 128..=255
+/// and then 96..=127). Room tiles among those come back with the room. Returns the bytes and the number of tiles.
 fn picture_data(chipset: Chipset, p: &Fitted) -> (Vec<u8>, usize) {
     let sega = matches!(chipset, Chipset::Sms | Chipset::Gg);
     let mut data = Vec::new();
@@ -315,7 +316,10 @@ fn picture_data(chipset: Chipset, p: &Fitted) -> (Vec<u8>, usize) {
         }
     }
     let cell = |c: &Cell| -> [u8; 2] {
-        let tile = if c.tile < 128 { 128 + c.tile } else { c.tile - 32 } as u8;
+        let tile = match c.tile {
+            n if sega => if n < 128 { 128 + n } else { n - 32 },
+            n => look::around_windows(n),
+        } as u8;
         let flags = match chipset {
             Chipset::Gb => 0,
             Chipset::Gbc => (c.palette + 1) | (c.flip_x as u8) << 5 | (c.flip_y as u8) << 6,
@@ -452,6 +456,7 @@ pub fn emit_gbdk_c_project(
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     fs::write(dir.join("retro_hal_gb.c"), RETRO_HAL_GB_C).context("writing retro_hal_gb.c")?;
 
+    let look = look::add_to_tiles(doc, &mut ir, chipset)?;
     // Encode BG tiles up to the highest non-zero tile (at least 0x60 so ASCII 0x20..0x5F is always present)
     // and up to 128 Sprite tiles (loaded at tile 0..127 on GB/GBC; BG 0..127 lives at 0x9000, leaving 128..255 free).
     let mut bg_tile_count: usize = 0x60;
@@ -503,12 +508,8 @@ pub fn emit_gbdk_c_project(
         }
     }
 
-    let cgb_pal: [u16; 4] = [
-        rgb_to_snes_color(0x0F0F1B),
-        rgb_to_snes_color(0x38B764),
-        rgb_to_snes_color(0xFFCD75),
-        rgb_to_snes_color(0xF4F4F4),
-    ];
+    let text_colors = look.as_ref().map(look::colors_2bpp);
+    let cgb_pal = text_colors.unwrap_or([0x0F0F1B, 0x38B764, 0xFFCD75, 0xF4F4F4]).map(rgb_to_snes_color);
 
     let mut hdr = String::with_capacity(48 * 1024);
     let _ = writeln!(
@@ -523,6 +524,10 @@ pub fn emit_gbdk_c_project(
         "static const uint16_t RETRO_CGB_PAL0[4] = {{ 0x{:04X}, 0x{:04X}, 0x{:04X}, 0x{:04X} }};",
         cgb_pal[0], cgb_pal[1], cgb_pal[2], cgb_pal[3]
     );
+    if let Some(colors) = text_colors.filter(|_| is_sega) {
+        let words = colors.map(|c| sega_color(chipset, c) as u32);
+        let _ = writeln!(hdr, "/* Colors of the windows */\nstatic const uint16_t RETRO_INK_PAL[4] = {{{}}};", picture::c_words(words));
+    }
     // Rooms and pictures take turns with the palettes after the text.
     let words = |w: Vec<u16>| picture::c_words(w.into_iter().map(u32::from));
     match chipset {
@@ -555,20 +560,35 @@ pub fn emit_gbdk_c_project(
     let _ = write!(tiles_c, "const uint8_t RETRO_GB_BG_TILES[{}] = {{", bg_tiles.len());
     write_u8_array(&mut tiles_c, &bg_tiles);
     tiles_c.push_str("};\n\n");
+    if look.is_some() {
+        // Window tiles, for the characters below 32.
+        let tiles = ir.chr_rom[look::UI_BASE * 16..][..512].chunks(16);
+        let bytes: Vec<u8> = tiles
+            .flat_map(|t| {
+                let px: [u8; 64] = std::array::from_fn(|i| (t[i / 8] >> (7 - i % 8) & 1) | (t[i / 8 + 8] >> (7 - i % 8) & 1) << 1);
+                if is_sega { encode_sms_tile_4bpp(&px).to_vec() } else { nes_2bpp_to_gb_2bpp(t).to_vec() }
+            })
+            .collect();
+        let _ = write!(tiles_c, "const uint8_t RETRO_UI_TILES[{}] = {{", bytes.len());
+        write_u8_array(&mut tiles_c, &bytes);
+        tiles_c.push_str("};\n\n");
+        hdr.push_str("extern const uint8_t RETRO_UI_TILES[];\n");
+    }
     let _ = write!(tiles_c, "const uint8_t RETRO_GB_SPR_TILES[{}] = {{", spr_tiles.len());
     write_u8_array(&mut tiles_c, &spr_tiles);
     tiles_c.push_str("};\n");
     hdr.push_str("extern const uint8_t RETRO_GB_BG_TILES[];\n");
     hdr.push_str("extern const uint8_t RETRO_GB_SPR_TILES[];\n");
     if !is_sega {
+        let ui_tiles = if look.is_some() { "set_bkg_data(128, 32, RETRO_UI_TILES);" } else { "" };
         let loader_c = format!(
             "#include <stdint.h>\n#include <gbdk/platform.h>\n\
              extern const uint8_t RETRO_GB_BG_TILES[];\n\
-             extern const uint8_t RETRO_GB_SPR_TILES[];\n\
+             extern const uint8_t RETRO_GB_SPR_TILES[], RETRO_UI_TILES[];\n\
              void retro_load_bank2_tiles(void) NONBANKED {{\n\
                  uint8_t saved = CURRENT_BANK;\n\
                  SWITCH_ROM(2);\n\
-                 set_bkg_data(0, {bg_tile_count}, RETRO_GB_BG_TILES);\n\
+                 set_bkg_data(0, {bg_tile_count}, RETRO_GB_BG_TILES); {ui_tiles}\n\
                  set_sprite_data(0, {spr_tile_count}, RETRO_GB_SPR_TILES);\n\
                  SWITCH_ROM(saved);\n\
              }}\n"
@@ -1114,9 +1134,9 @@ static void pic_cells(uint8_t row, uint8_t rows, const uint8_t *map) {{
 /* Called with the home bank mapped. */
 void rpgb_picture(uint8_t n, uint8_t row) {{
     const uint8_t *d = RPG_PICS[n].data;
-    uint8_t tiles = RPG_PICS[n].tiles, first = (tiles < 128) ? tiles : 128;
+    uint8_t tiles = RPG_PICS[n].tiles;
 #if defined(SEGA)
-    uint8_t i;
+    uint8_t i, first = (tiles < 128) ? tiles : 128;
 #endif
     DISPLAY_OFF;
     RPG_BANK(RPG_PICS[n].bank);
@@ -1130,9 +1150,11 @@ void rpgb_picture(uint8_t n, uint8_t row) {{
     if (_cpu == CGB_TYPE) set_bkg_palette(1, 6, (const palette_color_t *)d);
     d += 48;
 #endif
-    set_bkg_data(128, first, d);
-    d += (uint16_t)first << 4;
-    if (tiles > 128) {{ set_bkg_data(96, (uint8_t)(tiles - 128), d); d += (uint16_t)(uint8_t)(tiles - 128) << 4; }}
+    /* The window tiles stay at 128 to 144 (see look::around_windows). */
+    set_bkg_data(96, (tiles < 32) ? tiles : 32, d);
+    if (tiles > 32) set_bkg_data(145, (tiles < 143) ? (uint8_t)(tiles - 32) : 111, d + 32 * 16);
+    if (tiles > 143) set_bkg_data(1, (uint8_t)(tiles - 143), d + 143 * 16);
+    d += (uint16_t)tiles << 4;
 #endif
     pic_cells(row, RPG_PICS[n].rows, d);
     d += (uint16_t)RETRO_SCR_W * RPG_PICS[n].rows;
@@ -1176,6 +1198,11 @@ void rpgb_picture_step(void) {{
 }}
 /* Blanks the screen and brings back the room tiles that shared space with the picture. */
 static void pic_off(void) {{
+#if defined(SEGA)
+    uint8_t bank = MAP_FRAME2;
+#else
+    uint8_t bank = CURRENT_BANK;
+#endif
     if (pic_on == 255) return;
     pic_on = 255;
 #if defined(SEGA)
@@ -1187,15 +1214,18 @@ static void pic_off(void) {{
     }}
 #endif
     retro_gb_clear_screen();
-#if RETRO_GB_BG_COUNT > 96
     RPG_BANK(2);
 #if defined(SEGA)
+#if RETRO_GB_BG_COUNT > 96
     set_bkg_native_data(96, RETRO_GB_BG_COUNT - 96, RETRO_GB_BG_TILES + 96 * 32);
+#endif
 #else
+#if RETRO_GB_BG_COUNT > 96
     set_bkg_data(96, RETRO_GB_BG_COUNT - 96, RETRO_GB_BG_TILES + 96 * 16);
 #endif
-    RPG_BANK_HOME();
+    set_bkg_data(1, 17, RETRO_GB_BG_TILES + 16);
 #endif
+    RPG_BANK(bank); /* the caller's own code may be in it */
     room_palettes();
 }}
 #else
@@ -1397,20 +1427,34 @@ RETRO_SHARED void load_room(uint8_t room_id, int16_t at_x, int16_t at_y);
 #ifndef RPG_TITLE_LOAD
 #define RPG_TITLE_LOAD(label) (label)
 #endif
+#if RETRO_HAS_RPG
+#define RETRO_CURSOR "\017"
+#else
+#define RETRO_CURSOR ">"
+#endif
 static void draw_title_stage(uint8_t st) {{
     uint8_t cx = (uint8_t)(RETRO_SCR_W << 2);
     uint8_t uy = (uint8_t)((RETRO_SCR_H - 18u) >> 1);
     uint8_t ux = (uint8_t)((RETRO_SCR_W - 20u) >> 1);
     retro_gb_clear_screen();
     retro_gb_oam_begin();
+#if RETRO_HAS_RPG
+    if (st < 2) rpg_panel(0, (uint8_t)(uy + (st ? 5 : 7)), RETRO_SCR_W, st ? 8 : 4);
+#else
     if (st == 0) {{
         draw_hline((uint8_t)(uy + 8), '=');
     }} else if (st == 1) {{
         draw_hline((uint8_t)(uy + 5), '=');
         draw_hline((uint8_t)(uy + 12), '=');
-    }} else {{
+    }}
+#endif
+    else {{
+#if RETRO_HAS_RPG
+        rpg_panel(0, (uint8_t)(uy + 1), RETRO_SCR_W, 16);
+#else
         draw_hline((uint8_t)(uy + 1), '=');
         draw_hline((uint8_t)(uy + 16), '=');
+#endif
         print_centered((uint8_t)(uy + 3), RETRO_MENU_TITLE);
         draw_actor_sprite((uint8_t)(cx - 16), (uint8_t)((uy + 7) << 3), RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
         if (RETRO_ACTOR_DEF_COUNT > 1) {{
@@ -1419,9 +1463,9 @@ static void draw_title_stage(uint8_t st) {{
         if (st >= 3) {{
             print_centered((uint8_t)(uy + 10), RETRO_MENU_SUBTITLE);
             if (RETRO_MENU_ITEM_COUNT >= 2) {{
-                retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 12), (title_cursor == 0) ? ">" : " ");
+                retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 12), (title_cursor == 0) ? RETRO_CURSOR : " ");
                 retro_gb_print_text((uint8_t)(ux + 7), (uint8_t)(uy + 12), RETRO_MENU_ITEM_0);
-                retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 13), (title_cursor == 1) ? ">" : " ");
+                retro_gb_print_text((uint8_t)(ux + 5), (uint8_t)(uy + 13), (title_cursor == 1) ? RETRO_CURSOR : " ");
                 retro_gb_print_text((uint8_t)(ux + 7), (uint8_t)(uy + 13), RPG_TITLE_LOAD(RETRO_MENU_ITEM_1));
             }} else {{
                 print_centered((uint8_t)(uy + 12), "> " RETRO_START_TEXT);
@@ -1461,6 +1505,9 @@ static void load_end_screen(uint8_t mode, const char *title) {{
     retro_gb_clear_screen();
     retro_gb_oam_begin();
     retro_gb_oam_end();
+#if RETRO_HAS_RPG
+    rpg_panel(0, 4, RETRO_SCR_W, 9);
+#endif
     print_centered(6, title);
     print_centered(10, RETRO_START_TEXT);
 }}
@@ -1698,6 +1745,9 @@ void main(void) {{
 #if defined(SEGA)
     SWITCH_ROM2(2);
     set_bkg_native_data(0, RETRO_GB_BG_COUNT, RETRO_GB_BG_TILES);
+#if RETRO_HAS_RPG
+    set_bkg_native_data(128, 32, RETRO_UI_TILES);
+#endif
     set_sprite_native_data(RETRO_SPR_TILE_BASE, RETRO_GB_SPR_COUNT, RETRO_GB_SPR_TILES);
 #else
     retro_load_bank2_tiles();
@@ -1714,6 +1764,9 @@ void main(void) {{
 #endif
     retro_gb_init();
 #if defined(SEGA)
+#if RETRO_HAS_RPG
+    {{ uint8_t i; for (i = 0; i < 4; ++i) set_palette_entry(0, i, RETRO_INK_PAL[i]); }}
+#endif
     /* Sprites never show color 0, but the screen does while a picture loads: keep it dark. */
     set_palette_entry(1, 0, RGB8(0, 0, 0));
     {{ uint8_t i; for (i = 1; i < 16; ++i) set_palette_entry(1, i, RETRO_SPR_PAL[i]); }}

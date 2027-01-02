@@ -8,6 +8,8 @@
 //! four colors to a palette and one with sixteen can then number the same tiles differently.
 
 use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::console_art::{self, ConsoleArt};
+use crate::apps::retro::nes_assets::{encode_nes_tile_2bpp, NesCompiledGame};
 use crate::apps::retro::picture::{hardware_color, luma};
 use crate::apps::retro::targets::TargetFamily;
 use crate::rune_ast::{RuneDocument, Value};
@@ -127,6 +129,14 @@ impl Looks {
         fit(&kv, chipset).with_context(|| format!("@Look/{name} on {}", chipset.id())).map(Some)
     }
 
+    /// The look on one console, or white on black in a thin frame for a game without one.
+    pub fn or_plain(&self, chipset: Chipset) -> Result<Look> {
+        match self.on(chipset)? {
+            Some(look) => Ok(look),
+            None => fit(&Settings::new(), chipset),
+        }
+    }
+
     /// Find mistakes on every console the game is for.
     pub fn check(&self, supported: &[Chipset], has_sprite: impl Fn(&str) -> bool) -> Result<()> {
         for &chipset in supported {
@@ -208,6 +218,10 @@ fn fit(kv: &Settings, chipset: Chipset) -> Result<Look> {
     )?;
     let text = color(kv, "text", 0xFFFFFF)?;
     let mut fill = colors(kv, "fill", [0x000000; 2])?;
+    if chipset == Chipset::Nes {
+        // Every background palette shares one backdrop, and the rooms' art is drawn on black.
+        fill = [0x000000; 2];
+    }
     let border = colors(kv, "border", [text; 2])?;
     let highlight = color(kv, "highlight", text)?;
     let bar = color(kv, "bar", border[1])?;
@@ -265,6 +279,9 @@ pub const BOTTOM_RIGHT: usize = 8;
 /// How many tiles a bar's piece has: empty to full in steps of two pixels.
 pub const BAR_STEPS: usize = 5;
 
+/// How many tiles [`Look::ui_tiles`] has.
+pub const UI_TILES: usize = 17;
+
 impl Look {
     /// The color of an ink. A faded fill starts with its top color.
     pub fn color(&self, ink: Ink) -> u32 {
@@ -302,9 +319,14 @@ impl Look {
 
     /// A letter on the window's fill: one tile, or an upper and a lower one in the tall font.
     pub fn letter(&self, ch: char) -> Vec<Tile> {
+        self.letter_in(self.font, ch)
+    }
+
+    /// A letter in a font other than the look's own: a tall look still writes small print.
+    pub fn letter_in(&self, font: Font, ch: char) -> Vec<Tile> {
         let rows = BASIC_FONTS.get(ch).unwrap_or([0; 8]);
         // The tall font repeats the middle of each letter and keeps its ends thin.
-        let lines: Vec<u8> = match self.font {
+        let lines: Vec<u8> = match font {
             Font::Small => rows.to_vec(),
             Font::Tall => {
                 let stretched = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6].map(|r: usize| rows[r]);
@@ -343,6 +365,171 @@ impl Look {
             if x >= 1 && y < 7 && x - 1 <= y.min(6 - y) { Ink::Text } else { Ink::Fill }
         })
     }
+
+    /// A list goes on past the window's edge: the lower border with an arrow in it.
+    fn more_tile(&self) -> Tile {
+        let edge = self.frame_tiles()[BOTTOM];
+        std::array::from_fn(|i| {
+            let (x, y) = (i % 8, i / 8);
+            if (1..5).contains(&y) && x >= y && x <= 7 - y + 1 && x < 8 { Ink::Text } else { edge[i] }
+        })
+    }
+
+    /// What the engine draws windows with. A character below 32 in a string stands for the tile
+    /// of the same number here: 1 to 9 a frame, 10 to 14 a bar, 15 the cursor, 16 "more below".
+    /// Tile 0 is what lies between windows.
+    pub fn ui_tiles(&self, cursor: Option<Tile>) -> [Tile; UI_TILES] {
+        let mut out = [[Ink::Clear; 64]; UI_TILES];
+        out[1..10].copy_from_slice(&self.frame_tiles());
+        out[10..15].copy_from_slice(&self.bar_tiles());
+        out[15] = cursor.unwrap_or_else(|| self.arrow_tile());
+        out[16] = self.more_tile();
+        out
+    }
+
+    /// A sprite's pixels in the inks of this look that come closest.
+    pub fn redraw(&self, pixels: &[Option<u32>; 64]) -> Tile {
+        let inks = [Ink::Text, Ink::Inner, Ink::Bar, Ink::Shadow, Ink::Border];
+        pixels.map(|p| match p {
+            None => Ink::Fill,
+            Some(c) => inks.into_iter().min_by_key(|&i| far_apart(self.color(i), c)).unwrap_or(Ink::Text),
+        })
+    }
+}
+
+/// How different two colors look.
+pub fn far_apart(a: u32, b: u32) -> u32 {
+    let d = |s: u32, w: u32| w * (a >> s & 255).abs_diff(b >> s & 255).pow(2);
+    d(16, 3) + d(8, 6) + d(0, 1)
+}
+
+/// Color numbers of a window tile on a console with four colors to a palette: the fill is the
+/// backdrop, and text keeps the number the font has always had.
+pub fn ink_2bpp(ink: Ink) -> u8 {
+    match ink {
+        Ink::Clear | Ink::Fill => 0,
+        Ink::Inner | Ink::Shadow => 1,
+        Ink::Bar => 2,
+        Ink::Border | Ink::Text => 3,
+    }
+}
+
+/// The four colors those numbers stand for.
+pub fn colors_2bpp(look: &Look) -> [u32; 4] {
+    [look.fill[0], look.border[1], look.bar, look.text]
+}
+
+/// Color numbers where a palette has room for every ink. Color 0 is see-through: the fill is the
+/// backdrop, so a console can fade it from line to line.
+pub fn ink_4bpp(ink: Ink) -> u8 {
+    match ink {
+        Ink::Fill => 0,
+        Ink::Clear => 1,
+        Ink::Border => 2,
+        Ink::Inner => 3,
+        Ink::Text => 4,
+        Ink::Shadow => 5,
+        Ink::Bar => 6,
+    }
+}
+
+/// The palette for [`ink_4bpp`], with text in the look's color or its highlight.
+pub fn colors_4bpp(look: &Look, highlight: bool) -> [u32; 7] {
+    let text = if highlight { look.highlight } else { look.text };
+    let bar = if highlight { look.highlight } else { look.bar };
+    [look.fill[0], 0x000000, look.border[0], look.border[1], text, look.color(Ink::Shadow), bar]
+}
+
+/// Everything a console needs to draw windows, with its own color numbers in the tiles.
+pub struct Ui {
+    pub look: Look,
+    /// Character `n` of a string below 32 is tile `n`. See [`Look::ui_tiles`].
+    pub windows: Vec<[u8; 64]>,
+    /// The font from space to underscore, one tile a letter.
+    pub small: Vec<[u8; 64]>,
+    /// The same with two, or nothing unless the look is tall.
+    pub tall: Vec<[u8; 64]>,
+}
+
+/// The windows of an RPG on one console, or `None` for any other game, which draws none.
+pub fn ui(doc: &RuneDocument, game: &NesCompiledGame, chipset: Chipset) -> Result<Option<Ui>> {
+    if game.rpg.is_none() {
+        return Ok(None);
+    }
+    let look = game.looks.or_plain(chipset)?;
+    let cursor = look.cursor.as_ref().and_then(|name| {
+        let (number, _) = game.sprite_tile_map.get(name)?;
+        Some(look.redraw(&console_art::sprites(doc, game, chipset).pixels(*number as usize)))
+    });
+    let ink = if is_rich(chipset) { ink_4bpp } else { ink_2bpp };
+    let numbers = |tiles: &[Tile]| tiles.iter().map(|t| t.map(ink)).collect::<Vec<_>>();
+    let mut windows = look.ui_tiles(cursor).to_vec();
+    windows.resize(32, [Ink::Clear; 64]);
+    let font = |font: Font| (' '..='_').flat_map(|ch| look.letter_in(font, ch)).collect::<Vec<_>>();
+    let tall = if look.font == Font::Tall { font(Font::Tall) } else { Vec::new() };
+    Ok(Some(Ui { windows: numbers(&windows), small: numbers(&font(Font::Small)), tall: numbers(&tall), look }))
+}
+
+/// Put the window tiles into the tile set of a console with four colors to a palette: character
+/// `n` becomes tile 128 + `n`, past the rooms' tiles.
+pub fn add_to_tiles(doc: &RuneDocument, game: &mut NesCompiledGame, chipset: Chipset) -> Result<Option<Look>> {
+    let Some(ui) = ui(doc, game, chipset)? else { return Ok(None) };
+    let at = UI_BASE * 16..(UI_BASE + 32) * 16;
+    ensure!(game.chr_rom[at.clone()].iter().all(|&b| b == 0), "an RPG has room for 128 background tiles, and this one has more");
+    let bytes: Vec<u8> = ui.windows.iter().flat_map(|t| encode_nes_tile_2bpp(t)).collect();
+    game.chr_rom[at].copy_from_slice(&bytes);
+    let letters: Vec<u8> = ui.small.iter().flat_map(|t| encode_nes_tile_2bpp(t)).collect();
+    game.chr_rom[32 * 16..96 * 16].copy_from_slice(&letters);
+    Ok(Some(ui.look))
+}
+
+/// The first window tile on those consoles.
+pub const UI_BASE: usize = 128;
+
+/// Where tile `n` of a picture goes on NES and Game Boy: from 96 on, past the letters, around the
+/// window tiles, and last to the first tiles of the rooms.
+pub fn around_windows(n: u16) -> u16 {
+    match n {
+        0..=31 => 96 + n,
+        32..=142 => 96 + UI_TILES as u16 + n,
+        _ => n - 142,
+    }
+}
+
+/// How many steps a faded fill is stored in.
+pub const FADE: usize = 16;
+
+impl Look {
+    /// The fill from top to bottom.
+    pub fn fade(&self) -> [u32; FADE] {
+        let mix = |n: usize, s: u32| {
+            let (a, b) = (self.fill[0] >> s & 255, self.fill[1] >> s & 255);
+            (a * (FADE - 1 - n) as u32 + b * n as u32) / (FADE - 1) as u32
+        };
+        std::array::from_fn(|n| mix(n, 16) << 16 | mix(n, 8) << 8 | mix(n, 0))
+    }
+}
+
+/// For each party member the 4 by 4 tiles of the portrait, and the sprite palette of each corner.
+pub fn faces(game: &NesCompiledGame, look: &Look, art: &ConsoleArt) -> Vec<([[u8; 64]; 16], [u8; 4])> {
+    let party = game.rpg.iter().flat_map(|r| &r.party).filter(|_| look.portrait);
+    party
+        .map(|m| {
+            let number = game.sprite_tile_map.get(&m.sprite).map_or(1, |t| t.0 as usize);
+            let big = game.sprite_16x16_map.contains(&m.sprite);
+            let tile = |corner: usize| number + if big { corner } else { 0 };
+            let tiles = std::array::from_fn(|i| {
+                let (x, y) = (i % 4, i / 4);
+                doubled(&art.tiles[tile(y / 2 * 2 + x / 2)])[y % 2 * 2 + x % 2]
+            });
+            (tiles, std::array::from_fn(|c| art.palette_of[tile(c)]))
+        })
+        .collect()
+}
+
+/// A tile twice as wide and high, as four: how a portrait is made from a sprite.
+pub fn doubled(tile: &[u8; 64]) -> [[u8; 64]; 4] {
+    std::array::from_fn(|q| std::array::from_fn(|i| tile[(q / 2 * 8 + i / 8) / 2 * 8 + (q % 2 * 8 + i % 8) / 2]))
 }
 
 #[cfg(test)]

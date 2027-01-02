@@ -4,6 +4,7 @@
 use crate::apps::retro::console_art::{self, is_art};
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::picture;
+use crate::apps::retro::look;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
     COLL_SOLID,
@@ -158,6 +159,31 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
     let mut sprite_pal = sprite_art.palette_words(2, 16, 1, rgb_to_genesis_color);
     sprite_pal[15] = rgb_to_genesis_color(0xF4F4A4);
     sprite_pal[31] = rgb_to_genesis_color(0xFFFFFF);
+    // Windows share palette 0 with the sprites: the fill is the backdrop, text is color 15, and
+    // the other inks take the nearest color there is. Palette 1 has the highlighted text.
+    let ui = look::ui(doc, &ir, Chipset::Genesis)?;
+    let mut ink_at = [0u8; 7];
+    if let Some(ui) = &ui {
+        sprite_pal[0] = rgb_to_genesis_color(ui.look.fill[0]);
+        sprite_pal[15] = rgb_to_genesis_color(ui.look.text);
+        sprite_pal[31] = rgb_to_genesis_color(ui.look.highlight);
+        let color = |p: usize, i: usize| match (p, i) {
+            (0, 15) => Some(ui.look.text),
+            (_, 15) => Some(ui.look.highlight),
+            _ => sprite_art.palettes.get(p)?.get(i - 1).copied(),
+        };
+        let inks = look::colors_4bpp(&ui.look, false);
+        for (n, &ink) in inks.iter().enumerate().skip(1) {
+            let wrong = |&i: &usize| {
+                let off = |p: usize| color(p, i).map_or(1 << 24, |c| look::far_apart(c, ink));
+                // Ink 1, what lies outside the windows, is never highlighted.
+                if n == 1 { off(0) } else { off(0) * 8 + off(1) }
+            };
+            ink_at[n] = (1..16).min_by_key(wrong).unwrap_or(15) as u8;
+        }
+        ink_at[4] = 15;
+        bg_tiles_4bpp.splice(..32, bytes(ui.windows[0].map(|c| ink_at[c as usize].wrapping_sub(1))));
+    }
     let (pal0, pal1) = sprite_pal.split_at(16);
     let room_pal = room_art.palette_words(2, 16, 1, rgb_to_genesis_color);
 
@@ -172,7 +198,7 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
     hdr.push_str(" };\n\n");
     let words = |w: Vec<u16>| picture::c_words(w.into_iter().map(u32::from));
     let _ = writeln!(hdr, "static const u16 RETRO_GEN_ROOM_PAL[32] = {{{}}};", words(room_pal));
-    let cells = room_art.cells(|n| if n == 0 { 0 } else { 16 + n as u32 }, |n, p| (p + 2) << 13 | (16 + n as u32));
+    let cells = room_art.cells(|n| if n == 0 && ui.is_none() { 0 } else { 16 + n as u32 }, |n, p| (p + 2) << 13 | (16 + n as u32));
     let _ = writeln!(hdr, "/* Each tile as the tile map holds it */\nstatic const u16 RETRO_TILE_CELL[128] = {{{}}};", picture::c_words(cells));
     let _ = writeln!(hdr, "static const u8 RETRO_SPR_PAL_OF[128] = {{{}}};\n", picture::c_words(sprite_art.palette_of.iter().map(|&p| p as u32)));
 
@@ -186,6 +212,22 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
     write_u32_tiles(&mut hdr, &spr_tiles_4bpp);
     hdr.push_str("};\n\n");
 
+    let mut free_tile = 16 + bg_tile_count + spr_tile_count;
+    if let Some(ui) = &ui {
+        let faces = look::faces(&ir, &ui.look, &sprite_art);
+        let face_tiles: Vec<[u8; 64]> = faces.iter().flat_map(|f| f.0.iter().copied()).collect();
+        let inked = |t: &[u8; 64]| t.map(|c| ink_at[c as usize]);
+        let mut tiles: Vec<[u8; 64]> = ui.windows.iter().chain(&ui.small).chain(&ui.tall).map(inked).collect();
+        let _ = writeln!(hdr, "#define RETRO_GEN_UI_BASE {free_tile}\n#define RETRO_GEN_FACE_BASE {}", free_tile + tiles.len());
+        tiles.extend(face_tiles);
+        free_tile += tiles.len();
+        let all: Vec<u8> = tiles.iter().flat_map(|t| bytes(t.map(|c| c.wrapping_sub(1)))).collect();
+        let _ = write!(hdr, "#define RETRO_GEN_UI_COUNT {}\nstatic const u32 RETRO_GEN_UI_TILES[RETRO_GEN_UI_COUNT * 8] = {{", tiles.len());
+        write_u32_tiles(&mut hdr, &all);
+        hdr.push_str("};\n");
+        let _ = writeln!(hdr, "static const u8 RETRO_FACE_PAL[] = {{{} 0 }};", picture::c_words(faces.iter().flat_map(|f| f.1).map(u32::from)));
+        let _ = writeln!(hdr, "/* The fill of a window from top to bottom */\n#define RETRO_FADE_N {}\nstatic const u16 RETRO_FADE[RETRO_FADE_N] = {{{}}};", look::FADE, picture::c_words(ui.look.fade().map(|c| rgb_to_genesis_color(c) as u32)));
+    }
     hdr.push_str("static const u8 RETRO_TILE_FLAGS[128] = {");
     write_u8_array(&mut hdr, &ir.tile_flags[..128]);
     hdr.push_str("};\n\n");
@@ -327,7 +369,7 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE_MUSIC {title_music}\n");
 
     crate::apps::retro::rpg_core::emit_tables(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Genesis);
-    emit_pictures(&mut hdr, &ir, 16 + bg_tile_count + spr_tile_count);
+    emit_pictures(&mut hdr, &ir, free_tile);
     hdr.push_str("#endif /* VECTRUNE_GENESIS_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing Genesis game_data.h")?;
 
@@ -372,6 +414,72 @@ static void select_music(s8 idx) {{
     );
 }}
 
+#if RETRO_HAS_RPG
+/* The fill of windows is the backdrop color, and an interrupt changes it every four lines. That
+   must not come between the two halves of another access to the video chip. */
+static vu16 fade_line[57];
+static vu16 fade_at;
+static u8 fade_top[2], fade_rows[2];
+HINTERRUPT_CALLBACK fade_hint(void) {{
+    *((vu32 *)VDP_CTRL_PORT) = VDP_WRITE_CRAM_ADDR(0);
+    *((vu16 *)VDP_DATA_PORT) = fade_line[fade_at];
+    if (fade_at < 56) ++fade_at;
+}}
+static void fade_vint(void) {{ fade_at = 1; }}
+static void fade_window(u8 n, u8 row, u8 rows) {{
+    u16 y, i, c = RETRO_FADE[0];
+    fade_top[n] = row;
+    fade_rows[n] = rows;
+    for (y = 0; y < 56; ++y) {{
+        for (i = 0; i < 2; ++i) {{
+            u16 top = (u16)(fade_top[i] << 1), h = (u16)(fade_rows[i] << 1);
+            if (y >= top && y < top + h) c = RETRO_FADE[(y - top) * RETRO_FADE_N / h];
+        }}
+        fade_line[y] = c;
+    }}
+    fade_line[56] = fade_line[0]; /* for the top of the next frame */
+}}
+#define RPG_SHADE(n, row, rows) fade_window(n, row, rows)
+#define RETRO_QUIET(call) do {{ SYS_disableInts(); call; SYS_enableInts(); }} while (0)
+#define VDP_setTileMapXY(a, b, c, d) RETRO_QUIET((VDP_setTileMapXY)(a, b, c, d))
+#define VDP_fillTileMapRect(a, b, c, d, e, f) RETRO_QUIET((VDP_fillTileMapRect)(a, b, c, d, e, f))
+#define VDP_setTileMapDataRect(a, b, c, d, e, f, g, h) RETRO_QUIET((VDP_setTileMapDataRect)(a, b, c, d, e, f, g, h))
+#define VDP_loadTileData(a, b, c, d) RETRO_QUIET((VDP_loadTileData)(a, b, c, d))
+#define PAL_setColors(a, b, c, d) RETRO_QUIET((PAL_setColors)(a, b, c, d))
+#define retro_gen_oam_end() RETRO_QUIET((retro_gen_oam_end)())
+#define retro_gen_clear_screen() RETRO_QUIET((retro_gen_clear_screen)())
+/* Text sits on plane A, and plane B must be empty behind it to let the fill through. */
+static u16 text_ink = 0; /* the palette of text, as the map has it */
+static void rpg_print(u16 col, u16 row, const char *txt) {{
+    u16 line[40], n = 0;
+    while (txt[n] && col + n < 40) {{
+        u8 ch = (u8)txt[n];
+        line[n++] = (u16)(RETRO_GEN_UI_BASE + ch) | text_ink;
+    }}
+    if (!n) return;
+    VDP_fillTileMapRect(BG_B, 0, col, row, n, 1);
+    VDP_setTileMapDataRect(BG_A, line, col, row, n, 1, n, CPU);
+}}
+/* Letters two tiles high. */
+static void rpg_print_tall(u16 col, u16 row, const char *txt) {{
+    u16 line[80], n = 0, w = 0;
+    while (txt[w] && col + w < 40) ++w;
+    if (!w) return;
+    for (; n < w; ++n) {{
+        u8 ch = (u8)txt[n];
+        if (ch < 0x20) {{
+            line[n] = RETRO_GEN_UI_BASE + 5;
+            line[w + n] = (u16)(RETRO_GEN_UI_BASE + ch) | text_ink;
+        }} else {{
+            line[n] = (u16)(RETRO_GEN_UI_BASE + 96 + ((u16)(ch - 0x20) << 1)) | text_ink;
+            line[w + n] = (u16)(line[n] + 1);
+        }}
+    }}
+    VDP_fillTileMapRect(BG_B, 0, col, row, w, 2);
+    VDP_setTileMapDataRect(BG_A, line, col, row, w, 2, w, CPU);
+}}
+#define retro_gen_print(c, r, s) rpg_print(c, r, s)
+#endif
 static void draw_actor_sprite(s16 sx, s16 sy, u8 stile, u8 pal, u8 is16) {{
     u16 base = (u16)(RETRO_GEN_SPR_TILE_BASE + stile);
     const u8 *p = &RETRO_SPR_PAL_OF[stile]; /* each 8x8 part has its own palette */
@@ -424,13 +532,13 @@ static void render_viewport(void) {{
         if (vy < (u16)(pad_y - 2) || (vy - (u16)(pad_y - 2)) >= vis_h) {{
             for (vx = 0; vx < 40; ++vx) {{
                 room_tiles[vy * 40 + vx] = 0;
-                VDP_setTileMapXY(BG_B, 0, vx, vy + 2);
+                VDP_setTileMapXY(BG_B, RETRO_TILE_CELL[0], vx, vy + 2);
             }}
         }} else {{
             if (cam_x > 0) rle_skip(&rle, &rcnt, &rval, cam_x);
             for (vx = 0; vx < pad_x; ++vx) {{
                 room_tiles[vy * 40 + vx] = 0;
-                VDP_setTileMapXY(BG_B, 0, vx, vy + 2);
+                VDP_setTileMapXY(BG_B, RETRO_TILE_CELL[0], vx, vy + 2);
             }}
             for (vx = 0; vx < vis_w; ++vx) {{
                 u8 t = rle_next(&rle, &rcnt, &rval);
@@ -439,7 +547,7 @@ static void render_viewport(void) {{
             }}
             for (vx = (u16)(pad_x + vis_w); vx < 40; ++vx) {{
                 room_tiles[vy * 40 + vx] = 0;
-                VDP_setTileMapXY(BG_B, 0, vx, vy + 2);
+                VDP_setTileMapXY(BG_B, RETRO_TILE_CELL[0], vx, vy + 2);
             }}
             if ((u16)cam_x + (u16)vis_w < (u16)room_w) {{
                 rle_skip(&rle, &rcnt, &rval, (u16)room_w - (u16)cam_x - (u16)vis_w);
@@ -499,6 +607,9 @@ static void pic_step(void) {{
 #endif
 static void clear_screen(void) {{
     retro_gen_clear_screen();
+#if RETRO_HAS_RPG
+    VDP_fillTileMapRect(BG_B, RETRO_TILE_CELL[0], 0, 0, 40, 28);
+#endif
 #if RPG_PIC_N
     if (pic_on != 255) PAL_setColors(32, RETRO_GEN_ROOM_PAL, 32, CPU);
     pic_on = 255;
@@ -519,8 +630,8 @@ static void draw_hud(void) {{
 #if RETRO_HAS_RPG
 static u8 title_cursor = 0;
 static void draw_title_cursor(void) {{
-    retro_gen_print(14, 17, title_cursor ? " " : ">");
-    retro_gen_print(14, 19, title_cursor ? ">" : " ");
+    retro_gen_print(14, 17, title_cursor ? " " : "\017");
+    retro_gen_print(14, 19, title_cursor ? "\017" : " ");
 }}
 static void retro_gen_store(u16 at, const u8 *src, u16 n) {{
     SRAM_enable();
@@ -538,8 +649,22 @@ static void retro_gen_fetch(u16 at, u8 *dst, u16 n) {{
 static void draw_title(void) {{
     screen_mode = 0;
     clear_screen();
+#if RETRO_HAS_RPG
+    RPG_SHADE(0, 1, 26);
+    RPG_SHADE(1, 0, 0);
+    rpg_panel(3, 1, 34, 26);
+    text_ink = TILE_ATTR(PAL1, 0, 0, 0);
+#if RPG_TALL
+    rpg_print_tall(16, 5, RETRO_MENU_TITLE);
+#else
+    rpg_print(16, 6, RETRO_MENU_TITLE);
+#endif
+    text_ink = 0;
+#else
     retro_gen_print(4, 3, "================================");
     retro_gen_print(16, 6, RETRO_MENU_TITLE);
+    retro_gen_print(4, 24, "================================");
+#endif
     retro_gen_print(11, 13, RETRO_MENU_SUBTITLE);
 #if RETRO_HAS_RPG
     title_cursor = rpg_load();
@@ -550,7 +675,6 @@ static void draw_title(void) {{
 #endif
     retro_gen_print(16, 17, "START");
     retro_gen_print(8, 22, "D-PAD MOVE   A/START GO");
-    retro_gen_print(4, 24, "================================");
     retro_gen_oam_begin();
     draw_actor_sprite(152, 72, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
     retro_gen_oam_end();
@@ -562,6 +686,11 @@ static void load_end_screen(u8 mode) {{
     screen_mode = mode;
     clear_screen();
     retro_gen_oam_begin(); retro_gen_oam_end();
+#if RETRO_HAS_RPG
+    RPG_SHADE(0, 8, 13);
+    RPG_SHADE(1, 0, 0);
+    rpg_panel(3, 8, 34, 13);
+#endif
     if (mode == 3) {{
         retro_gen_print((40 - RETRO_VICTORY_TITLE_LEN) / 2, 10, RETRO_VICTORY_TITLE);
         retro_gen_print((40 - RETRO_VICTORY_SUBTITLE_LEN) / 2, 14, RETRO_VICTORY_SUBTITLE);
@@ -642,17 +771,29 @@ static void render_sprites(void) {{
         draw_actor_sprite(sx, sy, (def->behavior == BEHAV_TOPDOWN_PLAYER || def->behavior == BEHAV_PLATFORMER_PLAYER)
             ? walk_tile(entities[i].def, (prev_pad & (RETRO_BTN_UP | RETRO_BTN_DOWN | RETRO_BTN_LEFT | RETRO_BTN_RIGHT)) != 0) : def->sprite_tile, def->pal_slot, def->is_16x16);
     }}
+#if RPG_FACES
+    rpg_draw_face();
+#endif
     retro_gen_oam_end();
 }}
 
 #if RETRO_HAS_RPG
-/* Text sits on plane A, so blank the room tiles behind it. */
-static void rpg_print(u16 col, u16 row, const char *txt) {{
-    u16 n = 0;
-    while (txt[n]) ++n;
-    if (n) VDP_fillTileMapRect(BG_B, 0, col, row, n, 1);
-    retro_gen_print(col, row, txt);
+#if RPG_FACES
+/* A party member at twice the size, as 16 sprites. */
+static void draw_face(s16 x, s16 y, u8 who) {{
+    u16 i;
+    for (i = 0; i < 16; ++i) {{
+        retro_gen_oam_sprite(x + (s16)((i & 3) << 3), y + (s16)((i >> 2) << 3), (u16)(RETRO_GEN_FACE_BASE + who * 16 + i),
+            RETRO_FACE_PAL[who * 4 + ((i >> 2) & 2) + ((i >> 1) & 1)]);
+    }}
 }}
+#define RPG_FACE(x, y, who) draw_face(x, y, who)
+#endif
+#define RPG_DARK 31
+#define RPG_HUD_TALL
+#define RPG_BOX_TOP 2
+#define RPG_INK(on) text_ink = (on) ? TILE_ATTR(PAL1, 0, 0, 0) : 0
+#define RPG_PRINT_TALL(c, r, s) rpg_print_tall(c, r, s)
 #define RPG_COLS 40
 #define RPG_ROWS 28
 #define RPG_TOP 1
@@ -741,6 +882,14 @@ int main(bool hard) {{
     VDP_loadTileData(RETRO_GEN_SPR_TILES, RETRO_GEN_SPR_TILE_BASE, RETRO_GEN_SPR_COUNT, DMA);
 
 #if RETRO_HAS_RPG
+    VDP_loadTileData(RETRO_GEN_UI_TILES, RETRO_GEN_UI_BASE, RETRO_GEN_UI_COUNT, DMA);
+    fade_window(0, 0, 28);
+    SYS_disableInts();
+    SYS_setVIntCallback(fade_vint);
+    SYS_setHIntCallback(fade_hint);
+    VDP_setHIntCounter(3);
+    VDP_setHInterrupt(TRUE);
+    SYS_enableInts();
     rpg_new_game();
 #endif
     if (RETRO_START_IS_MENU) draw_title();

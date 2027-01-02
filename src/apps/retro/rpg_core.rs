@@ -10,6 +10,7 @@ use crate::apps::retro::nes_assets::{NesCompiledGame, BEHAV_TOPDOWN_PLAYER};
 use crate::apps::retro::picture;
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::rpg::{emit_words, RpgSkill};
+use crate::apps::retro::screen::speaker;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -106,24 +107,22 @@ fn index<'a>(ids: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
 
 /// Emit all RPG tables for [`core_c`].
 pub fn emit_tables(out: &mut String, game: &NesCompiledGame, chipset: Chipset) {
-    emit(out, game, chipset, None, None, false);
+    emit(out, game, chipset, None, false);
 }
 
 /// Like [`emit_tables`], but dialog text goes to `far` as NUL-terminated ASCII instead of the
 /// C header, for consoles that keep it in a switched ROM bank. The header gets `RPG_LINE_AT[]`
 /// (offsets into `far`) and `RPG_LINE_SIZE`, and the backend defines `RPG_LINE(n)`.
 ///
-/// `page` is the dialog box in (columns, rows) on a small screen: a line too long for it is
-/// split at a word and continues in the next box. With `banked`, no line crosses a [`TEXT_BANK`].
+/// With `banked`, no line crosses a [`TEXT_BANK`].
 pub fn emit_tables_far(
     out: &mut String,
     game: &NesCompiledGame,
     chipset: Chipset,
     far: &mut Vec<u8>,
-    page: Option<(usize, usize)>,
     banked: bool,
 ) {
-    emit(out, game, chipset, Some(far), page, banked);
+    emit(out, game, chipset, Some(far), banked);
 }
 
 /// Split `line` into pieces that each word-wrap into `rows` rows of `cols` characters, after a
@@ -157,12 +156,24 @@ fn pages(line: &str, cols: usize, rows: usize) -> Vec<String> {
     out
 }
 
-fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<&mut Vec<u8>>, page: Option<(usize, usize)>, banked: bool) {
+/// [`pages`], with whoever speaks the line named again on each one.
+fn said(line: &str, cols: usize, rows: usize) -> Vec<String> {
+    match speaker(line) {
+        Some((name, rest)) => pages(rest, cols, rows).iter().map(|p| format!("{name}: {p}")).collect(),
+        None => pages(line, cols, rows),
+    }
+}
+
+fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<&mut Vec<u8>>, banked: bool) {
     let Some(ref rpg) = game.rpg else {
         out.push_str("#define RETRO_HAS_RPG 0\n\n");
         return;
     };
     out.push_str("/* --- RPG tables (see src/apps/retro/rpg_core.rs) --- */\n#define RETRO_HAS_RPG 1\n");
+    // `check` has been over the look already.
+    let look = game.looks.or_plain(chipset).expect("a checked look");
+    let layout = game.screens.on(chipset, &look);
+    out.push_str(&layout.defines());
 
     let skills: Vec<&RpgSkill> = rpg.skills.values().collect();
     let skill_ix = index(skills.iter().map(|s| s.id.as_str()));
@@ -263,19 +274,19 @@ fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<
     out.push_str("    { \"\", 4, 0, 0, 0, { 0, 0, 0, 0, 0 }, 0, 255 }\n};\n");
 
     let mut lines: Vec<String> = Vec::new();
-    let add_lines = |lines: &mut Vec<String>, said: &[String]| {
-        for l in said {
-            match page {
-                Some((cols, rows)) => lines.extend(pages(&text(l), cols, rows)),
-                None => lines.push(text(l)),
-            }
+    let add_lines = |lines: &mut Vec<String>, talk: &[String]| {
+        for l in talk {
+            // A line too long for the window goes on in the next one.
+            let line = text(l);
+            let face = speaker(&line).is_some_and(|(name, _)| rpg.party.iter().any(|m| text(&m.name) == name));
+            let (cols, rows) = layout.talk_page(face);
+            lines.extend(said(&line, cols, rows));
         }
     };
-    // What a friend says in battle has three rows over the backdrop.
-    let battle_cols = picture::screen(chipset, true).0 - 2;
-    let mut shout = |said: &Option<String>| -> String {
+    let (battle_cols, battle_rows) = layout.shout_page();
+    let mut shout = |words: &Option<String>| -> String {
         let at = lines.len();
-        lines.extend(pages(&text(said.as_deref().unwrap_or("")), battle_cols, 3));
+        lines.extend(said(&text(words.as_deref().unwrap_or("")), battle_cols, battle_rows));
         format!("{at}, {}", lines.len() - at)
     };
 
@@ -536,6 +547,10 @@ static uint8_t rpg_load(void);
 static void rpg_hud(uint8_t row);
 static void rpg_room_entered(int16_t px, int16_t py);
 static uint8_t rpg_hidden(int16_t sy);
+static void rpg_panel(uint8_t col, uint8_t row, uint8_t w, uint8_t h);
+#if RPG_FACES
+static void rpg_draw_face(void);
+#endif
 static uint8_t rpg_frame(uint16_t pressed);
 static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 #endif
@@ -559,6 +574,14 @@ static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 ///   the next `RPG_CLEAR()` or room; `RPG_PICTURE_STEP()`: called every frame to animate it
 /// - `RPG_WIN()`, `RPG_LOSE()`: end screens; `RPG_TITLE()`: back to the title
 /// - `RPG_STORE(at,src,n)`, `RPG_FETCH(at,dst,n)`: battery memory, on cartridges that have it
+/// - In a printed string, characters 1 to 17 are window tiles (see [`look::Look::ui_tiles`]), and 31
+///   is a dark cell where the backdrop is not (`RPG_DARK`, default a space)
+/// - Optional, for how windows look: `RPG_PRINT_TALL(col,row,str)` prints two rows high and is
+///   needed for the tall font; `RPG_INK(on)` turns the highlight color on or off for what is
+///   printed next; `RPG_SHADE(n,row,rows)` puts fade `n` (0 or 1) behind those rows, and no rows
+///   take it away; `RPG_FACE(x,y,who)` draws a portrait
+/// - Optional, for where windows go: `RPG_BOX_TOP` is the row of a dialog at the top,
+///   `RPG_HUD_BOX` gives the status line a frame, and `RPG_HUD_TALL` the tall font
 /// - `RPG_UP`, `RPG_DOWN`, `RPG_LEFT`, `RPG_RIGHT`, `RPG_A`, `RPG_B`, `RPG_START`: pad bits
 pub fn core_c() -> &'static str {
     CORE_C

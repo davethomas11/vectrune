@@ -5,7 +5,6 @@ use crate::apps::retro::{
     emulator,
     gbdk_codegen,
     genesis_codegen,
-    nes_assets,
     nes_codegen,
     parse_and_validate,
     pce_codegen,
@@ -583,7 +582,7 @@ fn cmd_build(args: &ArgMatches) -> Result<()> {
         progress.step(format!("Compiling {} ROM with {}", chipset.id(), detected.name));
         match chipset {
             Chipset::Nes => {
-                let compiled = nes_assets::compile_nes_game(&doc)?;
+                let compiled = nes_codegen::compile(&doc)?;
                 nes_codegen::build_nes_rom(&compiled, &detected, &tmp_rom, emit_c_dir)?;
             }
             Chipset::Genesis => genesis_codegen::build_genesis_rom(&doc, &detected, &tmp_rom, emit_c_dir)?,
@@ -635,7 +634,7 @@ fn cmd_build(args: &ArgMatches) -> Result<()> {
     match chipset {
         Chipset::Nes => {
             progress.step("Compiling 2bpp CHR-ROM, palettes, rooms, and C runtime");
-            let compiled = nes_assets::compile_nes_game(&doc)?;
+            let compiled = nes_codegen::compile(&doc)?;
             progress.done_step(format!(
                 "Compiled 2bpp CHR-ROM, {} rooms, {} sounds, {} music tracks into C",
                 compiled.rooms.len(),

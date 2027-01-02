@@ -10,6 +10,7 @@ pub mod emulator;
 pub mod gbdk_codegen;
 pub mod genesis_codegen;
 pub mod look;
+pub mod screen;
 pub mod nes_assets;
 pub mod nes_codegen;
 pub mod pce_codegen;
@@ -118,6 +119,7 @@ pub struct RetroProject {
     pub rpg: Option<rpg::RetroRpgData>,
     /// How windows and text look on each console (`@Look`).
     pub looks: look::Looks,
+    pub screens: screen::Screens,
 }
 
 fn json_value(value: &Value) -> Json {
@@ -253,6 +255,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
     let assets = compile_and_validate_assets(doc, &strictest_budget)?;
 
     let looks = look::Looks::read(doc)?;
+    let screens = screen::Screens::read(doc)?;
     looks.check(&supported, |sprite| assets.sprites.contains_key(sprite))?;
 
     // Collect `@Sound`, `@Music`, `@Hud` (and `@Hud/<name>/<chipset>` overrides).
@@ -671,6 +674,7 @@ pub fn parse_and_validate(doc: &RuneDocument) -> Result<RetroProject> {
         estimated_ram_bytes,
         rpg,
         looks,
+        screens,
     })
 }
 
@@ -723,7 +727,7 @@ mod tests {
         assert!(rpg.pictures.all.contains_key("boss_roomba"));
 
         // Verify native NES & SNES C/ROM codegen compiles the full RPG project and emits RPG ROM tables!
-        let nes_ir = crate::apps::retro::nes_assets::compile_nes_game(&doc).unwrap();
+        let nes_ir = crate::apps::retro::nes_codegen::compile(&doc).unwrap();
         let tmp_nes = tempfile::tempdir().unwrap();
         crate::apps::retro::nes_codegen::emit_nes_c_project(&nes_ir, tmp_nes.path()).unwrap();
         let nes_hdr = std::fs::read_to_string(tmp_nes.path().join("game_data.h")).unwrap();

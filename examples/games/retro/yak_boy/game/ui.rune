@@ -8,6 +8,18 @@ slots:
     center = "CANADA"
     right = "ST:MENU"
 
+# --- Windows on the consoles (the web draws its own) ---
+@Look/yak
+font = tall
+text = "#f5fbff"
+shadow = "#101030"
+highlight = "#ffe066"
+frame = rounded
+border = ["#ffffff", "#8cc8ff"]
+fill = ["#3c50b8", "#101848"]
+bar = "#3484ec"
+portrait = left
+
 # --- What the engine says by itself ---
 @Words/rpg
 battle_start = "HOSTILE 90S ENCOUNTER!"

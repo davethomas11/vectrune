@@ -146,7 +146,7 @@ static void retro_gb_print_text(uint8_t col, uint8_t row, const char *text) {
     while (text[n] != '\0' && (uint8_t)(col + n) < RETRO_SCR_W && n < 32) {
         uint8_t ch = (uint8_t)text[n];
         if (ch >= 'a' && ch <= 'z') ch = (uint8_t)(ch - 32);
-        if (ch < 0x20 || ch > 0x5F) ch = 0x20;
+        if (ch < 0x20) ch += 128; /* window tiles */ else if (ch > 0x5F) ch = 0x20;
         buf[n] = ch;
         ++n;
     }

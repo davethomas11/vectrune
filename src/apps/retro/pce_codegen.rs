@@ -10,6 +10,7 @@ use anyhow::{bail, ensure, Context, Result};
 
 use crate::apps::retro::console_art::{self, is_art};
 use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::look;
 use crate::apps::retro::picture;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
@@ -156,6 +157,11 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
         .context("writing retro_hal_pce.c")?;
 
     // BG tiles 0..256 (0..127 game tiles + 160..223 built-in 8x8 ASCII font at 0x80 + ASCII)
+    let look = look::add_to_tiles(doc, &mut ir, Chipset::Pce)?;
+    if look.is_some() {
+        // The backdrop is the windows' fill, so what lies outside a room is a black tile.
+        ir.chr_rom[..16].fill(0xFF);
+    }
     let bg_tile_count: usize = 256;
     let mut max_spr_tile: usize = 16;
     for a in &ir.actors {
@@ -177,10 +183,17 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     hdr.push_str("#ifndef VECTRUNE_PCE_GAME_DATA_H\n#define VECTRUNE_PCE_GAME_DATA_H\n\n#include <stdint.h>\n\n");
 
     hdr.push_str("/* Colors of the text, in palette 0 */\nstatic const uint16_t RETRO_PCE_TEXT_PAL[4] = {");
-    for &idx in &ir.bg_palettes[..4] {
-        let _ = write!(hdr, "0x{:04X},", nes_idx_to_pce_vce(idx));
+    let text_pal: Vec<u16> = match &look {
+        Some(look) => look::colors_2bpp(look).into_iter().map(rgb_to_pce_vce).collect(),
+        None => ir.bg_palettes[..4].iter().map(|&idx| nes_idx_to_pce_vce(idx)).collect(),
+    };
+    for c in &text_pal {
+        let _ = write!(hdr, "0x{c:04X},");
     }
     hdr.push_str("};\n\n");
+    if let Some(look) = &look {
+        let _ = writeln!(hdr, "#define RETRO_PCE_HIGHLIGHT 0x{:04X}", rgb_to_pce_vce(look.highlight));
+    }
 
     let _ = writeln!(hdr, "#define RETRO_PCE_BG_COUNT {bg_tile_count}");
     let _ = writeln!(hdr, "#define RETRO_PCE_SPR_COUNT {spr_tile_count}");
@@ -206,7 +219,7 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     hdr.push_str("static const uint8_t RETRO_TILE_FLAGS[128] = {");
     write_u8_array(&mut hdr, &ir.tile_flags[..128]);
     hdr.push_str("};\n/* BAT palette bits (bits 12-15) of each tile, as a high byte */\nstatic const uint8_t RETRO_TILE_PAL[128] = {");
-    let pal_bits: Vec<u8> = room_art.cells(|_| 0, |_, p| (10 + p) << 4).into_iter().map(|b| b as u8).collect();
+    let pal_bits: Vec<u8> = room_art.cells(|n| if n == 0 && look.is_some() { 2 << 4 } else { 0 }, |_, p| (10 + p) << 4).into_iter().map(|b| b as u8).collect();
     write_u8_array(&mut hdr, &pal_bits);
     hdr.push_str("};\nstatic const uint8_t RETRO_SPR_PAL_OF[128] = {");
     write_u8_array(&mut hdr, &sprite_art.palette_of);
@@ -352,7 +365,7 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_0 \"{item0}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_1 \"{item1}\"\n");
 
-    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Pce, &mut far, None, false);
+    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Pce, &mut far, false);
     move_line_table(&mut hdr, &mut far)?;
     move_table(&mut hdr, &mut far, "RPG_DIALOGS", "RpgDialogDef")?;
     move_table(&mut hdr, &mut far, "RPG_HOOKS", "RpgHookDef")?;
@@ -514,13 +527,13 @@ static void render_viewport(void) {{
         if (vy < (uint8_t)(pad_y - 2u) || (uint8_t)(vy - (pad_y - 2u)) >= vis_h) {{
             for (vx = 0; vx < 32u; ++vx) {{
                 room_tiles[((uint16_t)vy << 5) + vx] = 0;
-                pce_vram_write16(0x0100u);
+                pce_vram_write16(retro_pce_blank);
             }}
         }} else {{
             if (cam_x > 0) rle_skip(cam_x);
             for (vx = 0; vx < pad_x; ++vx) {{
                 room_tiles[((uint16_t)vy << 5) + vx] = 0;
-                pce_vram_write16(0x0100u);
+                pce_vram_write16(retro_pce_blank);
             }}
             for (vx = 0; vx < vis_w; ++vx) {{
                 uint8_t t = rle_next();
@@ -529,7 +542,7 @@ static void render_viewport(void) {{
             }}
             for (vx = (uint8_t)(pad_x + vis_w); vx < 32u; ++vx) {{
                 room_tiles[((uint16_t)vy << 5) + vx] = 0;
-                pce_vram_write16(0x0100u);
+                pce_vram_write16(retro_pce_blank);
             }}
             if ((uint16_t)cam_x + (uint16_t)vis_w < (uint16_t)room_w) {{
                 rle_skip((uint16_t)room_w - (uint16_t)cam_x - (uint16_t)vis_w);
@@ -642,20 +655,31 @@ static void draw_hud(void) {{
 #ifndef RPG_TITLE_LOAD
 #define RPG_TITLE_LOAD(label) (label)
 #endif
+#if RETRO_HAS_RPG
+#define RETRO_CURSOR "\017 "
+#else
+#define RETRO_CURSOR "> "
+#endif
 static void draw_title(void) {{
     clear_screen();
     retro_pce_hide_sprites();
+#if RETRO_HAS_RPG
+    rpg_panel(0, 2, 32, 25);
+    retro_pce_ink = 0x1000u;
+#else
     draw_hline(3, '=');
+    draw_hline(25, '=');
+#endif
     retro_pce_text(12, 6, RETRO_MENU_TITLE);
+    retro_pce_ink = 0;
     draw_actor_sprite(116, 80, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
     retro_pce_oam_end();
     retro_pce_text(7, 14, RETRO_MENU_SUBTITLE);
-    retro_pce_text(10, 18, title_cursor == 0 ? "> " : "  ");
+    retro_pce_text(10, 18, title_cursor == 0 ? RETRO_CURSOR : "  ");
     retro_pce_text(12, 18, RETRO_MENU_ITEM_0);
-    retro_pce_text(10, 20, title_cursor == 1 ? "> " : "  ");
+    retro_pce_text(10, 20, title_cursor == 1 ? RETRO_CURSOR : "  ");
     retro_pce_text(12, 20, RPG_TITLE_LOAD(RETRO_MENU_ITEM_1));
     retro_pce_text(6, 23, "D-PAD MOVE  I ACTION");
-    draw_hline(25, '=');
 }}
 
 static void load_menu(void) {{
@@ -675,6 +699,9 @@ static void load_gameover(void) {{
     select_music(RETRO_GAMEOVER_MUSIC);
     clear_screen();
     retro_pce_hide_sprites();
+#if RETRO_HAS_RPG
+    rpg_panel(0, 8, 32, 11);
+#endif
     retro_pce_text((32 - RETRO_GAMEOVER_TITLE_LEN) / 2, 11, RETRO_GAMEOVER_TITLE);
     retro_pce_text((32 - RETRO_GAMEOVER_SUBTITLE_LEN) / 2, 13, RETRO_GAMEOVER_SUBTITLE);
     retro_pce_text(7, 15, "PRESS RUN TO RETRY");
@@ -685,6 +712,9 @@ static void load_victory(void) {{
     select_music(RETRO_VICTORY_MUSIC);
     clear_screen();
     retro_pce_hide_sprites();
+#if RETRO_HAS_RPG
+    rpg_panel(0, 8, 32, 11);
+#endif
     retro_pce_text((32 - RETRO_VICTORY_TITLE_LEN) / 2, 11, RETRO_VICTORY_TITLE);
     retro_pce_text((32 - RETRO_VICTORY_SUBTITLE_LEN) / 2, 13, RETRO_VICTORY_SUBTITLE);
     retro_pce_text(8, 15, "PRESS RUN TO PLAY");
@@ -789,6 +819,9 @@ static const RpgHookDef *rpg_hook_at(uint8_t n) {{
 }}
 #define RPG_DIALOG_AT(n) rpg_dialog_at((uint16_t)(n))
 #define RPG_HOOK_AT(n) rpg_hook_at(n)
+#define RPG_DARK 31
+#define RPG_BOX_TOP 3
+#define RPG_INK(on) retro_pce_ink = (on) ? 0x1000u : 0
 #define RPG_COLS 32
 #define RPG_ROWS 28
 #define RPG_TOP 1
@@ -918,6 +951,15 @@ int main(void) {{
     retro_pce_upload_spr_tiles(RETRO_PCE_SPR_FAR, RETRO_PCE_SPR_COUNT);
 
 #if RETRO_HAS_RPG
+    {{
+        uint8_t i;
+        for (i = 1; i < 3; ++i) pce_vce_write(VCE_COLOR_INDEX(1, i), RETRO_PCE_TEXT_PAL[i]);
+        pce_vce_write(VCE_COLOR_INDEX(1, 2), RETRO_PCE_HIGHLIGHT);
+        pce_vce_write(VCE_COLOR_INDEX(1, 3), RETRO_PCE_HIGHLIGHT);
+        pce_vce_write(VCE_COLOR_INDEX(2, 3), 0);
+        pce_vce_write(0x0100u, 0); /* around the picture */
+        retro_pce_blank = 0x2100u;
+    }}
     rpg_new_game();
 #endif
     if (RETRO_START_IS_MENU) load_menu();

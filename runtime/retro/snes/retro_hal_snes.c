@@ -116,14 +116,41 @@ static void retro_snes_set_tile(u16 col, u16 row, u16 tile) {
     }
 }
 
+/* Window tiles for the characters below 32, and a font two tiles high. */
+#define RETRO_SNES_UI 448
+#define RETRO_SNES_TALL 640
+static u16 retro_snes_ink = 0; /* the palette of text, as the map has it */
+
+static void retro_snes_print_tall(u16 col, u16 row, const char *text) {
+    u16 *d = &retro_snes_bg_map[(row << 5) + col];
+    u16 c = col, t;
+    u8 ch;
+    if (row >= 27) return;
+    while (*text && c < 32) {
+        ch = (u8)*text;
+        if (ch < 0x20) {
+            d[0] = RETRO_SNES_UI + 5;
+            d[32] = (u16)(RETRO_SNES_UI + ch) | retro_snes_ink;
+        } else {
+            t = (u16)(RETRO_SNES_TALL + ((u16)(ch - 0x20) << 1)) | retro_snes_ink;
+            d[0] = t;
+            d[32] = (u16)(t + 1);
+        }
+        ++d;
+        ++c;
+        ++text;
+    }
+    retro_snes_bg_dirty = 1;
+}
+
 static void retro_snes_print(u16 col, u16 row, const char *text) {
     u16 c = col;
     if (!text || row >= 28) return;
     while (*text && c < 32) {
         u8 ch = (u8)(*text);
         if (ch >= 'a' && ch <= 'z') ch = (u8)(ch - 32);
-        if (ch < 0x20 || ch > 0x5F) ch = 0x20;
-        retro_snes_bg_map[(row << 5) + c] = (u16)ch;
+        if (ch > 0x5F) ch = 0x20;
+        retro_snes_bg_map[(row << 5) + c] = ((ch < 0x20) ? (u16)(RETRO_SNES_UI + ch) : (u16)ch) | retro_snes_ink;
         c++;
         text++;
     }

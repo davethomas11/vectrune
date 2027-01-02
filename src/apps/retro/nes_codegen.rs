@@ -1,13 +1,16 @@
 //! Phase 3: NES C code generator and `llvm-mos` ROM build driver.
 
 use crate::apps::retro::nes_assets::{
+    compile_nes_game,
     encode_nes_tile_2bpp, NesCompiledGame, NesRuleAction, BEHAV_BOUNCE, BEHAV_COLLECTIBLE, BEHAV_PATROL,
     BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_ONE_WAY, COLL_SOLID,
 };
 use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::look;
 use crate::apps::retro::picture;
 use crate::apps::retro::rpg_core;
 use crate::apps::retro::toolchain::DetectedToolchain;
+use crate::rune_ast::RuneDocument;
 use anyhow::{bail, ensure, Context, Result};
 use std::fmt::Write as FmtWrite;
 use std::fs;
@@ -60,6 +63,19 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
     out.push_str("static const uint8_t RETRO_BG_PALETTES[16] = {");
     write_byte_array(&mut out, &game.bg_palettes);
     out.push_str("};\n\n");
+
+    if game.rpg.is_some() {
+        if let Ok(look) = game.looks.or_plain(Chipset::Nes) {
+            let _ = writeln!(out, "/* Colors of the windows, wherever a room does not need the first palette */");
+            out.push_str("static const uint8_t RETRO_INK_PAL[16] = {");
+            let mut palettes = game.bg_palettes;
+            for (i, c) in look::colors_2bpp(&look).into_iter().enumerate().skip(1) {
+                palettes[i] = picture::nes_color_byte(c);
+            }
+            write_byte_array(&mut out, &palettes);
+            out.push_str("};\n\n");
+        }
+    }
 
     out.push_str("static const uint8_t RETRO_SPR_PALETTES[16] = {");
     write_byte_array(&mut out, &game.spr_palettes);
@@ -516,7 +532,7 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
         r.offset_x = 0;
         r.offset_y = 0;
     }
-    rpg_core::emit_tables_far(&mut rpg_buf, &rpg_game, Chipset::Nes, &mut text, None, true);
+    rpg_core::emit_tables_far(&mut rpg_buf, &rpg_game, Chipset::Nes, &mut text, true);
     if is_rpg {
         let (first, second) = text.split_at(text.len().min(rpg_core::TEXT_BANK));
         let first = &first[..first.len().min(rpg_core::TEXT_BANK_USED)];
@@ -614,10 +630,12 @@ fn emit_pictures(out: &mut String, game: &NesCompiledGame) {
     for (n, p) in pictures.iter().enumerate() {
         let mut chr = vec![0u8; 4096];
         chr[0x200..0x600].copy_from_slice(&game.chr_rom[0x200..0x600]);
+        let windows = look::UI_BASE * 16..(look::UI_BASE + look::UI_TILES) * 16;
+        chr[windows.clone()].copy_from_slice(&game.chr_rom[windows]);
         for (i, t) in p.tiles.iter().enumerate() {
-            chr[0x600 + i * 16..][..16].copy_from_slice(&encode_nes_tile_2bpp(t));
+            chr[look::around_windows(i as u16) as usize * 16..][..16].copy_from_slice(&encode_nes_tile_2bpp(t));
         }
-        let tile = |c: &picture::Cell| 0x60 + c.tile as u8;
+        let tile = |c: &picture::Cell| look::around_windows(c.tile as u16) as u8;
         // Colors, a palette slot for each block of 2x2 cells, the cells, then what moves.
         let mut data = Vec::new();
         for slot in 0..3 {
@@ -911,13 +929,12 @@ __attribute__((noinline)) static void nt_tile(uint8_t x, uint8_t y, uint8_t tile
 }}
 __attribute__((noinline)) static void nt_print(uint8_t x, uint8_t y, const char *t) {{
     uint8_t *d = &nt_shadow[((uint16_t)y << 5) + x];
-    /* A rule keeps the colour it is drawn over: its blocks are shared with the row above it. */
-    uint8_t rule = (t[0] == '=' && t[1] == '=');
     nt_mark(y);
     while (*t && x < 32) {{
         uint8_t c = (uint8_t)*t++;
-        *d++ = (c < 0x20 || c > 0x5F) ? 0x20 : c;
-        if (!rule) nt_color(x, y, 0);
+        if (c < 0x20) c += 128; /* window tiles */
+        *d++ = c;
+        nt_color(x, y, 0);
         ++x;
     }}
 }}
@@ -929,6 +946,12 @@ __attribute__((noinline)) static void nt_clear(void) {{
     nt_chr = 0;
     pic_on = 255;
     nt_full = 1;
+}}
+/* A screen without a room has the window colors. */
+static void nt_page(void) {{
+    uint8_t i;
+    nt_clear();
+    for (i = 1; i < 4; ++i) nt_pal[i] = RETRO_INK_PAL[i];
 }}
 #if RPG_PIC_N
 #define PIC_COLS 32
@@ -1302,6 +1325,27 @@ static void draw_hud_full(void) {{
 #endif
 }}
 
+#if RETRO_HAS_RPG
+#define RETRO_TEXT_PALETTES RETRO_INK_PAL
+#define RETRO_CURSOR "\017"
+#define RETRO_RULE "\002"
+/* The window around a title, with its pieces at tile 128. */
+RETRO_BANK0_CODE static void retro_frame(void) {{
+    uint8_t row, col, piece;
+    for (row = 3; row < 26; ++row) {{
+        piece = (row == 3) ? 129 : (row == 25) ? 135 : 132;
+        PPUADDR = (uint8_t)(0x20 + (row >> 3));
+        PPUADDR = (uint8_t)((row << 5) + 2);
+        PPUDATA = piece;
+        for (col = 0; col < 26; ++col) PPUDATA = (uint8_t)(piece + 1);
+        PPUDATA = (uint8_t)(piece + 2);
+    }}
+}}
+#else
+#define RETRO_TEXT_PALETTES RETRO_BG_PALETTES
+#define RETRO_CURSOR ">"
+#define RETRO_RULE "="
+#endif
 RETRO_BANK0_CODE static void draw_framed_screen(const char *heading, const char *sub, const char *footer, uint8_t show_score) {{
     uint8_t col, row;
     char sbuf[12];
@@ -1309,8 +1353,11 @@ RETRO_BANK0_CODE static void draw_framed_screen(const char *heading, const char 
 #ifdef __NES_MMC1__
     set_chr_bank_0_retry(0);
 #endif
-    retro_load_palettes(RETRO_BG_PALETTES, RETRO_SPR_PALETTES);
+    retro_load_palettes(RETRO_TEXT_PALETTES, RETRO_SPR_PALETTES);
     retro_clear_nametable();
+#if RETRO_HAS_RPG
+    retro_frame();
+#else
     for (col = 2; col < 30; ++col) {{
         retro_print_text(col, 3, "=");
         retro_print_text(col, 25, "=");
@@ -1319,6 +1366,7 @@ RETRO_BANK0_CODE static void draw_framed_screen(const char *heading, const char 
         retro_print_text(2, row, "|");
         retro_print_text(29, row, "|");
     }}
+#endif
     retro_print_centered(9, heading);
     retro_print_centered(15, sub);
     if (show_score) {{
@@ -1384,22 +1432,25 @@ RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
 #ifdef __NES_MMC1__
     set_chr_bank_0_retry(0);
 #endif
-    retro_load_palettes(RETRO_BG_PALETTES, RETRO_SPR_PALETTES);
+    retro_load_palettes(RETRO_TEXT_PALETTES, RETRO_SPR_PALETTES);
     retro_clear_nametable();
     retro_oam_begin();
     if (stage == 0) {{
         /* CRT thin horizontal power-on flash line */
         for (col = 4; col < 28; ++col) {{
-            retro_print_text(col, 14, "=");
+            retro_print_text(col, 14, RETRO_RULE);
         }}
     }} else if (stage == 1) {{
         /* CRT vertical glow expansion */
         for (col = 2; col < 30; ++col) {{
-            retro_print_text(col, 10, "=");
-            retro_print_text(col, 18, "=");
+            retro_print_text(col, 10, RETRO_RULE);
+            retro_print_text(col, 18, RETRO_RULE);
         }}
     }} else {{
         /* Full framed title screen */
+#if RETRO_HAS_RPG
+        retro_frame();
+#else
         for (col = 2; col < 30; ++col) {{
             retro_print_text(col, 3, "=");
             retro_print_text(col, 25, "=");
@@ -1408,6 +1459,7 @@ RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
             retro_print_text(2, row, "|");
             retro_print_text(29, row, "|");
         }}
+#endif
         retro_print_centered(8, RETRO_MENU_TITLE);
         draw_actor_sprite(114, 104, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
         if (RETRO_ACTOR_DEF_COUNT > 1) {{
@@ -1416,9 +1468,9 @@ RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
         if (stage >= 3) {{
             retro_print_centered(15, RETRO_MENU_SUBTITLE);
             if (RETRO_MENU_ITEM_COUNT >= 2) {{
-                retro_print_text(10, 18, (title_cursor == 0) ? ">" : " ");
+                retro_print_text(10, 18, (title_cursor == 0) ? RETRO_CURSOR : " ");
                 retro_print_text(12, 18, RETRO_MENU_ITEM_0);
-                retro_print_text(10, 20, (title_cursor == 1) ? ">" : " ");
+                retro_print_text(10, 20, (title_cursor == 1) ? RETRO_CURSOR : " ");
                 retro_print_text(12, 20, RPG_TITLE_LOAD(RETRO_MENU_ITEM_1));
             }} else {{
                 retro_print_centered(19, "> PRESS START");
@@ -1573,7 +1625,9 @@ static void rpg_ram_copy(volatile uint8_t *dst, const volatile uint8_t *src, uin
 #define RPG_PRINT(c, r, s) nt_print(c, r, s)
 #define RPG_TILE(c, r, t) nt_tile(c, r, t)
 #define RPG_TILE_UNDER(x, y) tile_at(x, y)
-#define RPG_CLEAR() nt_clear()
+#define RPG_CLEAR() nt_page()
+#define RPG_HUD_BOX
+#define RPG_BOX_TOP 4
 #define RPG_OAM_BEGIN() retro_oam_begin()
 /* draw_actor_sprite takes the map position a 16x16 character stands on. */
 #define RPG_SPRITE(x, y, t, big, pal) draw_actor_sprite((uint8_t)((x) + ((big) ? 4 : 0)), (uint8_t)((y) + ((big) ? 8 : 0)), t, pal, big)
@@ -2028,6 +2082,13 @@ int main(void) {{
         rules_stomp_c = rules_stomp_c,
         rules_actor_c = rules_actor_c,
     )
+}
+
+/// Everything an NES game holds, its window tiles included.
+pub fn compile(doc: &RuneDocument) -> Result<NesCompiledGame> {
+    let mut game = compile_nes_game(doc)?;
+    look::add_to_tiles(doc, &mut game, Chipset::Nes)?;
+    Ok(game)
 }
 
 /// Write generated NES C sources (`retro_hal_nes.c`, `game_data.h`, `game_main.c`)
