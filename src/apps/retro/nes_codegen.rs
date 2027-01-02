@@ -1,9 +1,11 @@
 //! Phase 3: NES C code generator and `llvm-mos` ROM build driver.
 
 use crate::apps::retro::nes_assets::{
-    NesCompiledGame, NesRuleAction, BEHAV_BOUNCE, BEHAV_COLLECTIBLE, BEHAV_PATROL,
+    encode_nes_tile_2bpp, NesCompiledGame, NesRuleAction, BEHAV_BOUNCE, BEHAV_COLLECTIBLE, BEHAV_PATROL,
     BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_ONE_WAY, COLL_SOLID,
 };
+use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::picture;
 use crate::apps::retro::rpg_core;
 use crate::apps::retro::toolchain::DetectedToolchain;
 use anyhow::{bail, ensure, Context, Result};
@@ -507,7 +509,7 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
         r.offset_x = 0;
         r.offset_y = 0;
     }
-    rpg_core::emit_tables_far(&mut rpg_buf, &rpg_game, &mut text, None, true);
+    rpg_core::emit_tables_far(&mut rpg_buf, &rpg_game, Chipset::Nes, &mut text, None, true);
     if is_rpg {
         let (first, second) = text.split_at(text.len().min(rpg_core::TEXT_BANK));
         let first = &first[..first.len().min(rpg_core::TEXT_BANK_USED)];
@@ -516,12 +518,13 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
             write_byte_array(&mut out, if part.is_empty() { &[0] } else { part });
             out.push_str("};\n");
         }
+        emit_pictures(&mut out, game);
     }
     // Tables that only one part of the engine reads live in that part's bank (see rpg_core.c).
     let table_bank = |line: &str| -> &'static str {
         let name = line.split('[').next().and_then(|d| d.split_whitespace().last()).unwrap_or("");
         match name {
-            "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RETRO_RPG_OPENING" => "RETRO_BANK0_DATA ",
+            "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RPG_BANNERS" => "RETRO_BANK0_DATA ",
             "RPG_ENCS" | "RPG_FOES" => "RETRO_BANK2_DATA ",
             "RPG_SHOPS" => "RETRO_BANK3_DATA ",
             _ => "",
@@ -591,6 +594,51 @@ pub fn generate_game_data_header(game: &NesCompiledGame) -> String {
 
     out.push_str("#endif /* VECTRUNE_NES_GAME_DATA_H */\n");
     out
+}
+
+/// Battle backdrops and cut scenes: a 4 KB tile bank each, with the font, and maps in program
+/// banks from 6 on.
+fn emit_pictures(out: &mut String, game: &NesCompiledGame) {
+    let pictures = game.rpg.as_ref().map(|r| picture::rom_pictures(r, Chipset::Nes)).unwrap_or_default();
+    let (mut bank, mut used) = (6, 0);
+    let mut table = String::new();
+    for (n, p) in pictures.iter().enumerate() {
+        let mut chr = vec![0u8; 4096];
+        chr[0x200..0x600].copy_from_slice(&game.chr_rom[0x200..0x600]);
+        for (i, t) in p.tiles.iter().enumerate() {
+            chr[0x600 + i * 16..][..16].copy_from_slice(&encode_nes_tile_2bpp(t));
+        }
+        let tile = |c: &picture::Cell| 0x60 + c.tile as u8;
+        // Colors, a palette slot for each block of 2x2 cells, the cells, then what moves.
+        let mut data = Vec::new();
+        for slot in 0..3 {
+            for i in 1..4 {
+                let color = p.palettes.get(slot).and_then(|p| p.get(i)).copied().unwrap_or(0);
+                data.push(picture::nes_color_byte(color));
+            }
+        }
+        for y in (0..p.rows).step_by(2) {
+            data.extend((0..p.cols).step_by(2).map(|x| p.cells[y * p.cols + x].palette + 1));
+        }
+        data.extend(p.cells.iter().map(tile));
+        for (at, c) in &p.tock {
+            data.extend([(at / p.cols) as u8, (at % p.cols) as u8, tile(&p.cells[*at]), tile(c)]);
+        }
+        data.push(255);
+        if used + data.len() > 0x3FF0 {
+            (bank, used) = (bank + 1, 0);
+        }
+        used += data.len();
+        let _ = write!(out, "__attribute__((used, retain, section(\".chr_rom_{}\")))\nconst uint8_t RPG_PIC_CHR_{n}[4096] = {{", n + 2);
+        write_byte_array(out, &chr);
+        let _ = write!(out, "}};\n__attribute__((section(\".prg_rom_{bank}.rodata\"))) static const uint8_t RPG_PIC_{n}[{}] = {{", data.len());
+        write_byte_array(out, &data);
+        out.push_str("};\n");
+        let _ = write!(table, " {{ {bank}, RPG_PIC_{n} }},");
+    }
+    if !pictures.is_empty() {
+        let _ = writeln!(out, "typedef struct {{ uint8_t bank; const uint8_t *data; }} RpgPicDef;\nRETRO_BANK0_DATA static const RpgPicDef RPG_PICS[{}] = {{{table} }};", pictures.len());
+    }
 }
 
 /// The shared RPG engine, with each part compiled into its own MMC1 bank.
@@ -710,7 +758,7 @@ typedef struct {{
 static Entity entities[MAX_ENTITIES];
 static uint8_t entity_count = 0;
 static uint8_t current_room = 0;
-{rpg_decls}/* 0 = title menu, 1 = gameplay, 2 = game over, 3 = victory, 7 = opening cutscene */
+{rpg_decls}/* 0 = title menu, 1 = gameplay, 2 = game over, 3 = victory */
 static uint8_t screen_mode = RETRO_START_IS_MENU ? 0 : 1;
 static uint8_t title_phase = 0;
 static uint8_t title_timer = 0;
@@ -735,7 +783,6 @@ static int8_t current_track = -1;
 static uint8_t lead_idx = 0, lead_left = 1, lead_done = 0;
 static uint8_t bass_idx = 0, bass_left = 1, bass_done = 0;
 #if RETRO_HAS_RPG
-static uint8_t  rpg_cs_idx = 0;
 /* Cartridge RAM: a copy of the screen that the vertical blank sends to the PPU row by row. */
 #define RETRO_XRAM __attribute__((section(".prg_ram_0")))
 RETRO_XRAM static uint8_t nt_shadow[960];
@@ -743,6 +790,11 @@ RETRO_XRAM static uint8_t nt_attr[64];
 RETRO_XRAM static uint8_t room_tiles[960];
 static uint8_t nt_dirty[30];
 static uint8_t nt_dirty_n = 0, nt_next = 0, nt_full = 0;
+/* The picture on screen (255: none), and where its animation is. */
+static uint8_t pic_on = 255, pic_row = 0, pic_beat = 0, pic_wait = 0;
+static const uint8_t *pic_at;
+static uint8_t nt_pal[16];
+static uint8_t nt_chr = 0;
 #endif
 
 static void draw_actor_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal, uint8_t is16) {{
@@ -862,8 +914,61 @@ __attribute__((noinline)) static void nt_clear(void) {{
     uint16_t i;
     for (i = 0; i < 960; ++i) nt_shadow[i] = 0;
     for (i = 0; i < 64; ++i) nt_attr[i] = 0;
+    for (i = 0; i < 16; ++i) nt_pal[i] = RETRO_BG_PALETTES[i];
+    nt_chr = 0;
+    pic_on = 255;
     nt_full = 1;
 }}
+#if RPG_PIC_N
+#define PIC_COLS 32
+#define PIC_BLOCKS (16 * (RPG_GROUND_ROWS >> 1))
+#define PIC_MAP (9 + PIC_BLOCKS)
+#define PIC_MOVES (PIC_MAP + PIC_COLS * RPG_GROUND_ROWS)
+__attribute__((noinline)) static void pic_show(uint8_t n, uint8_t row) {{
+    const volatile uint8_t *d = RPG_PICS[n].data;
+    uint8_t x, y;
+    uint16_t at = (uint16_t)row << 5, i;
+    set_prg_bank(RPG_PICS[n].bank);
+    for (y = 1; y < 4; ++y) for (x = 1; x < 4; ++x) nt_pal[(uint8_t)((y << 2) + x)] = *d++;
+    for (y = 0; y < RPG_GROUND_ROWS; y += 2) for (x = 0; x < 32; x += 2) nt_color(x, (uint8_t)(row + y), *d++);
+    for (i = 0; i < PIC_COLS * RPG_GROUND_ROWS; ++i) nt_shadow[at++] = *d++;
+    set_prg_bank(0);
+    nt_chr = (uint8_t)(n + 2);
+    pic_on = n;
+    pic_row = row;
+    pic_beat = 1;
+    pic_wait = 30;
+    pic_at = (const uint8_t *)d;
+    nt_full = 1;
+}}
+/* Redraws one row with moving parts a frame, then rests until the next beat. */
+__attribute__((noinline)) static void pic_step(void) {{
+    const volatile uint8_t *d = pic_at, *first;
+    uint8_t y;
+    uint8_t *line;
+    if (pic_on == 255) return;
+    if (pic_wait) --pic_wait;
+    if (nt_dirty_n || nt_full) return;
+    first = RPG_PICS[pic_on].data + PIC_MOVES;
+    set_prg_bank(RPG_PICS[pic_on].bank);
+    y = *d;
+    if (y == 255) {{
+        if (!pic_wait) {{
+            pic_wait = 30;
+            pic_beat ^= 1;
+            d = first;
+        }}
+    }} else {{
+        line = &nt_shadow[(uint16_t)(pic_row + y) << 5];
+        while (*d == y) {{ line[d[1]] = d[2 + pic_beat]; d += 4; }}
+        nt_mark((uint8_t)(pic_row + y));
+    }}
+    pic_at = (const uint8_t *)d;
+    set_prg_bank(0);
+}}
+#define RPG_PICTURE(n, row) pic_show(n, row)
+#define RPG_PICTURE_STEP() pic_step()
+#endif
 /* Call at the start of the vertical blank, after the sprites. */
 static void nt_flush(void) {{
     uint8_t i;
@@ -871,6 +976,10 @@ static void nt_flush(void) {{
     const uint8_t *p;
     if (nt_full || nt_dirty_n > 9) {{
         retro_ppu_off();
+        set_chr_bank_0_retry(nt_chr); /* works at once; the plain one waits for an NMI */
+        PPUADDR = 0x3F;
+        PPUADDR = 0x00;
+        for (i = 0; i < 16; ++i) PPUDATA = nt_pal[i];
         PPUADDR = 0x20;
         PPUADDR = 0x00;
         for (at = 0; at < 960; ++at) PPUDATA = nt_shadow[at];
@@ -1186,6 +1295,9 @@ RETRO_BANK0_CODE static void draw_framed_screen(const char *heading, const char 
     uint8_t col, row;
     char sbuf[12];
     retro_ppu_off();
+#ifdef __NES_MMC1__
+    set_chr_bank_0_retry(0);
+#endif
     retro_load_palettes(RETRO_BG_PALETTES, RETRO_SPR_PALETTES);
     retro_clear_nametable();
     for (col = 2; col < 30; ++col) {{
@@ -1255,6 +1367,9 @@ static void step_retro_voice(void) {{
 RETRO_BANK0_CODE static void draw_title_stage(uint8_t stage) {{
     uint8_t col, row;
     retro_ppu_off();
+#ifdef __NES_MMC1__
+    set_chr_bank_0_retry(0);
+#endif
     retro_load_palettes(RETRO_BG_PALETTES, RETRO_SPR_PALETTES);
     retro_clear_nametable();
     retro_oam_begin();
@@ -1377,90 +1492,6 @@ static void load_victory(void) {{
 }}
 
 #if RETRO_HAS_RPG
-RETRO_BANK0_CODE static void rpg_draw_wrapped(uint8_t col, uint8_t start_row, uint8_t max_rows, const char *src) {{
-    uint8_t p = 0;
-    uint8_t row;
-    char linebuf[26];
-    for (row = start_row; row < (uint8_t)(start_row + max_rows) && src[p] != '\0'; ++row) {{
-        uint8_t n = 0;
-        uint8_t last_sp = 0;
-        while (src[p] == ' ') ++p;
-        while (src[p + n] != '\0' && n < 24) {{
-            if (src[p + n] == ' ') last_sp = n;
-            ++n;
-        }}
-        if (src[p + n] != '\0' && last_sp > 6) {{
-            n = last_sp;
-        }}
-        {{
-            uint8_t k;
-            for (k = 0; k < n; ++k) linebuf[k] = src[p + k];
-            linebuf[n] = '\0';
-        }}
-        p = (uint8_t)(p + n);
-        retro_print_text(col, row, linebuf);
-    }}
-}}
-
-RETRO_BANK0_CODE static void rpg_draw_cutscene(void) {{
-    uint8_t col, row;
-    char hdr[16];
-    const RetroRpgScenePanel *p = &RETRO_RPG_OPENING[rpg_cs_idx];
-    retro_ppu_off();
-    retro_load_palettes(RETRO_BG_PALETTES, RETRO_SPR_PALETTES);
-    retro_clear_nametable();
-    hdr[0]='S'; hdr[1]='C'; hdr[2]='E'; hdr[3]='N'; hdr[4]='E'; hdr[5]=' ';
-    hdr[6]=(char)('1' + rpg_cs_idx); hdr[7]='/'; hdr[8]=(char)('0' + RETRO_RPG_OPENING_COUNT); hdr[9]='\0';
-    retro_print_text(2, 2, hdr);
-    retro_print_text(20, 2, "[A] NEXT");
-    for (col = 2; col < 30; ++col) {{
-        retro_print_text(col, 4, "=");
-        retro_print_text(col, 16, "=");
-        retro_print_text(col, 26, "=");
-    }}
-    for (row = 5; row < 26; ++row) {{
-        retro_print_text(2, row, "|");
-        retro_print_text(29, row, "|");
-    }}
-    retro_print_centered(7, p->banner);
-    rpg_draw_wrapped(4, 18, 3, p->line1);
-    if (p->line2[0] != '\0') {{
-        rpg_draw_wrapped(4, 22, 3, p->line2);
-    }}
-    retro_oam_begin();
-    draw_actor_sprite(124, 96, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
-    retro_oam_end();
-    retro_wait_vblank();
-    retro_oam_dma_commit();
-    retro_ppu_on();
-}}
-
-static void rpg_start_opening(void) {{
-    if (RETRO_RPG_OPENING_COUNT == 0) {{
-        load_room(RETRO_MENU_TARGET_ROOM);
-        return;
-    }}
-    rpg_cs_idx = 0;
-    screen_mode = 7;
-    select_music(RETRO_MENU_TITLE_MUSIC);
-    rpg_draw_cutscene();
-}}
-
-static void step_rpg_cutscene(uint8_t pressed) {{
-    if (pressed & (RETRO_BTN_A | RETRO_BTN_START)) {{
-        retro_play_apu_sfx(0, 0x00D5, 5);
-        ++rpg_cs_idx;
-        if (rpg_cs_idx >= RETRO_RPG_OPENING_COUNT) {{
-            load_room(RETRO_RPG_OPENING_NEXT_ROOM);
-        }} else {{
-            rpg_draw_cutscene();
-        }}
-    }}
-}}
-
-#endif
-
-#if RETRO_HAS_RPG
 __attribute__((noinline)) static void rpg_redraw_room(void) {{
     load_room_nt_and_coll(current_room);
     draw_hud_full();
@@ -1514,7 +1545,7 @@ static void rpg_ram_copy(volatile uint8_t *dst, const volatile uint8_t *src, uin
 #define RPG_BANK_FIGHT() set_prg_bank(2)
 #define RPG_BANK_MENUS() set_prg_bank(3)
 #define RPG_COLS 32
-#define RPG_ROWS 29
+#define RPG_ROWS 28
 #define RPG_TOP 2
 #define RPG_UP RETRO_BTN_UP
 #define RPG_DOWN RETRO_BTN_DOWN
@@ -1869,9 +1900,10 @@ static void step_gameplay(uint8_t pad, uint8_t pressed) {{
 
 int main(void) {{
 #ifdef __NES_MMC1__
+    set_mmc1_ctrl(0x1E); /* 4 KB tile banks, program bank switched at 0x8000 */
     set_prg_bank(0);
-    set_chr_bank_0(0);
-    set_chr_bank_1(1);
+    set_chr_bank_0_retry(0);
+    set_chr_bank_1_retry(1);
 #endif
     retro_init();
 #if RETRO_HAS_RPG
@@ -1892,9 +1924,6 @@ int main(void) {{
         prev_pad = pad;
 
 #if RETRO_HAS_RPG
-        if (screen_mode == 7) {{
-            step_rpg_cutscene(pressed);
-        }} else
 #endif
         if (screen_mode == 0) {{
             step_title(pressed);
@@ -1905,8 +1934,8 @@ int main(void) {{
                 if (title_cursor == 1) {{
                     if (!rpg_resume()) retro_play_apu_sfx(0, 0x0355, 8);
                 }} else {{
-                    rpg_new_game();
-                    rpg_start_opening();
+                    screen_mode = 1;
+                    rpg_begin(RETRO_MENU_TARGET_ROOM);
                 }}
 #else
                 player_hp = RETRO_ACTOR_DEFS[0].hp;

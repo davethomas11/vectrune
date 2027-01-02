@@ -4,8 +4,9 @@
 //! - Commodore Amiga (`amiga` -> `.adf`, `Amiga GCC` / `m68k-elf-gcc`)
 
 use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::picture;
 use crate::apps::retro::nes_assets::{
-    compile_nes_game, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
+    compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
 };
 use crate::apps::retro::parse_and_validate;
 use crate::apps::retro::snes_codegen::rgb_to_snes_color;
@@ -150,6 +151,36 @@ _start:
 5:
     b 5b
 "#;
+
+fn emit_pictures(hdr: &mut String, ir: &NesCompiledGame) {
+    let pictures = ir.rpg.as_ref().map(|r| picture::rom_pictures(r, Chipset::Gba)).unwrap_or_default();
+    if pictures.is_empty() {
+        return;
+    }
+    let mut table = String::new();
+    for (n, p) in pictures.iter().enumerate() {
+        let (map, moves) = p.map_words(|c| {
+            (c.palette as u16 + 1) << 12 | (c.flip_y as u16) << 11 | (c.flip_x as u16) << 10 | (128 + c.tile)
+        });
+        // The left pixel sits in the low bits here.
+        let tiles = p.tiles.iter().flat_map(picture::packed_4bpp).map(|w| w.swap_bytes() >> 4 & 0x0F0F_0F0F | (w.swap_bytes() & 0x0F0F_0F0F) << 4);
+        for (kind, name, words) in [
+            ("uint16_t", "PAL", picture::c_words(p.palette_words(8, rgb_to_snes_color).into_iter().map(u32::from))),
+            ("uint32_t", "TILES", picture::c_words(tiles)),
+            ("uint16_t", "MAP", picture::c_words(map.into_iter().map(u32::from))),
+            ("uint16_t", "MOVES", picture::c_words(moves.into_iter().map(u32::from))),
+        ] {
+            let _ = writeln!(hdr, "static const {kind} RPG_PIC_{n}_{name}[] = {{{words} }};");
+        }
+        let _ = writeln!(table, "    {{ RPG_PIC_{n}_PAL, RPG_PIC_{n}_TILES, RPG_PIC_{n}_MAP, RPG_PIC_{n}_MOVES, {}, {} }},", p.tiles.len(), p.rows);
+    }
+    let _ = writeln!(
+        hdr,
+        "typedef struct {{ const uint16_t *pal; const uint32_t *tiles; const uint16_t *map; const uint16_t *moves; uint16_t tile_n; uint16_t rows; }} RpgPicDef;\n\
+         static const RpgPicDef RPG_PICS[{}] = {{\n{table}}};",
+        pictures.len()
+    );
+}
 
 /// Emit a complete Tier 3 C project (`game_data.h`, `main.c`, `Makefile`, plus `crt0.s`/`gba.ld` for GBA).
 pub fn emit_tier3_c_project(
@@ -359,8 +390,10 @@ pub fn emit_tier3_c_project(
 
     let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
+    let _ = writeln!(hdr, "#define RETRO_MENU_TARGET_ROOM {}", ir.menus.first().map_or(0, |m| m.target_room));
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
-    crate::apps::retro::rpg_core::emit_tables(&mut hdr, &ir);
+    crate::apps::retro::rpg_core::emit_tables(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Gba);
+    emit_pictures(&mut hdr, &ir);
     let max_tiles = ir.rooms.iter().map(|r| r.full_w as usize * r.full_h as usize).max().unwrap_or(0).max(360);
     let _ = writeln!(hdr, "#define RETRO_ROOM_TILES_MAX {max_tiles}");
     hdr.push_str("#endif /* VECTRUNE_TIER3_GAME_DATA_H */\n");
@@ -423,7 +456,6 @@ static uint8_t room_off_y = 0;
 static uint8_t cam_x = 0;
 static uint8_t cam_y = 0;
 static uint8_t game_mode = RETRO_START_IS_MENU ? 0 : 2;
-static uint8_t cutscene_idx = 0;
 static uint8_t player_hp = 58;
 static uint16_t score = 0, hud_score = 0;
 static uint8_t hud_hp = 0, invuln = 0, current_room = 0;
@@ -523,8 +555,33 @@ static void gba_beep(void) {{
     REG_SOUND1CNT_X = 0x8000 | 1850;
 }}
 
+#if RPG_PIC_N
+/* Pictures use palettes 1 to 8 and the tiles after the font. `clear_screen` takes them down. */
+static uint8_t pic_on = 255, pic_row = 0, pic_beat = 0, pic_wait = 0;
+static void pic_show(uint8_t n, uint8_t row) {{
+    const RpgPicDef *p = &RPG_PICS[n];
+    uint32_t i;
+    for (i = 0; i < (uint32_t)p->tile_n * 16; ++i) MEM_VRAM[128 * 16 + i] = ((const uint16_t *)p->tiles)[i];
+    for (i = 0; i < 8 * 16; ++i) MEM_BG_PAL[16 + i] = p->pal[i];
+    for (i = 0; i < (uint32_t)p->rows * 30; ++i) MEM_BG0_MAP[((row + i / 30) << 5) + i % 30] = p->map[i];
+    pic_on = n; pic_row = row; pic_beat = 0; pic_wait = 30;
+}}
+static void pic_step(void) {{
+    const uint16_t *m;
+    if (pic_on == 255 || --pic_wait) return;
+    pic_wait = 30;
+    pic_beat ^= 1;
+    for (m = RPG_PICS[pic_on].moves; *m != 0xFFFF; m += 3) {{
+        MEM_BG0_MAP[((pic_row + m[0] / 30) << 5) + m[0] % 30] = m[1 + pic_beat];
+    }}
+}}
+#endif
+
 static void clear_screen(void) {{
     uint32_t i;
+#if RPG_PIC_N
+    pic_on = 255;
+#endif
     for (i = 0; i < 1024; ++i) MEM_BG0_MAP[i] = 0;
 }}
 
@@ -648,48 +705,6 @@ static void draw_title_screen(void) {{
     oam_end();
     if (RETRO_TITLE_MUSIC_INDEX >= 0) select_music((int8_t)RETRO_TITLE_MUSIC_INDEX);
     else if (RETRO_MUSIC_COUNT > 0) select_music(0);
-}}
-
-static void draw_wrapped(uint16_t col, uint16_t row, uint16_t width, const char *txt) {{
-    char line[32];
-    uint16_t i;
-    if (!txt) return;
-    while (*txt && row < 19) {{
-        while (*txt == ' ') txt++;
-        if (!*txt) break;
-        i = 0;
-        while (txt[i] && i < width && i < 28) {{ line[i] = txt[i]; i++; }}
-        if (txt[i] && txt[i] != ' ') {{
-            uint16_t sp = i;
-            while (sp > 0 && line[sp - 1] != ' ') sp--;
-            if (sp > 0) i = sp;
-        }}
-        line[i] = '\0';
-        print_at(col, row, line);
-        txt += i;
-        row++;
-    }}
-}}
-
-static void draw_cutscene_frame(void) {{
-#if RETRO_RPG_OPENING_COUNT > 0
-    const RetroRpgScenePanel *f = &RETRO_RPG_OPENING[cutscene_idx];
-    const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
-    clear_screen();
-    print_at(1, 0, "SCENE");
-    print_u16(7, 0, (uint16_t)(cutscene_idx + 1), 1);
-    print_at(8, 0, "/");
-    print_u16(9, 0, RETRO_RPG_OPENING_COUNT, 1);
-    print_at(20, 0, "[A] NEXT");
-    print_at(1, 1, "============================");
-    print_at(6, 3, f->banner);
-    print_at(1, 8, "============================");
-    draw_wrapped(1, 10, 28, f->line1);
-    draw_wrapped(1, 15, 28, f->line2);
-    oam_begin();
-    draw_sprite_entry(112, 40, pdef->sprite_tile, pdef->is_16x16);
-    oam_end();
-#endif
 }}
 
 {platformer_step}
@@ -836,6 +851,10 @@ static void draw_actors(void) {{
 #define RPG_TILE(c, r, t) MEM_BG0_MAP[((uint16_t)(r) << 5) + (c)] = (t)
 #define RPG_TILE_UNDER(x, y) room_tiles[(uint16_t)((y) >> 3) * (uint16_t)room_w + (uint16_t)((x) >> 3)]
 #define RPG_CLEAR() clear_screen()
+#if RPG_PIC_N
+#define RPG_PICTURE(n, row) pic_show(n, row)
+#define RPG_PICTURE_STEP() pic_step()
+#endif
 #define RPG_OAM_BEGIN() oam_begin()
 #define RPG_SPRITE(x, y, t, big, pal) draw_sprite_entry(x, y, t, big)
 #define RPG_OAM_END() oam_end()
@@ -930,30 +949,15 @@ int main(void) {{
             else
 #endif
             if (pressed & (KEY_A | KEY_B | KEY_START)) {{
-#if RETRO_RPG_OPENING_COUNT > 0
-                rpg_new_game();
-                game_mode = 1;
-                cutscene_idx = 0;
-                draw_cutscene_frame();
-#else
                 score = 0;
                 player_hp = player_start_hp();
 #if RETRO_HAS_RPG
-                rpg_new_game();
-#endif
+                game_mode = 2;
+                rpg_begin(RETRO_MENU_TARGET_ROOM);
+#else
                 load_room(0);
 #endif
             }}
-        }} else if (game_mode == 1) {{
-#if RETRO_RPG_OPENING_COUNT > 0
-            if (pressed & (KEY_A | KEY_B | KEY_START)) {{
-                cutscene_idx++;
-                if (cutscene_idx >= RETRO_RPG_OPENING_COUNT) load_room(RETRO_RPG_OPENING_NEXT_ROOM);
-                else draw_cutscene_frame();
-            }}
-#else
-            load_room(0);
-#endif
         }} else if (game_mode >= 3) {{
             if (pressed & (KEY_A | KEY_START)) {{
 #if RETRO_HAS_RPG

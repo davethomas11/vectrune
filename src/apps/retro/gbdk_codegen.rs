@@ -10,11 +10,13 @@ use crate::apps::retro::nes_assets::{
     COLL_SOLID,
 };
 use crate::apps::retro::parse_and_validate;
+use crate::apps::retro::picture::{self, Cell, Fitted};
 use crate::apps::retro::rpg_core;
 use crate::apps::retro::snes_codegen::rgb_to_snes_color;
 use crate::apps::retro::toolchain::DetectedToolchain;
 use crate::rune_ast::RuneDocument;
 use anyhow::{bail, ensure, Context, Result};
+use std::collections::BTreeMap;
 use std::fmt::Write as FmtWrite;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -145,6 +147,7 @@ const RPG_BANK_FIGHT: u8 = 4;
 const RPG_BANK_MENUS: u8 = 5;
 const RPG_BANK_TEXT: u8 = 6;
 const RPG_BANK_TEXT_2: u8 = 7;
+const RPG_BANK_PICTURES: u8 = 8;
 
 /// The C prototype or `extern` line for a definition that starts with `static ` in `rpg_core.c`.
 fn extern_decl(def: &str) -> String {
@@ -171,7 +174,7 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
 
     let mut tables = String::new();
     let mut text = Vec::new();
-    rpg_core::emit_tables_far(&mut tables, ir, &mut text, Some((cols - 2, 5)), true);
+    rpg_core::emit_tables_far(&mut tables, ir, chipset, &mut text, Some((cols - 2, 5)), true);
     ensure!(text.len() <= 2 * rpg_core::TEXT_BANK, "Dialog text needs {} bytes, and 32768 fit", text.len());
 
     let mut hdr = format!(
@@ -193,8 +196,6 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
          #define RPG_BANK_MENUS() RPG_BANK({RPG_BANK_MENUS})\n\
          extern const uint8_t RPG_TEXT_{RPG_BANK_TEXT}[], RPG_TEXT_{RPG_BANK_TEXT_2}[];\n"
     );
-    hdr.push_str(RPG_BACKEND_H);
-
     // Parts: 0 always mapped, then one per bank. Tables go with the only part that reads them.
     let mut parts = [String::new(), String::new(), String::new(), String::new()];
     let mut part = 0;
@@ -203,7 +204,7 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
         if let Some(def) = line.strip_prefix("static const ").filter(|d| d.contains('=')) {
             let decl = def.split('=').next().unwrap_or(def).trim();
             part = match decl.split('[').next().and_then(|d| d.split_whitespace().last()).unwrap_or("") {
-                "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RETRO_RPG_OPENING" => 1,
+                "RPG_HOOKS" | "RPG_ROOMS" | "RPG_DIALOGS" | "RPG_LINE_AT" | "RPG_DISKS" | "RPG_SCENES" | "RPG_BANNERS" => 1,
                 "RPG_ENCS" | "RPG_FOES" => 2,
                 "RPG_SHOPS" => 3,
                 _ => 0,
@@ -218,6 +219,8 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
             let _ = writeln!(hdr, "{line}");
         }
     }
+
+    hdr.push_str(RPG_BACKEND_H);
 
     // The engine's own macros and types come before its first variable.
     let core = rpg_core::core_c();
@@ -262,6 +265,104 @@ fn emit_rpg_parts(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, victory_mu
     Ok(std::mem::take(&mut parts[0]))
 }
 
+/// A picture as the console stores it: colors, tiles, map, then the cells that move.
+///
+/// Tiles go where no text needs them: 128..=255, then 96..=127, whose room tiles come back with
+/// the room. Returns the bytes and the number of tiles.
+fn picture_data(chipset: Chipset, p: &Fitted) -> (Vec<u8>, usize) {
+    let sega = matches!(chipset, Chipset::Sms | Chipset::Gg);
+    let mut data = Vec::new();
+    if chipset != Chipset::Gb {
+        let (palettes, colors) = if sega { (1, 12) } else { (6, 4) };
+        for slot in 0..palettes {
+            for i in 0..colors {
+                let c = p.palettes.get(slot).and_then(|p| p.get(i)).copied().unwrap_or(0);
+                let (r, g, b) = ((c >> 16 & 255) as u16, (c >> 8 & 255) as u16, (c & 255) as u16);
+                let value = match chipset {
+                    Chipset::Sms => r >> 6 | (g >> 6) << 2 | (b >> 6) << 4,
+                    Chipset::Gg => r >> 4 | (g >> 4) << 4 | (b >> 4) << 8,
+                    _ => rgb_to_snes_color(c),
+                };
+                data.extend(value.to_le_bytes());
+            }
+        }
+    }
+    for t in &p.tiles {
+        if sega {
+            // Text keeps the first four colors.
+            data.extend(encode_sms_tile_4bpp(&t.map(|c| c + 4)));
+        } else if chipset == Chipset::Gb {
+            let shade = |c: u8| picture::GB_SHADES.iter().position(|s| *s == p.palettes[0][c as usize]).unwrap_or(0) as u8;
+            data.extend(encode_gb_tile_2bpp(&t.map(shade)));
+        } else {
+            data.extend(encode_gb_tile_2bpp(t));
+        }
+    }
+    let cell = |c: &Cell| -> [u8; 2] {
+        let tile = if c.tile < 128 { 128 + c.tile } else { c.tile - 32 } as u8;
+        let flags = match chipset {
+            Chipset::Gb => 0,
+            Chipset::Gbc => (c.palette + 1) | (c.flip_x as u8) << 5 | (c.flip_y as u8) << 6,
+            // The tile map takes the room of background tiles 192 to 255, so 128 to 255 here are
+            // the sprite page's.
+            _ => (c.flip_x as u8) << 1 | (c.flip_y as u8) << 2 | (c.tile < 128) as u8,
+        };
+        [tile, flags]
+    };
+    if sega {
+        data.extend(p.cells.iter().flat_map(cell));
+    } else {
+        data.extend(p.cells.iter().map(|c| cell(c)[0]));
+        if chipset == Chipset::Gbc {
+            data.extend(p.cells.iter().map(|c| cell(c)[1]));
+        }
+    }
+    for (at, c) in &p.tock {
+        data.extend([(at / p.cols) as u8, (at % p.cols) as u8]);
+        data.extend(cell(&p.cells[*at]));
+        data.extend(cell(c));
+    }
+    data.push(255);
+    (data, p.tiles.len())
+}
+
+/// Write the pictures into ROM banks from [`RPG_BANK_PICTURES`] on, a C file for each.
+fn emit_pictures(dir: &Path, chipset: Chipset, ir: &NesCompiledGame, hdr: &mut String) -> Result<()> {
+    let pictures = ir.rpg.as_ref().map(|r| picture::rom_pictures(r, chipset)).unwrap_or_default();
+    let (mut bank, mut used) = (RPG_BANK_PICTURES, 0);
+    let mut files: BTreeMap<u8, String> = BTreeMap::new();
+    let mut table = String::new();
+    for (n, p) in pictures.iter().enumerate() {
+        let (data, tiles) = picture_data(chipset, p);
+        if used + data.len() > 0x3FF0 {
+            (bank, used) = (bank + 1, 0);
+        }
+        used += data.len();
+        let file = files.entry(bank).or_insert_with(|| format!("#pragma bank {bank}\n#include <stdint.h>\n"));
+        let _ = write!(file, "const uint8_t RPG_PIC_{n}[{}] = {{", data.len());
+        write_u8_array(file, &data);
+        file.push_str("};\n");
+        let _ = writeln!(hdr, "extern const uint8_t RPG_PIC_{n}[];");
+        let _ = write!(table, " {{ {bank}, {tiles}, {}, RPG_PIC_{n} }},", p.rows);
+    }
+    // A kept C folder may hold banks from a longer build.
+    for bank in RPG_BANK_PICTURES..=63 {
+        let _ = fs::remove_file(dir.join(format!("rpg_pics_{bank}.c")));
+    }
+    for (bank, file) in files {
+        fs::write(dir.join(format!("rpg_pics_{bank}.c")), file).context("writing pictures")?;
+    }
+    if !pictures.is_empty() {
+        let _ = writeln!(
+            hdr,
+            "typedef struct {{ uint8_t bank; uint8_t tiles; uint8_t rows; const uint8_t *data; }} RpgPicDef;\n\
+             #ifndef RETRO_DATA_BANK1_DEFS_ONLY\nstatic const RpgPicDef RPG_PICS[{}] = {{{table} }};\n#endif",
+            pictures.len()
+        );
+    }
+    Ok(())
+}
+
 /// What `main.c` offers the RPG engine, whose files sit in other ROM banks.
 const RPG_BACKEND_H: &str = r#"
 void rpgb_print(uint8_t col, uint8_t row, const char *s);
@@ -277,6 +378,8 @@ int16_t rpgb_screen_y(int16_t y);
 const char *rpgb_line(uint16_t n);
 void rpgb_battery(uint8_t *cart, uint8_t *ram, uint16_t n, uint8_t store);
 void rpgb_end(uint8_t won);
+void rpgb_picture(uint8_t n, uint8_t row);
+void rpgb_picture_step(void);
 void select_music(int8_t track_id);
 void load_room(uint8_t room_id, int16_t at_x, int16_t at_y);
 void draw_actors(void);
@@ -303,6 +406,10 @@ void draw_actors(void);
 #define RPG_LINE(n) rpgb_line(n)
 #define RPG_STORE(at, src, n) rpgb_battery((uint8_t *)(RPG_CART_RAM + (at)), (uint8_t *)(src), n, 1)
 #define RPG_FETCH(at, dst, n) rpgb_battery((uint8_t *)(RPG_CART_RAM + (at)), dst, n, 0)
+#if RPG_PIC_N
+#define RPG_PICTURE(n, row) rpgb_picture(n, row)
+#define RPG_PICTURE_STEP() rpgb_picture_step()
+#endif
 #define RPG_WIN() rpgb_end(1)
 #define RPG_LOSE() rpgb_end(0)
 "#;
@@ -703,7 +810,9 @@ pub fn emit_gbdk_c_project(
     }
     let rpg_common = if ir.rpg.is_some() {
         hdr.push_str("#include \"rpg_data.h\"\n");
-        emit_rpg_parts(dir, chipset, &ir, victory_music)?
+        let common = emit_rpg_parts(dir, chipset, &ir, victory_music)?;
+        emit_pictures(dir, chipset, &ir, &mut hdr)?;
+        common
     } else {
         hdr.push_str("#define RETRO_HAS_RPG 0\n");
         String::new()
@@ -723,17 +832,7 @@ pub fn emit_gbdk_c_project(
         ""
     };
 
-    // Declarative @Target settings: font / font_size, music_volume, music_duty, dialog_rows
-    let font_setting = target_cfg
-        .and_then(|c| c.get("font").or_else(|| c.get("font_size")))
-        .unwrap_or("normal")
-        .to_ascii_lowercase();
-    // The half-width font is drawn with Game Boy tiles; Sega consoles have only the normal one.
-    let small_font: u8 = if matches!(chipset, Chipset::Gb | Chipset::Gbc) && matches!(font_setting.as_str(), "small" | "compact" | "4x6" | "4") {
-        1
-    } else {
-        0
-    };
+    // Declarative @Target settings: music_volume, music_duty
     let music_vol: u8 = match target_cfg
         .and_then(|c| c.get("music_volume"))
         .map(|s| s.to_ascii_lowercase())
@@ -754,12 +853,6 @@ pub fn emit_gbdk_c_project(
         Some("75") => 0xC0,
         _ => 0x80,
     };
-    let dialog_rows: u8 = target_cfg
-        .and_then(|c| c.get("dialog_rows"))
-        .and_then(|s| s.parse::<u8>().ok())
-        .unwrap_or(4)
-        .clamp(2, 6);
-
     // Declarative @Target button controls: swap_ab, btn_1, btn_2, menu_button, pause_button
     let swap_ab: u8 = match target_cfg.and_then(|c| c.get("swap_ab")) {
         Some(v) => if v.eq_ignore_ascii_case("true") { 1 } else { 0 },
@@ -812,14 +905,14 @@ pub fn emit_gbdk_c_project(
     // On Sega consoles GBDK reports J_SELECT alongside button 2, which would move and pick at once.
     let title_move =
         if matches!(chipset, Chipset::Sms | Chipset::Gg) { "J_UP | J_DOWN" } else { "J_UP | J_DOWN | J_SELECT" };
+    let is_color = (chipset == Chipset::Gbc) as u8;
     let main_c = format!(
         r#"/* Auto-generated by Vectrune Retro — GBDK-2020 ({display}) */
 #include <stdint.h>
-#define RETRO_GB_SMALL_FONT {small_font}
 #define RETRO_GB_MUSIC_VOL  {music_vol}u
 #define RETRO_GB_MUSIC_DUTY 0x{music_duty:02X}u
-#define RETRO_GB_DIALOG_ROWS {dialog_rows}
 #define RETRO_GB_SWAP_AB {swap_ab}
+#define RETRO_GB_COLOR {is_color}
 #define RETRO_GB_TITLE_MOVE ({title_move})
 /* 0 drops the platformer physics, which a full RPG has no room for in the 16 KB Bank 0. */
 #define RETRO_HAS_PLATFORMER {has_platformer}
@@ -850,7 +943,7 @@ RETRO_SHARED uint8_t current_room = 0;
 static uint8_t cur_map[2560];
 static uint16_t row_offsets[64];
 static uint8_t cur_w = 20, cur_h = 17, cam_x = 0, cam_y = 0, pad_x = 0, pad_y = 1;
-/* 0=title, 1=play, 2=gameover, 3=victory, 7=cutscene */
+/* 0=title, 1=play, 2=gameover, 3=victory */
 static uint8_t screen_mode = RETRO_START_IS_MENU ? 0 : 1;
 static uint8_t title_phase = 0, title_timer = 0, title_cursor = 0, voice_timer = 0;
 static volatile uint8_t paused = 0;
@@ -942,9 +1035,108 @@ static void step_music(void) {{
 }}
 
 #if RETRO_HAS_RPG
-static uint8_t rpg_cs_idx = 0;
 static void draw_hud(void);
-{rpg_common}#endif
+{rpg_common}
+#if RPG_PIC_N
+/* The picture on screen (255: none), and where its animation is. */
+static uint8_t pic_on = 255, pic_row = 0, pic_beat = 0, pic_wait = 0;
+static const uint8_t *pic_moves, *pic_at;
+
+static void pic_cells(uint8_t row, uint8_t rows, const uint8_t *map) {{
+#if defined(SEGA)
+    set_tile_map(0, row, RETRO_SCR_W, rows, map);
+#else
+    set_bkg_tiles(0, row, RETRO_SCR_W, rows, map);
+#endif
+}}
+/* Called with the home bank mapped. */
+void rpgb_picture(uint8_t n, uint8_t row) {{
+    const uint8_t *d = RPG_PICS[n].data;
+    uint8_t tiles = RPG_PICS[n].tiles, first = (tiles < 128) ? tiles : 128;
+#if defined(SEGA)
+    uint8_t i;
+#endif
+    DISPLAY_OFF;
+    RPG_BANK(RPG_PICS[n].bank);
+#if defined(SEGA)
+    for (i = 4; i < 16; ++i) {{ set_palette_entry(0, i, *(const uint16_t *)d); d += 2; }}
+    set_native_tile_data(384, first, d); /* above the sprites: the tile map sits at 192 */
+    d += (uint16_t)first << 5;
+    if (tiles > 128) {{ set_native_tile_data(96, (uint8_t)(tiles - 128), d); d += (uint16_t)(uint8_t)(tiles - 128) << 5; }}
+#else
+#if RETRO_GB_COLOR
+    if (_cpu == CGB_TYPE) set_bkg_palette(1, 6, (const palette_color_t *)d);
+    d += 48;
+#endif
+    set_bkg_data(128, first, d);
+    d += (uint16_t)first << 4;
+    if (tiles > 128) {{ set_bkg_data(96, (uint8_t)(tiles - 128), d); d += (uint16_t)(uint8_t)(tiles - 128) << 4; }}
+#endif
+    pic_cells(row, RPG_PICS[n].rows, d);
+    d += (uint16_t)RETRO_SCR_W * RPG_PICS[n].rows;
+#if defined(SEGA)
+    d += (uint16_t)RETRO_SCR_W * RPG_PICS[n].rows;
+#elif RETRO_GB_COLOR
+    if (_cpu == CGB_TYPE) {{ VBK_REG = 1; pic_cells(row, RPG_PICS[n].rows, d); VBK_REG = 0; }}
+    d += (uint16_t)RETRO_SCR_W * RPG_PICS[n].rows;
+#endif
+    RPG_BANK_HOME();
+    DISPLAY_ON;
+    pic_on = n;
+    pic_row = row;
+    pic_beat = 1;
+    pic_wait = 30;
+    pic_moves = pic_at = d;
+}}
+/* Swaps a few moving cells a frame, then rests until the next beat. */
+void rpgb_picture_step(void) {{
+    uint8_t n;
+    const uint8_t *d = pic_at, *c;
+    if (pic_on == 255) return;
+    if (pic_wait) --pic_wait;
+    RPG_BANK(RPG_PICS[pic_on].bank);
+    if (*d == 255) {{
+        if (!pic_wait) {{ pic_wait = 30; pic_beat ^= 1; d = pic_moves; }}
+    }} else for (n = 0; n < 8 && *d != 255; ++n) {{
+        c = d + 2 + (pic_beat << 1);
+#if defined(SEGA)
+        set_tile_map(d[1], (uint8_t)(pic_row + d[0]), 1, 1, c);
+#else
+        set_bkg_tiles(d[1], (uint8_t)(pic_row + d[0]), 1, 1, c);
+#if RETRO_GB_COLOR
+        if (_cpu == CGB_TYPE) {{ VBK_REG = 1; set_bkg_tiles(d[1], (uint8_t)(pic_row + d[0]), 1, 1, c + 1); VBK_REG = 0; }}
+#endif
+#endif
+        d += 6;
+    }}
+    pic_at = d;
+    RPG_BANK_HOME();
+}}
+/* Blanks the screen and brings back the room tiles that shared space with the picture. */
+static void pic_off(void) {{
+    if (pic_on == 255) return;
+    pic_on = 255;
+#if defined(SEGA)
+    /* The other map calls write tile numbers only, and leave the mirror and page bits alone. */
+    {{
+        static const uint8_t blank[RETRO_SCR_W * 2] = {{ 0 }};
+        uint8_t r;
+        for (r = 0; r < RETRO_SCR_H; ++r) set_tile_map(0, r, RETRO_SCR_W, 1, blank);
+    }}
+#elif RETRO_GB_COLOR
+    if (_cpu == CGB_TYPE) {{ VBK_REG = 1; retro_gb_clear_screen(); VBK_REG = 0; }}
+#endif
+    retro_gb_clear_screen();
+#if RETRO_GB_BG_COUNT > 96
+    RPG_BANK(2);
+    set_bkg_data(96, RETRO_GB_BG_COUNT - 96, RETRO_GB_BG_TILES + 96 * 16);
+    RPG_BANK_HOME();
+#endif
+}}
+#else
+#define pic_off()
+#endif
+#endif
 
 static void fmt3(char *d, uint16_t v) {{
     if (v > 999) v = 999;
@@ -992,45 +1184,6 @@ static void draw_actor_sprite(uint8_t x, uint8_t y, uint8_t tile, uint8_t pal, u
     }} else {{
         retro_gb_oam_sprite(x, y, tile, pal);
     }}
-}}
-
-static void draw_wrapped(uint8_t col, uint8_t start_row, uint8_t max_rows, const char *src) {{
-    uint8_t p = 0, row;
-#if RETRO_GB_SMALL_FONT
-    uint8_t max_chars = (uint8_t)((20 - col - 1) << 1);
-    char lb[39];
-    if (max_chars > 38) max_chars = 38;
-    for (row = start_row; row < (uint8_t)(start_row + max_rows) && src[p] != '\0'; ++row) {{
-        uint8_t n = 0, sp = 0, k;
-        while (src[p] == ' ') ++p;
-        while (src[p + n] != '\0' && n < max_chars) {{
-            if (src[p + n] == ' ') sp = n;
-            ++n;
-        }}
-        if (src[p + n] != '\0' && sp > 8) n = sp;
-        for (k = 0; k < n; ++k) lb[k] = src[p + k];
-        lb[n] = '\0';
-        p = (uint8_t)(p + n);
-        retro_gb_print_small(col, row, lb);
-    }}
-#else
-    uint8_t max_chars = (uint8_t)(RETRO_SCR_W - col - 1);
-    char lb[32];
-    if (max_chars > 30) max_chars = 30;
-    for (row = start_row; row < (uint8_t)(start_row + max_rows) && src[p] != '\0'; ++row) {{
-        uint8_t n = 0, sp = 0, k;
-        while (src[p] == ' ') ++p;
-        while (src[p + n] != '\0' && n < max_chars) {{
-            if (src[p + n] == ' ') sp = n;
-            ++n;
-        }}
-        if (src[p + n] != '\0' && sp > 5) n = sp;
-        for (k = 0; k < n; ++k) lb[k] = src[p + k];
-        lb[n] = '\0';
-        p = (uint8_t)(p + n);
-        retro_gb_print_text(col, row, lb);
-    }}
-#endif
 }}
 
 RETRO_SHARED uint8_t tile_flags_at(uint16_t px, uint16_t py) {{
@@ -1220,39 +1373,6 @@ static void load_end_screen(uint8_t mode, const char *title) {{
     print_centered(10, RETRO_START_TEXT);
 }}
 
-#if RETRO_HAS_RPG
-static void rpg_draw_cutscene(void) {{
-    char hdr[12];
-    const RetroRpgScenePanel *p = &RETRO_RPG_OPENING[rpg_cs_idx];
-    uint8_t cx = (uint8_t)(RETRO_SCR_W << 2);
-    /* Full-size text on a 20-column screen needs more rows. */
-    uint8_t tall = (RETRO_SCR_W < 28 && !RETRO_GB_SMALL_FONT) ? 1 : 0;
-    uint8_t mid_row = (uint8_t)(RETRO_SCR_H - (tall ? 11u : 9u));
-    retro_gb_clear_screen();
-    retro_gb_small_reset();
-    hdr[0]='S'; hdr[1]='C'; hdr[2]='E'; hdr[3]='N'; hdr[4]='E'; hdr[5]=' ';
-    hdr[6]=(char)('1'+rpg_cs_idx); hdr[7]='/'; hdr[8]=(char)('0'+RETRO_RPG_OPENING_COUNT); hdr[9]='\0';
-    retro_gb_print_text(1, 0, hdr);
-    retro_gb_print_text((uint8_t)(RETRO_SCR_W - 8u), 0, "[A]NEXT");
-    draw_hline(1, '=');
-    print_centered(tall ? 2 : 3, p->banner);
-    draw_hline(mid_row, '=');
-    draw_wrapped(1, (uint8_t)(mid_row + 1u), tall ? 5 : 4, p->line1);
-    if (p->line2[0] != '\0') draw_wrapped(1, (uint8_t)(mid_row + (tall ? 6u : 5u)), tall ? 5 : 3, p->line2);
-    retro_gb_oam_begin();
-    draw_actor_sprite((uint8_t)(cx - 4), (uint8_t)((mid_row - 3u) << 3), RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
-    retro_gb_oam_end();
-}}
-
-static void rpg_start_opening(void) {{
-    if (RETRO_RPG_OPENING_COUNT == 0) {{ load_room(RETRO_MENU_TARGET_ROOM, -1, -1); return; }}
-    rpg_cs_idx = 0;
-    screen_mode = 7;
-    rpg_draw_cutscene();
-}}
-
-#endif
-
 {topdown_step}
 {enemy_step}
 RETRO_SHARED void draw_actors(void) {{
@@ -1280,7 +1400,7 @@ RETRO_SHARED void draw_actors(void) {{
 void rpgb_print(uint8_t col, uint8_t row, const char *s) {{ retro_gb_print_text(col, row, s); }}
 void rpgb_tile(uint8_t col, uint8_t row, uint8_t tile) {{ set_bkg_tiles(col, row, 1, 1, &tile); }}
 uint8_t rpgb_tile_under(uint16_t x, uint16_t y) {{ return cur_map[row_offsets[(uint8_t)(y >> 3)] + (uint8_t)(x >> 3)]; }}
-void rpgb_clear(void) {{ retro_gb_clear_screen(); }}
+void rpgb_clear(void) {{ pic_off(); retro_gb_clear_screen(); }}
 void rpgb_oam_begin(void) {{ retro_gb_oam_begin(); }}
 /* draw_actor_sprite takes the map position a 16x16 character stands on. */
 void rpgb_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t is16, uint8_t pal) {{
@@ -1289,7 +1409,7 @@ void rpgb_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t is16, uint8_t pal) 
 }}
 void rpgb_oam_end(void) {{ retro_gb_oam_end(); }}
 void rpgb_beep(void) {{ retro_gb_sfx(0); }}
-void rpgb_redraw(void) {{ draw_viewport(); draw_hud(); }}
+void rpgb_redraw(void) {{ pic_off(); draw_viewport(); draw_hud(); }}
 int16_t rpgb_screen_y(int16_t y) {{ return (int16_t)(y - ((int16_t)cam_y << 3) + ((int16_t)pad_y << 3)); }}
 /* Dialog text fills banks 6 and 7, so a line is copied before it is drawn. */
 const char *rpgb_line(uint16_t n) {{
@@ -1313,6 +1433,7 @@ void rpgb_battery(uint8_t *cart, uint8_t *ram, uint16_t n, uint8_t store) {{
     enable_interrupts();
 }}
 void rpgb_end(uint8_t won) {{
+    pic_off();
     if (won) load_end_screen(3, "VICTORY!"); else load_end_screen(2, "GAME OVER");
 }}
 #endif
@@ -1349,6 +1470,7 @@ RETRO_SHARED void load_room(uint8_t room_id, int16_t at_x, int16_t at_y) {{
         }}
     }}
 #if RETRO_HAS_RPG
+    pic_off();
     retro_gb_oam_begin(); retro_gb_oam_end();
     rpg_room_entered(at_x, at_y);
 #endif
@@ -1514,14 +1636,6 @@ void main(void) {{
         }}
 
 #if RETRO_HAS_RPG
-        if (screen_mode == 7) {{
-            if (pressed & (J_A | J_START)) {{
-                retro_gb_sfx(0);
-                ++rpg_cs_idx;
-                if (rpg_cs_idx >= RETRO_RPG_OPENING_COUNT) load_room(RETRO_RPG_OPENING_NEXT_ROOM, -1, -1);
-                else rpg_draw_cutscene();
-            }}
-        }} else
 #endif
         if (screen_mode == 0) {{
             if (title_phase < 3) {{
@@ -1538,7 +1652,7 @@ void main(void) {{
 #if RETRO_HAS_RPG
                     player_hp = 9;
                     if (title_cursor == 1) {{ if (!rpg_resume()) retro_gb_sfx(2); }}
-                    else {{ rpg_new_game(); rpg_start_opening(); }}
+                    else {{ screen_mode = 1; rpg_begin(RETRO_MENU_TARGET_ROOM); }}
 #else
                     load_room(RETRO_MENU_TARGET_ROOM, -1, -1);
 #endif
@@ -1625,11 +1739,12 @@ pub fn build_gbdk_rom(
         }
     }
     let has_rpg = work_dir.join("rpg_data.h").is_file();
+    let pics = |bank: u8| work_dir.join(format!("rpg_pics_{bank}.c"));
     // Banked code runs at 0x8000, so the first 32 KB stay mapped.
     let slot2_banks = |cmd: &mut Command| {
         if has_rpg {
-            for bank in RPG_BANK_HOME..=RPG_BANK_TEXT_2 {
-                cmd.arg(format!("-Wl-b_CODE_{bank}=0x{bank}8000"));
+            for bank in (RPG_BANK_HOME..=63).take_while(|b| *b < RPG_BANK_PICTURES || pics(*b).is_file()) {
+                cmd.arg(format!("-Wl-b_CODE_{bank}=0x{bank:X}8000"));
             }
         }
     };
@@ -1669,6 +1784,7 @@ pub fn build_gbdk_rom(
             cmd.arg(path);
         }
     }
+    cmd.args((RPG_BANK_PICTURES..=63).map(pics).take_while(|p| has_rpg && p.is_file()));
     let status = cmd
         .status()
         .with_context(|| format!("invoking GBDK lcc ({})", toolchain.compiler_path.display()))?;

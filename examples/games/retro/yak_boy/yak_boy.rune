@@ -41,8 +41,6 @@ sprite_multiplex = true
 camera = follow_player
 hud_mode = window
 sprite_multiplex = true
-font = small
-dialog_rows = 4
 music_volume = 9
 music_duty = 50
 

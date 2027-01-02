@@ -7,7 +7,9 @@
 //! [`core_c`].
 
 use crate::apps::retro::nes_assets::NesCompiledGame;
-use crate::apps::retro::rpg::{emit_opening_table, emit_words, RpgSkill};
+use crate::apps::retro::picture;
+use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::rpg::{emit_words, RpgSkill};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -102,9 +104,9 @@ fn index<'a>(ids: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
     ids.enumerate().map(|(i, id)| (id, i)).collect()
 }
 
-/// Emit all RPG tables for [`core_c`], plus the opening cutscene table.
-pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
-    emit(out, game, None, None, false);
+/// Emit all RPG tables for [`core_c`].
+pub fn emit_tables(out: &mut String, game: &NesCompiledGame, chipset: Chipset) {
+    emit(out, game, chipset, None, None, false);
 }
 
 /// Like [`emit_tables`], but dialog text goes to `far` as NUL-terminated ASCII instead of the
@@ -116,11 +118,12 @@ pub fn emit_tables(out: &mut String, game: &NesCompiledGame) {
 pub fn emit_tables_far(
     out: &mut String,
     game: &NesCompiledGame,
+    chipset: Chipset,
     far: &mut Vec<u8>,
     page: Option<(usize, usize)>,
     banked: bool,
 ) {
-    emit(out, game, Some(far), page, banked);
+    emit(out, game, chipset, Some(far), page, banked);
 }
 
 /// Split `line` into pieces that each word-wrap into `rows` rows of `cols` characters, after a
@@ -154,7 +157,7 @@ fn pages(line: &str, cols: usize, rows: usize) -> Vec<String> {
     out
 }
 
-fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, page: Option<(usize, usize)>, banked: bool) {
+fn emit(out: &mut String, game: &NesCompiledGame, chipset: Chipset, far: Option<&mut Vec<u8>>, page: Option<(usize, usize)>, banked: bool) {
     let Some(ref rpg) = game.rpg else {
         out.push_str("#define RETRO_HAS_RPG 0\n\n");
         return;
@@ -308,29 +311,71 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
     }
     out.push_str("    { \"\", 0, { 0 } }\n};\n");
 
+    let pictures = picture::rom_list(rpg);
+    let art = |id: &str, backdrop: bool| {
+        pictures.iter().position(|(p, b)| p == id && *b == backdrop).unwrap_or(NONE_U8)
+    };
+    let _ = writeln!(
+        out,
+        "#define RPG_PIC_N {}\n#define RPG_GROUND_ROWS {}\n#define RPG_SCENE_ROWS {}",
+        pictures.len(), picture::screen(chipset, true).1, picture::screen(chipset, false).1
+    );
+
     let mut lines: Vec<String> = Vec::new();
-    let mut dialogs = String::new();
-    for d in rpg.dialogs.values() {
-        let start = lines.len();
-        for l in &d.lines {
+    let add_lines = |lines: &mut Vec<String>, said: &[String]| {
+        for l in said {
             match page {
                 Some((cols, rows)) => lines.extend(pages(&text(l), cols, rows)),
                 None => lines.push(text(l)),
             }
         }
+    };
+    let mut dialogs = String::new();
+    for d in rpg.dialogs.values() {
+        let start = lines.len();
+        add_lines(&mut lines, &d.lines);
         if d.lines.is_empty() {
             lines.push("...".to_string());
         }
         let _ = writeln!(
             dialogs,
-            "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
+            "    {{ {start}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} }}, /* {} */",
             lines.len() - start, d.heal_party as u8, d.victory as u8, d.give_gold.clamp(0, 30000), d.inn_cost.clamp(0, 30000),
             find(&party_ix, &d.recruit), find(&job_ix, &d.unlock_job), find(&item_ix, &d.give_item), find(&enc_ix, &d.start_battle),
             flag(&d.set_flag), flag(&d.requires_flag), find(&dlg_ix, &d.alt_dialog), find(&room_ix, &d.goto_room),
             find(&shop_ix, &d.open_shop), find(&disk_ix, &d.play_adventure),
-            flag(&d.until_flags.first().cloned()), flag(&d.until_flags.get(1).cloned()), d.id
+            flag(&d.until_flags.first().cloned()), flag(&d.until_flags.get(1).cloned()),
+            d.art.as_deref().map_or(NONE_U8, |id| art(id, false)), d.id
         );
     }
+    // The opening goes after them, a dialog for each panel.
+    let opening = picture::opening(rpg);
+    let panels = opening.map_or(&[][..], |c| &c.panels);
+    for p in panels {
+        let start = lines.len();
+        add_lines(&mut lines, &p.lines);
+        if lines.len() == start {
+            lines.push("...".to_string());
+        }
+        let _ = writeln!(
+            dialogs,
+            "    {{ {start}, {}, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, {} }}, /* opening */",
+            lines.len() - start, art(&p.art, false)
+        );
+    }
+    let _ = writeln!(
+        out,
+        "#define RPG_STORY_N {}\n#define RPG_STORY_FIRST {}\n#define RPG_STORY_ROOM {}\n#define RPG_STORY_MUSIC {}",
+        panels.len(), rpg.dialogs.len(),
+        opening.and_then(|c| room_ix.get(c.next_room.as_str()).copied()).unwrap_or(0),
+        opening.map_or(-1, |c| find(&music_ix, &c.music))
+    );
+    let _ = write!(out, "static const uint16_t RPG_BANNERS[{}] = {{", pictures.len() + 1);
+    for (id, _) in &pictures {
+        let _ = write!(out, " {},", lines.len());
+        lines.push(text(rpg.pictures.all[id].banner.as_deref().unwrap_or("")));
+    }
+    out.push_str(" 0 };\n");
 
     // Each disk's lines: title, note, victory, exit, code; each scene's: prompt, then a label,
     // a result, and a thought per choice.
@@ -386,12 +431,12 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
         out.push_str("};\n#define RPG_LINE(n) RPG_LINES[n]\n");
     }
     out.push_str(
-        "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; int16_t until; int16_t until2; } RpgDialogDef;\n",
+        "typedef struct { uint16_t line; uint8_t n; uint8_t heal; uint8_t win; int16_t gold; int16_t inn; int16_t recruit; int16_t job; int16_t item; int16_t enc; int16_t set; int16_t req; int16_t alt; int16_t room; int16_t shop; int16_t disk; int16_t until; int16_t until2; uint8_t art; } RpgDialogDef;\n",
     );
     let _ = writeln!(
         out,
-        "static const RpgDialogDef RPG_DIALOGS[{}] = {{\n{dialogs}    {{ 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }}\n}};",
-        rpg.dialogs.len() + 1
+        "static const RpgDialogDef RPG_DIALOGS[{}] = {{\n{dialogs}    {{ 0, 1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 255 }}\n}};",
+        rpg.dialogs.len() + panels.len() + 1
     );
 
     out.push_str("typedef struct { int16_t dialog; int16_t enc; int16_t hide; int16_t req; int16_t room; int16_t wx; int16_t wy; } RpgHookDef;\n");
@@ -413,24 +458,25 @@ fn emit(out: &mut String, game: &NesCompiledGame, far: Option<&mut Vec<u8>>, pag
     out.push_str("    { -1, -1, -1, -1, -1, -1, -1 }\n};\n");
 
     // Danger per walked frame, x100, matching the web preview's step budget.
-    out.push_str("typedef struct { int16_t enc; uint16_t step; } RpgRoomDef;\n");
+    out.push_str("typedef struct { int16_t enc; uint16_t step; uint8_t bg; } RpgRoomDef;\n");
     let _ = writeln!(out, "static const RpgRoomDef RPG_ROOMS[{}] = {{", game.rooms.len() + 1);
     for r in &game.rooms {
         let meta = rpg.room_meta.get(&r.name);
         let enc = meta.map_or(-1, |m| find(&enc_ix, &m.encounter));
         let rate = meta.map_or(0, |m| m.encounter_rate);
         let step = if enc < 0 || rate == 0 { 0 } else { (62.0 * (rate as f32 / 22.0).clamp(0.45, 1.6)) as u32 };
-        let _ = writeln!(out, "    {{ {enc}, {step} }},");
+        let _ = writeln!(out, "    {{ {enc}, {step}, {} }},",
+            meta.and_then(|m| m.battle_bg.as_deref()).map_or(NONE_U8, |id| art(id, true)));
     }
-    out.push_str("    { -1, 0 }\n};\n");
+    out.push_str("    { -1, 0, 255 }\n};\n");
     let _ = writeln!(out, "#define RPG_FLAG_BYTES {}", flags.len() / 8 + 1);
-    emit_opening_table(out, game);
 }
 
 /// Prototypes the backend needs before its room loader and actor drawing.
 pub const DECLS_C: &str = r#"
 #if RETRO_HAS_RPG
 static void rpg_new_game(void);
+static void rpg_begin(uint8_t room);
 static uint8_t rpg_continue(void);
 static uint8_t rpg_resume(void);
 static void rpg_save(void);
@@ -455,6 +501,8 @@ static uint8_t rpg_explore(uint8_t pi, uint16_t pad, uint16_t pressed);
 ///   `RPG_DRAW_ACTORS()`, `RPG_PLAYER_SY(y)` (room pixel row to screen pixel row)
 /// - `RPG_BTN_A`, `RPG_BTN_B`: button names as string literals, if the pad does not say A and B
 /// - `RPG_LINE(n)`: dialog line `n` in readable memory; only with [`emit_tables_far`]
+/// - `RPG_PICTURE(n,row)`: show entry `n` of [`picture::rom_list`] with its top at that row, until
+///   the next `RPG_CLEAR()` or room; `RPG_PICTURE_STEP()`: called every frame to animate it
 /// - `RPG_WIN()`, `RPG_LOSE()`: end screens
 /// - `RPG_STORE(at,src,n)`, `RPG_FETCH(at,dst,n)`: battery memory, on cartridges that have it
 /// - `RPG_UP`, `RPG_DOWN`, `RPG_LEFT`, `RPG_RIGHT`, `RPG_A`, `RPG_B`, `RPG_START`: pad bits

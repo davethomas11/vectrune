@@ -42,11 +42,14 @@
 #if RPG_COLS < 28
 #define RPG_NARROW 1
 #define RPG_LOG_ROWS 3
-#define RPG_GROUND_ROWS 6
 #else
 #define RPG_NARROW 0
 #define RPG_LOG_ROWS 2
-#define RPG_GROUND_ROWS 8
+#endif
+/* Pictures are drawn, animated, and taken down by the backend, always with the home bank mapped. */
+#ifndef RPG_PICTURE
+#define RPG_PICTURE(n, row)
+#define RPG_PICTURE_STEP()
 #endif
 /* What the pad calls the two action buttons. */
 #ifndef RPG_BTN_A
@@ -91,6 +94,10 @@ static int16_t rpg_go_id = 0;
 static int16_t rpg_dlg = -1, rpg_then = -1;
 static uint8_t rpg_dlg_line = 0, rpg_after = 0;
 static uint8_t rpg_box_row = 0;
+/* Panels of the opening still to show, counting the one on screen. */
+static uint8_t rpg_story = 0;
+/* On a narrow screen a guard's hint takes the place of the message about the hit. */
+static const char *rpg_tip = 0;
 static uint8_t rpg_note_kind[12], rpg_note_a[12], rpg_note_b[12];
 static uint8_t rpg_note_n = 0, rpg_note_i = 0;
 static uint16_t rpg_note_gold = 0;
@@ -401,6 +408,19 @@ RPG_FAR static void rpg_show_line(void) {
     uint8_t last = (rpg_dlg_line + 1 >= d->n) ? 1 : 0;
     rpg_box(RPG_LINE(d->line + rpg_dlg_line), (last && d->inn > 0) ? " " RPG_BTN_A ":REST " RPG_BTN_B ":NO " : " " RPG_BTN_A " ");
 }
+/* A cut scene: the picture, its title, and room for the dialog box below. */
+RPG_FAR static void rpg_show_scene(uint8_t pic) {
+    const char *t;
+    uint8_t n = 0, row = RPG_TOP + RPG_SCENE_ROWS;
+    RPG_OAM_BEGIN(); RPG_OAM_END();
+    RPG_CLEAR();
+    if (pic == RPG_NONE) return;
+    RPG_PICTURE(pic, RPG_TOP);
+    t = RPG_LINE(RPG_BANNERS[pic]);
+    while (t[n]) ++n;
+    if (n > RPG_COLS) return;
+    RPG_PRINT((uint8_t)((RPG_COLS - n) >> 1), (uint8_t)(row + ((RPG_ROWS - RPG_BOX_ROWS - row) >> 1)), t);
+}
 static void rpg_open_dialog(int16_t id) {
     const RpgDialogDef *d = &RPG_DIALOGS[id];
     /* An alternate can have its own alternate, so a character can step through a story. */
@@ -412,10 +432,25 @@ static void rpg_open_dialog(int16_t id) {
     rpg_dlg = id;
     rpg_dlg_line = 0;
     rpg_mode = RPG_DIALOG;
-    rpg_place_box();
-    RPG_DRAW_ACTORS();
+    if (d->art != RPG_NONE || rpg_story) {
+        rpg_box_row = RPG_ROWS - RPG_BOX_ROWS;
+        rpg_show_scene(d->art);
+    } else {
+        rpg_place_box();
+        RPG_DRAW_ACTORS();
+    }
     rpg_show_line();
     RPG_BEEP();
+}
+/* A new adventure: the opening, told as dialogs, or straight into `room`. */
+static void rpg_begin(uint8_t room) {
+    rpg_new_game();
+    rpg_story = RPG_STORY_N;
+    if (rpg_story) {
+        if (RPG_STORY_MUSIC >= 0) RPG_MUSIC(RPG_STORY_MUSIC);
+        rpg_open_dialog(RPG_STORY_FIRST);
+    }
+    else RPG_LOAD_ROOM(room, -1, -1);
 }
 RPG_FAR static void rpg_show_note(void) {
     uint8_t a = rpg_note_a[rpg_note_i], b = rpg_note_b[rpg_note_i];
@@ -518,6 +553,7 @@ RPG_FAR static void rpg_continue_story(void) {
 }
 static void rpg_notices(void) {
     if (rpg_note_n == 0) { rpg_continue_story(); return; }
+    if (rpg_after && RPG_DIALOGS[rpg_dlg].art != RPG_NONE) RPG_REDRAW_ROOM();
     rpg_mode = RPG_NOTICE;
     rpg_note_i = 0;
     rpg_place_box();
@@ -561,6 +597,12 @@ RPG_FAR static void rpg_adv_frame(uint16_t pressed) {
 }
 RPG_FAR static void rpg_finish_dialog(uint8_t yes) {
     const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
+    if (rpg_story) {
+        --rpg_story;
+        if (rpg_story) rpg_open_dialog((int16_t)(rpg_dlg + 1));
+        else RPG_LOAD_ROOM(RPG_STORY_ROOM, -1, -1);
+        return;
+    }
     rpg_set_flag(d->set);
     if (d->job >= 0 && !rpg.job_on[d->job]) { rpg.job_on[d->job] = 1; rpg_note(0, (uint8_t)d->job, 0); }
     if (d->recruit >= 0 && !rpg.hero[d->recruit].on) {
@@ -636,6 +678,13 @@ RPG_FAR static uint8_t rpg_look_around(uint8_t pi, uint16_t pad, uint16_t presse
         }
     }
     return 0;
+}
+
+/* What the fighters stand on: the room's backdrop, or its floor. */
+RPG_FAR static void rpg_draw_ground(uint8_t floor) {
+    uint8_t r, c, pic = RPG_ROOMS[current_room].bg;
+    if (pic != RPG_NONE) { RPG_PICTURE(pic, RPG_ROWS - 6 - RPG_GROUND_ROWS); return; }
+    for (r = RPG_ROWS - 14; r < RPG_ROWS - 6; ++r) for (c = 0; c < RPG_COLS; ++c) RPG_TILE(c, r, floor);
 }
 
 /* @bank fight */
@@ -738,7 +787,10 @@ static void rpg_draw_battle_menu(void) {
         else if (RPG_NARROW && rpg_active != RPG_NONE && rpg_sub == 1 && r == 4) { rpg_s(" YOU HAVE "); rpg_n(rpg.hero[rpg_ally[rpg_active].who].mp); rpg_s(" MP"); }
         rpg_out(RPG_NARROW ? 0 : 1, (uint8_t)(RPG_ROWS - 5 + r), w);
     }
-    if (RPG_NARROW) for (i = 0; i < rpg_ally_n; ++i) rpg_draw_ally(i);
+    if (RPG_NARROW && (rpg_active == RPG_NONE || !rpg_sub)) for (i = 0; i < 5; ++i) {
+        if (i < rpg_ally_n) rpg_draw_ally(i);
+        else { rpg_b(); rpg_out(RPG_COLS - 13, (uint8_t)(RPG_ROWS - 5 + i), 13); }
+    }
 }
 static void rpg_battle_sprites(void) {
     uint8_t i, n;
@@ -765,7 +817,7 @@ static void rpg_battle_sprites(void) {
     }
     RPG_OAM_END();
 }
-static void rpg_hint(const char *t) { rpg_wrap(1, RPG_TOP + RPG_LOG_ROWS, RPG_COLS - 2, RPG_LOG_ROWS, t); }
+static void rpg_hint(const char *t) { if (RPG_NARROW) rpg_tip = *t ? t : 0; else rpg_wrap(1, RPG_TOP + RPG_LOG_ROWS, RPG_COLS - 2, RPG_LOG_ROWS, t); }
 static void rpg_break_guard(uint8_t i) {
     rpg_foe[i].guarded = 0;
     rpg_foe[i].atb = -4000;
@@ -776,7 +828,7 @@ static void rpg_break_guard(uint8_t i) {
     rpg_log();
 }
 RPG_FAR static void rpg_start_battle(int16_t id) {
-    uint8_t i, c, r, ground = RPG_TILE_UNDER(entities[rpg_player].x + 4, entities[rpg_player].y + 4);
+    uint8_t i, c;
     rpg_enc = &RPG_ENCS[id];
     rpg_enc_dialog = rpg_enc->dialog;
     rpg_foe_n = rpg_enc->n;
@@ -810,7 +862,6 @@ RPG_FAR static void rpg_start_battle(int16_t id) {
     rpg_wait = 40;
     RPG_OAM_BEGIN(); RPG_OAM_END();
     RPG_CLEAR();
-    for (r = RPG_ROWS - 6 - RPG_GROUND_ROWS; r < RPG_ROWS - 6; ++r) for (c = 0; c < RPG_COLS; ++c) RPG_TILE(c, r, ground);
     rpg_rule(RPG_ROWS - 6);
     rpg_b();
     if (rpg_foe_n == 1) { rpg_s(RPG_FOES[rpg_foe[0].def].name); rpg_s(" BLOCKS THE WAY!"); }
@@ -988,6 +1039,12 @@ static void rpg_do_action(uint8_t target) {
         if (s->kind == 6) { rpg_s(" FOR "); rpg_n((int16_t)rpg_note_gold); rpg_ch('G'); }
         else if (dmg > 0) { rpg_s(" FOR "); rpg_n(dmg); }
         rpg_ch('!');
+    }
+    if (rpg_tip) {
+        rpg_b();
+        rpg_n(dmg); rpg_s(" DAMAGE! "); rpg_s(rpg_tip);
+        rpg_tip = 0;
+        rpg_wait = 80;
     }
     rpg_log();
     rpg_draw_ally(me);
@@ -1391,7 +1448,11 @@ static void rpg_run(void) {
     while (rpg_go) {
         go = rpg_go;
         rpg_go = 0;
-        if (go == RPG_GO_FIGHT) { RPG_BANK_FIGHT(); rpg_start_battle(rpg_go_id); RPG_BANK_HOME(); }
+        if (go == RPG_GO_FIGHT) {
+            uint8_t floor = RPG_TILE_UNDER(entities[rpg_player].x + 4, entities[rpg_player].y + 4);
+            RPG_BANK_FIGHT(); rpg_start_battle(rpg_go_id); RPG_BANK_HOME();
+            rpg_draw_ground(floor);
+        }
         else if (go == RPG_GO_SCREEN) { RPG_BANK_MENUS(); rpg_open_screen((uint8_t)rpg_go_id); RPG_BANK_HOME(); }
         else if (go == RPG_GO_OVER) rpg_battle_over((uint8_t)rpg_go_id);
         else if (go == RPG_GO_DISK) rpg_adv_start((uint8_t)rpg_go_id, 1);
@@ -1405,6 +1466,7 @@ static uint8_t rpg_frame(uint16_t pressed) {
     if (pressed) rpg_rng ^= (uint16_t)(pressed << 3);
     if (rpg_rng == 0) rpg_rng = 0xACE1;
     if (rpg_mode == RPG_EXPLORE) return 0;
+    RPG_PICTURE_STEP();
     if (rpg_mode == RPG_DIALOG) {
         const RpgDialogDef *d = &RPG_DIALOGS[rpg_dlg];
         uint8_t last = (rpg_dlg_line + 1 >= d->n) ? 1 : 0;

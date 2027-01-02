@@ -7,6 +7,7 @@
 
 use crate::apps::retro::chipset::Chipset;
 use crate::apps::retro::nes_assets::NES_MASTER_PALETTE;
+use crate::apps::retro::rpg::{RetroRpgData, RpgCutscene};
 use crate::rune_ast::{RuneDocument, Value};
 use anyhow::{bail, ensure, Context, Result};
 use std::collections::{BTreeMap, HashMap};
@@ -834,6 +835,26 @@ fn flipped(t: &[u8; 64], fx: bool, fy: bool) -> [u8; 64] {
 }
 
 impl Fitted {
+    /// Sixteen words a palette for the 16-bit consoles, where color 0 of each is see-through.
+    pub fn palette_words(&self, slots: usize, color: impl Fn(u32) -> u16) -> Vec<u16> {
+        let mut out = vec![0; slots * 16];
+        for (slot, palette) in self.palettes.iter().enumerate() {
+            for (i, &c) in palette.iter().enumerate() {
+                out[slot * 16 + i + 1] = color(c);
+            }
+        }
+        out
+    }
+
+    /// The tile map in a console's own words, and the cells that move: place, tick, and tock
+    /// three by three, with 0xFFFF at the end.
+    pub fn map_words(&self, word: impl Fn(&Cell) -> u16) -> (Vec<u16>, Vec<u16>) {
+        let map = self.cells.iter().map(&word).collect();
+        let mut moves: Vec<u16> = self.tock.iter().flat_map(|(at, c)| [*at as u16, word(&self.cells[*at]), word(c)]).collect();
+        moves.push(0xFFFF);
+        (map, moves)
+    }
+
     /// Replace the tiles that are missed least until no more than `max` are left.
     fn merge_tiles(&mut self, max: usize) {
         let n = self.tiles.len();
@@ -928,6 +949,35 @@ impl Fitted {
     }
 }
 
+/// A picture tile as the SNES and the PC Engine store it, with color 0 left see-through.
+pub fn planar_4bpp(tile: &[u8; 64]) -> [u8; 32] {
+    let mut out = [0; 32];
+    for (i, &c) in tile.iter().enumerate() {
+        let (row, bit) = (i / 8, 7 - i % 8);
+        for plane in 0..4 {
+            out[row * 2 + plane % 2 + plane / 2 * 16] |= ((c + 1) >> plane & 1) << bit;
+        }
+    }
+    out
+}
+
+/// A picture tile as eight words of four bits a pixel, with the left pixel in the high bits.
+pub fn packed_4bpp(tile: &[u8; 64]) -> [u32; 8] {
+    std::array::from_fn(|row| tile[row * 8..row * 8 + 8].iter().fold(0, |word, &c| word << 4 | (c as u32 + 1)))
+}
+
+/// Words as the inside of a C array.
+pub fn c_words(words: impl IntoIterator<Item = u32>) -> String {
+    let mut out = String::new();
+    for (i, w) in words.into_iter().enumerate() {
+        if i % 16 == 0 {
+            out.push('\n');
+        }
+        out.push_str(&format!("0x{w:X},"));
+    }
+    out
+}
+
 /// Pictures that rooms name as their `battle_bg`.
 pub fn backdrop_ids(doc: &RuneDocument) -> std::collections::BTreeSet<String> {
     doc.sections.iter().filter_map(|s| s.kv.get("battle_bg")).map(words).collect()
@@ -938,12 +988,51 @@ pub fn backdrop_ids(doc: &RuneDocument) -> std::collections::BTreeSet<String> {
 pub fn screen(chipset: Chipset, backdrop: bool) -> (usize, usize) {
     match chipset {
         Chipset::Gb | Chipset::Gbc | Chipset::Gg => (20, if backdrop { 8 } else { 10 }),
-        Chipset::Nes => (32, if backdrop { 18 } else { 15 }),
-        Chipset::Sms => (32, if backdrop { 15 } else { 13 }),
-        Chipset::Genesis => (40, if backdrop { 18 } else { 17 }),
+        Chipset::Nes => (32, 16),
+        Chipset::Sms => (32, if backdrop { 14 } else { 13 }),
+        Chipset::Genesis => (40, 17),
         Chipset::Gba => (30, if backdrop { 10 } else { 11 }),
-        _ => (32, if backdrop { 18 } else { 17 }),
+        _ => (32, 17),
     }
+}
+
+/// `@Cutscene/opening`, or the first declared `@Cutscene`.
+pub fn opening(rpg: &RetroRpgData) -> Option<&RpgCutscene> {
+    rpg.cutscenes.get("opening").or_else(|| rpg.cutscenes.values().next())
+}
+
+/// The pictures a ROM needs, by number: battle backdrops (true), then cut scenes.
+pub fn rom_list(rpg: &RetroRpgData) -> Vec<(String, bool)> {
+    let mut list: Vec<(String, bool)> = Vec::new();
+    let backdrops = rpg.room_meta.values().filter_map(|m| m.battle_bg.as_deref()).map(|id| (id, true));
+    let panels = opening(rpg).into_iter().flat_map(|c| &c.panels).map(|p| p.art.as_str());
+    let scenes = panels.chain(rpg.dialogs.values().filter_map(|d| d.art.as_deref())).map(|id| (id, false));
+    for (id, backdrop) in backdrops.chain(scenes) {
+        if rpg.pictures.all.contains_key(id) && !list.iter().any(|(p, b)| p == id && *b == backdrop) {
+            list.push((id.to_string(), backdrop));
+        }
+    }
+    list
+}
+
+/// [`rom_list`] as the console shows it.
+pub fn rom_pictures(rpg: &RetroRpgData, chipset: Chipset) -> Vec<Fitted> {
+    let list = rom_list(rpg);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::Mutex::new(vec![None; list.len()]);
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()).min(8) {
+            s.spawn(|| loop {
+                let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((id, backdrop)) = list.get(n) else { break };
+                let (cols, rows) = screen(chipset, *backdrop);
+                let keep = if *backdrop { Keep::Ground } else { Keep::Middle };
+                let fitted = make(&rpg.pictures, id, chipset, cols, rows, keep);
+                done.lock().unwrap()[n] = fitted;
+            });
+        }
+    });
+    done.into_inner().unwrap().into_iter().flatten().collect()
 }
 
 /// Paint a picture and fit it to a console, `cols` by `rows` tiles.

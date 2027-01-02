@@ -2,6 +2,7 @@
 //! tile encoder, BRR square-wave sample generator, and PVSnesLib C codegen.
 
 use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::picture;
 use crate::apps::retro::nes_assets::{
     compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER,
     BEHAV_TOPDOWN_PLAYER, COLL_HAZARD, COLL_SOLID,
@@ -117,6 +118,55 @@ fn write_u8_array(out: &mut String, bytes: &[u8]) {
         let _ = write!(out, "0x{b:02X},");
     }
     out.push('\n');
+}
+
+/// Write the pictures, a 32 KB bank to a file, and their table. Returns how many banks they take.
+fn emit_pictures(hdr: &mut String, ir: &NesCompiledGame, dir: &Path) -> Result<usize> {
+    // A kept C folder may hold files from a longer build.
+    for bank in 0..32 {
+        let _ = fs::remove_file(dir.join(format!("rpg_pics_{bank}.c")));
+    }
+    let pictures = ir.rpg.as_ref().map(|r| picture::rom_pictures(r, Chipset::Snes)).unwrap_or_default();
+    if pictures.is_empty() {
+        return Ok(0);
+    }
+    let mut table = String::new();
+    let mut files = vec![(0, String::from("#include <snes.h>\n"))];
+    for (n, p) in pictures.iter().enumerate() {
+        let (map, moves) = p.map_words(|c| {
+            (c.flip_y as u16) << 15 | (c.flip_x as u16) << 14 | (c.palette as u16 + 1) << 10 | (128 + c.tile)
+        });
+        let size = 192 + p.tiles.len() * 32 + map.len() * 2 + moves.len() * 2;
+        if files.last().is_some_and(|(used, _)| used + size > 0x7F00) {
+            files.push((0, String::from("#include <snes.h>\n")));
+        }
+        let (used, file) = files.last_mut().expect("a picture file");
+        *used += size;
+        for (kind, name, len, words) in [
+            ("u16", "PAL", 96, picture::c_words(p.palette_words(6, rgb_to_snes_color).into_iter().map(u32::from))),
+            ("u8", "TILES", p.tiles.len() * 32, picture::c_words(p.tiles.iter().flat_map(picture::planar_4bpp).map(u32::from))),
+            ("u16", "MAP", map.len(), picture::c_words(map.iter().map(|&w| w as u32))),
+            ("u16", "MOVES", moves.len(), picture::c_words(moves.iter().map(|&w| w as u32))),
+        ] {
+            let _ = writeln!(file, "const {kind} RPG_PIC_{n}_{name}[{len}] = {{{words} }};");
+            let _ = writeln!(hdr, "extern const {kind} RPG_PIC_{n}_{name}[{len}];");
+        }
+        let _ = writeln!(
+            table,
+            "    {{ RPG_PIC_{n}_PAL, RPG_PIC_{n}_TILES, RPG_PIC_{n}_MAP, RPG_PIC_{n}_MOVES, {}, {} }},",
+            p.tiles.len() * 32, map.len()
+        );
+    }
+    for (bank, (_, file)) in files.iter().enumerate() {
+        fs::write(dir.join(format!("rpg_pics_{bank}.c")), file).context("writing SNES pictures")?;
+    }
+    let _ = writeln!(
+        hdr,
+        "typedef struct {{ const u16 *pal; const u8 *tiles; const u16 *map; const u16 *moves; u16 tile_bytes; u16 cells; }} RpgPicDef;\n\
+         static const RpgPicDef RPG_PICS[{}] = {{\n{table}}};",
+        pictures.len()
+    );
+    Ok(files.len())
 }
 
 /// Emit a complete PVSnesLib C project (`retro_hal_snes.c`, `game_data.h`, `main.c`, `Makefile`).
@@ -371,10 +421,11 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
 
     let _ = writeln!(hdr, "#define RETRO_START_IS_MENU {}", if ir.start_is_menu { 1 } else { 0 });
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE \"{title}\"");
+    let _ = writeln!(hdr, "#define RETRO_MENU_TARGET_ROOM {}", ir.menus.first().map_or(0, |m| m.target_room));
     let _ = writeln!(hdr, "#define RETRO_MENU_SUBTITLE \"{subtitle}\"");
     // A LoROM bank holds 32 KB, so dialog text gets a file, and with it a bank, of its own.
     let mut text = Vec::new();
-    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, &mut text, None, false);
+    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Snes, &mut text, None, false);
     if !text.is_empty() {
         ensure!(text.len() <= 0x7F00, "SNES dialog text needs {} bytes, and 32512 fit", text.len());
         let _ = writeln!(hdr, "extern const u8 RPG_TEXT[{}];\n#define RPG_LINE(n) ((const char *)&RPG_TEXT[RPG_LINE_AT[n]])", text.len());
@@ -383,6 +434,7 @@ pub fn emit_snes_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
         text_c.push_str("};\n");
         fs::write(dir.join("rpg_text.c"), text_c).context("writing SNES rpg_text.c")?;
     }
+    let picture_banks = emit_pictures(&mut hdr, &ir, dir)?;
     let max_tiles = ir.rooms.iter().map(|r| r.full_w as usize * r.full_h as usize).max().unwrap_or(0).max(360);
     let _ = writeln!(hdr, "#define RETRO_ROOM_TILES_MAX {max_tiles}");
     hdr.push_str("#endif /* VECTRUNE_SNES_GAME_DATA_H */\n");
@@ -412,8 +464,7 @@ static u8 room_h = 18;
 static u8 current_room = 0;
 static u8 room_off_x = 0;
 static u8 room_off_y = 0;
-static u8 game_mode = RETRO_START_IS_MENU ? 0 : 2; /* 0=title, 1=cutscene, 2=room */
-static u8 cutscene_idx = 0;
+static u8 game_mode = RETRO_START_IS_MENU ? 0 : 2; /* 0=title, 2=room */
 static u8 player_hp = 58;
 static s16 spawn_x = 16, spawn_y = 16;
 static u8 invuln = 0;
@@ -472,6 +523,46 @@ static void draw_sprite_entry(s16 sx, s16 sy, u8 tile, u8 pal, u8 is16) {{
     }}
 }}
 
+#if RPG_PIC_N
+/* Pictures use palettes 1 to 6 and the tiles after the font. `clear_screen` takes them down. */
+static u8 pic_on = 255, pic_beat = 0, pic_wait = 0;
+static u16 pic_at = 0;
+static void pic_show(u8 n, u8 row) {{
+    const u16 *map = RPG_PICS[n].map;
+    u16 i, cells = RPG_PICS[n].cells;
+    WaitForVBlank();
+    setScreenOff();
+    dmaCopyVram((u8 *)RPG_PICS[n].tiles, 0x2800, RPG_PICS[n].tile_bytes);
+    dmaCopyCGram((u8 *)RPG_PICS[n].pal, 16, 192);
+    pic_at = (u16)row << 5;
+    for (i = 0; i < cells; ++i) retro_snes_bg_map[pic_at + i] = map[i];
+    dmaCopyVram((u8 *)retro_snes_bg_map, 0x0000, 2048);
+    retro_snes_bg_dirty = 1;
+    pic_on = n; pic_beat = 0; pic_wait = 30;
+    setScreenOn();
+}}
+static void pic_step(void) {{
+    const u16 *m;
+    if (pic_on == 255) return;
+    --pic_wait;
+    if (pic_wait) return;
+    pic_wait = 30;
+    pic_beat ^= 1;
+    m = RPG_PICS[pic_on].moves;
+    while (*m != 0xFFFF) {{
+        retro_snes_bg_map[pic_at + m[0]] = m[1 + pic_beat];
+        m += 3;
+    }}
+    retro_snes_bg_dirty = 1;
+}}
+#endif
+static void clear_screen(void) {{
+#if RPG_PIC_N
+    pic_on = 255;
+#endif
+    retro_snes_clear_screen();
+}}
+
 static void draw_hud(void) {{
 #if RETRO_HAS_RPG
     rpg_hud(1);
@@ -493,7 +584,7 @@ static void draw_title_cursor(void) {{
 #endif
 static void draw_title_screen(void) {{
     const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
-    retro_snes_clear_screen();
+    clear_screen();
     retro_snes_print(2, 3, "============================");
     retro_snes_print(11, 6, RETRO_MENU_TITLE);
     retro_snes_print(6, 13, RETRO_MENU_SUBTITLE);
@@ -519,52 +610,6 @@ static void draw_title_screen(void) {{
     }}
 }}
 
-static void draw_wrapped(u16 col, u16 row, u16 width, const char *txt) {{
-    char line[32];
-    u16 i;
-    if (!txt) return;
-    while (*txt && row < 26) {{
-        while (*txt == ' ') txt++;
-        if (!*txt) break;
-        i = 0;
-        while (txt[i] && i < width && i < 30) {{
-            line[i] = txt[i];
-            i++;
-        }}
-        if (txt[i] && txt[i] != ' ') {{
-            u16 sp = i;
-            while (sp > 0 && line[sp - 1] != ' ') sp--;
-            if (sp > 0) i = sp;
-        }}
-        line[i] = '\0';
-        retro_snes_print(col, row, line);
-        txt += i;
-        row++;
-    }}
-}}
-
-static void draw_cutscene_frame(void) {{
-#if RETRO_RPG_OPENING_COUNT > 0
-    const RetroRpgScenePanel *f = &RETRO_RPG_OPENING[cutscene_idx];
-    const RetroActorDef *pdef = &RETRO_ACTOR_DEFS[0];
-    retro_snes_clear_screen();
-    retro_snes_print(2, 2, "SCENE");
-    retro_snes_print_u16(8, 2, (u16)(cutscene_idx + 1), 1);
-    retro_snes_print(9, 2, "/");
-    retro_snes_print_u16(10, 2, RETRO_RPG_OPENING_COUNT, 1);
-    retro_snes_print(21, 2, "[A] NEXT");
-    retro_snes_print(2, 3, "============================");
-    retro_snes_print(6, 6, f->banner);
-    retro_snes_print(2, 13, "============================");
-    draw_wrapped(2, 15, 28, f->line1);
-    draw_wrapped(2, 20, 28, f->line2);
-
-    retro_snes_oam_begin();
-    draw_sprite_entry(120, 72, pdef->sprite_tile, 0, pdef->is_16x16);
-    retro_snes_oam_end();
-#endif
-}}
-
 {platformer_step}
 {topdown_step}
 static u8 player_start_hp(void) {{
@@ -579,7 +624,7 @@ static u8 player_start_hp(void) {{
 {end_screen_defines}
 static void load_end_screen(u8 mode) {{
     game_mode = (u8)(mode + 1); /* 3 = game over, 4 = victory */
-    retro_snes_clear_screen();
+    clear_screen();
     retro_snes_oam_begin(); retro_snes_oam_end();
     if (mode == 3) {{
         retro_snes_print((32 - RETRO_VICTORY_TITLE_LEN) / 2, 8, RETRO_VICTORY_TITLE);
@@ -675,7 +720,7 @@ static void load_room(u8 idx, s16 ov_x, s16 ov_y) {{
             center_camera(spawn_x, spawn_y, 1);
         }}
     }}
-    retro_snes_clear_screen();
+    clear_screen();
 #if RETRO_HAS_RPG
     rpg_room_entered(ov_x, ov_y);
 #endif
@@ -723,7 +768,11 @@ static void draw_actors(void) {{
 #define RPG_PRINT(c, r, s) retro_snes_print(c, r, s)
 #define RPG_TILE(c, r, t) retro_snes_set_tile(c, r, t)
 #define RPG_TILE_UNDER(x, y) room_tiles[(u16)((y) >> 3) * (u16)room_w + (u16)((x) >> 3)]
-#define RPG_CLEAR() retro_snes_clear_screen()
+#define RPG_CLEAR() clear_screen()
+#if RPG_PIC_N
+#define RPG_PICTURE(n, row) pic_show(n, row)
+#define RPG_PICTURE_STEP() pic_step()
+#endif
 #define RPG_OAM_BEGIN() retro_snes_oam_begin()
 #define RPG_SPRITE(x, y, t, big, pal) draw_sprite_entry(x, y, t, 0, big)
 #define RPG_OAM_END() retro_snes_oam_end()
@@ -732,7 +781,7 @@ static void draw_actors(void) {{
 #define RPG_FETCH(at, dst, n) consoleLoadSramWithOffset(dst, n, at)
 #define RPG_MUSIC(m) select_music(m)
 #define RPG_LOAD_ROOM(r, x, y) load_room(r, x, y)
-#define RPG_REDRAW_ROOM() do {{ retro_snes_clear_screen(); draw_hud(); draw_room(); }} while (0)
+#define RPG_REDRAW_ROOM() do {{ clear_screen(); draw_hud(); draw_room(); }} while (0)
 #define RPG_DRAW_ACTORS() draw_actors()
 #define RPG_PLAYER_SY(y) ((s16)((y) + (((s16)room_off_y - (s16)cam_y) << 3)))
 #define RPG_WIN() load_end_screen(3)
@@ -836,17 +885,12 @@ int main(void) {{
 #endif
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
                 retro_snes_beep();
-#if RETRO_RPG_OPENING_COUNT > 0
-                rpg_new_game();
-                game_mode = 1;
-                cutscene_idx = 0;
-                draw_cutscene_frame();
-#else
                 score = 0;
                 player_hp = player_start_hp();
 #if RETRO_HAS_RPG
-                rpg_new_game();
-#endif
+                game_mode = 2;
+                rpg_begin(RETRO_MENU_TARGET_ROOM);
+#else
                 load_room(0, -1, -1);
 #endif
             }}
@@ -897,9 +941,15 @@ int main(void) {{
     fs::write(&main_path, main_c).context("writing SNES main.c")?;
     // LoROM with 2 KB of battery RAM, for RPG saves.
     let cart = if ir.rpg.is_some() { "CARTRIDGETYPE := 02\nSRAMSIZE := 01\n" } else { "" };
+    // 256 KB, or the next size up when the pictures need it.
+    let size = match picture_banks {
+        0..=3 => "",
+        4..=11 => "ROMSIZE := 09\nROMBANKS := 16\n",
+        _ => "ROMSIZE := 0A\nROMBANKS := 32\n",
+    };
     fs::write(
         dir.join("Makefile"),
-        format!("{cart}ifeq ($(strip $(PVSNESLIB_HOME)),)\n$(error Please set PVSNESLIB_HOME)\nendif\n\
+        format!("{cart}{size}ifeq ($(strip $(PVSNESLIB_HOME)),)\n$(error Please set PVSNESLIB_HOME)\nendif\n\
          ROMNAME := retro_game\n\
          CFILES := main.c\n\
          include $(PVSNESLIB_HOME)/devkitsnes/snes_rules\n\

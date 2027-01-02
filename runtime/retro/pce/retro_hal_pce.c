@@ -190,12 +190,14 @@ static inline void pce_vram_write16(uint16_t w) {
 
 /* Data past the 48 KB that stay mapped: the build appends it to the HuCard from bank 6 on. */
 #define PCE_FAR_BANK 6u
+/* Where far offsets count from; pictures move it, and put it back. */
+static uint8_t pce_far_base = PCE_FAR_BANK;
 
 /* Copy far data to RAM through the windows at 0x4000-0x7FFF. It runs from RAM, because code
  * and constants of any size may sit in that window. Interrupts are always off. */
 __attribute__((noinline, section(".data.pce_far"))) static void pce_far_copy(uint8_t *dst, uint16_t off, uint8_t n) {
     const volatile uint8_t *src = (const volatile uint8_t *)(0x4000u + (off & 0x1FFFu));
-    uint8_t bank = (uint8_t)(PCE_FAR_BANK + (uint8_t)(off >> 13));
+    uint8_t bank = (uint8_t)(pce_far_base + (uint8_t)(off >> 13));
     uint8_t i;
     __asm__ volatile("lda %0\n\ttam #4\n\tinc\n\ttam #8" : : "r"(bank) : "a", "p");
     for (i = 0; i != n; ++i) ((volatile uint8_t *)dst)[i] = src[i];

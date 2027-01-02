@@ -1,8 +1,10 @@
 //! Sega Genesis / Mega Drive (SGDK / `m68k-elf-gcc`) 4bpp tile encoder,
 //! 9-bit BGR palette quantizer, and C project emitter.
 
+use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::picture;
 use crate::apps::retro::nes_assets::{
-    compile_nes_game, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
+    compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
     COLL_SOLID,
 };
 use crate::apps::retro::toolchain::DetectedToolchain;
@@ -88,6 +90,35 @@ fn c_escape(s: &str) -> String {
         }
     }
     out
+}
+
+/// Pictures for plane B: two palettes of their own, and tiles from `base` on.
+fn emit_pictures(hdr: &mut String, ir: &NesCompiledGame, base: usize) {
+    let pictures = ir.rpg.as_ref().map(|r| picture::rom_pictures(r, Chipset::Genesis)).unwrap_or_default();
+    if pictures.is_empty() {
+        return;
+    }
+    let mut table = String::new();
+    for (n, p) in pictures.iter().enumerate() {
+        let (map, moves) = p.map_words(|c| {
+            (c.palette as u16 + 2) << 13 | (c.flip_y as u16) << 12 | (c.flip_x as u16) << 11 | (base as u16 + c.tile)
+        });
+        for (kind, name, words) in [
+            ("u16", "PAL", picture::c_words(p.palette_words(2, rgb_to_genesis_color).into_iter().map(u32::from))),
+            ("u32", "TILES", picture::c_words(p.tiles.iter().flat_map(picture::packed_4bpp))),
+            ("u16", "MAP", picture::c_words(map.into_iter().map(u32::from))),
+            ("u16", "MOVES", picture::c_words(moves.into_iter().map(u32::from))),
+        ] {
+            let _ = writeln!(hdr, "static const {kind} RPG_PIC_{n}_{name}[] = {{{words} }};");
+        }
+        let _ = writeln!(table, "    {{ RPG_PIC_{n}_PAL, RPG_PIC_{n}_TILES, RPG_PIC_{n}_MAP, RPG_PIC_{n}_MOVES, {}, {} }},", p.tiles.len(), p.rows);
+    }
+    let _ = writeln!(
+        hdr,
+        "typedef struct {{ const u16 *pal; const u32 *tiles; const u16 *map; const u16 *moves; u16 tile_n; u16 rows; }} RpgPicDef;\n\
+         static const RpgPicDef RPG_PICS[{}] = {{\n{table}}};\n#define RPG_PIC_TILE_BASE {base}",
+        pictures.len()
+    );
 }
 
 /// Emit a complete SGDK C project (`retro_hal_genesis.c`, `game_data.h`, `main.c`, `Makefile`).
@@ -291,7 +322,8 @@ pub fn emit_genesis_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf>
     let _ = writeln!(hdr, "#define RETRO_MENU_TARGET_ROOM {menu_target}");
     let _ = writeln!(hdr, "#define RETRO_MENU_TITLE_MUSIC {title_music}\n");
 
-    crate::apps::retro::rpg_core::emit_tables(&mut hdr, &ir);
+    crate::apps::retro::rpg_core::emit_tables(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Genesis);
+    emit_pictures(&mut hdr, &ir, 16 + bg_tile_count + spr_tile_count);
     hdr.push_str("#endif /* VECTRUNE_GENESIS_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing Genesis game_data.h")?;
 
@@ -313,8 +345,7 @@ typedef struct {{ u8 active; u8 def; s16 x; s16 y; s16 base_y; s8 vx; s8 vy; u8 
 static Entity entities[MAX_ENTITIES];
 static u8 entity_count = 0;
 static u8 current_room = 0;
-static u8 screen_mode = 0; /* 0=title, 1=play, 2=gameover, 3=victory, 7=cutscene */
-static u8 rpg_cut_scene = 0;
+static u8 screen_mode = 0; /* 0=title, 1=play, 2=gameover, 3=victory */
 static u8 player_hp = 58;
 static s16 spawn_x = 16, spawn_y = 16;
 static u8 invuln = 0;
@@ -442,6 +473,32 @@ static void center_camera(s16 px, s16 py) {{
     }} else cam_y = 0;
 }}
 
+#if RPG_PIC_N
+/* Pictures use palettes 2 and 3 and the tiles after the sprites. `clear_screen` takes them down. */
+static u16 pic_on = 255, pic_row = 0, pic_beat = 0, pic_wait = 0;
+static void pic_show(u16 n, u16 row) {{
+    const RpgPicDef *p = &RPG_PICS[n];
+    u16 r;
+    VDP_loadTileData(p->tiles, RPG_PIC_TILE_BASE, p->tile_n, DMA);
+    PAL_setColors(32, p->pal, 32, CPU);
+    for (r = 0; r < p->rows; ++r) VDP_setTileMapDataRect(BG_B, p->map + r * 40, 0, row + r, 40, 1, 40, CPU);
+    pic_on = n; pic_row = row; pic_beat = 0; pic_wait = 30;
+}}
+static void pic_step(void) {{
+    const u16 *m;
+    if (pic_on == 255 || --pic_wait) return;
+    pic_wait = 30;
+    pic_beat ^= 1;
+    for (m = RPG_PICS[pic_on].moves; *m != 0xFFFF; m += 3) VDP_setTileMapXY(BG_B, m[1 + pic_beat], m[0] % 40, pic_row + m[0] / 40);
+}}
+#endif
+static void clear_screen(void) {{
+#if RPG_PIC_N
+    pic_on = 255;
+#endif
+    retro_gen_clear_screen();
+}}
+
 static void draw_hud(void) {{
 #if RETRO_HAS_RPG
     rpg_hud(0);
@@ -474,7 +531,7 @@ static void retro_gen_fetch(u16 at, u8 *dst, u16 n) {{
 #endif
 static void draw_title(void) {{
     screen_mode = 0;
-    retro_gen_clear_screen();
+    clear_screen();
     retro_gen_print(4, 3, "================================");
     retro_gen_print(16, 6, RETRO_MENU_TITLE);
     retro_gen_print(11, 13, RETRO_MENU_SUBTITLE);
@@ -494,45 +551,10 @@ static void draw_title(void) {{
     select_music(RETRO_MENU_TITLE_MUSIC);
 }}
 
-/* Word-wrap `txt` into rows of up to `width` characters. */
-static void draw_wrapped(u16 col, u16 row, u16 width, const char *txt) {{
-    char line[40];
-    u16 i;
-    while (*txt && row < 27) {{
-        while (*txt == ' ') txt++;
-        for (i = 0; txt[i] && i < width; ++i) line[i] = txt[i];
-        if (txt[i] && txt[i] != ' ') {{
-            u16 sp = i;
-            while (sp > 0 && line[sp - 1] != ' ') sp--;
-            if (sp > 0) i = sp;
-        }}
-        line[i] = 0;
-        retro_gen_print(col, row, line);
-        txt += i;
-        row++;
-    }}
-}}
-
-static void draw_cutscene(void) {{
-#if RETRO_HAS_RPG && RETRO_RPG_OPENING_COUNT > 0
-    const RetroRpgScenePanel *f = &RETRO_RPG_OPENING[rpg_cut_scene];
-    screen_mode = 7;
-    retro_gen_clear_screen();
-    retro_gen_print(31, 1, "[A] NEXT");
-    retro_gen_print(2, 2, "====================================");
-    retro_gen_print(10, 5, f->banner);
-    retro_gen_oam_begin();
-    draw_actor_sprite(152, 72, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
-    retro_gen_oam_end();
-    draw_wrapped(2, 15, 36, f->line1);
-    draw_wrapped(2, 20, 36, f->line2);
-#endif
-}}
-
 {end_screen_defines}
 static void load_end_screen(u8 mode) {{
     screen_mode = mode;
-    retro_gen_clear_screen();
+    clear_screen();
     retro_gen_oam_begin(); retro_gen_oam_end();
     if (mode == 3) {{
         retro_gen_print((40 - RETRO_VICTORY_TITLE_LEN) / 2, 10, RETRO_VICTORY_TITLE);
@@ -587,7 +609,7 @@ static void load_room_at(u8 rid, s16 px, s16 py) {{
         spawn_x = entities[0].x; spawn_y = entities[0].y;
         center_camera(entities[0].x, entities[0].y);
     }} else center_camera(0, 0);
-    retro_gen_clear_screen();
+    clear_screen();
 #if RETRO_HAS_RPG
     rpg_room_entered(px, py);
 #endif
@@ -637,7 +659,11 @@ static void rpg_print(u16 col, u16 row, const char *txt) {{
 #define RPG_PRINT(c, r, s) rpg_print(c, r, s)
 #define RPG_TILE(c, r, t) VDP_setTileMapXY(BG_B, (t) ? TILE_ATTR_FULL(PAL0, 0, 0, 0, RETRO_GEN_BG_TILE_BASE + (t)) : 0, c, r)
 #define RPG_TILE_UNDER(x, y) tile_at(x, y)
-#define RPG_CLEAR() retro_gen_clear_screen()
+#define RPG_CLEAR() clear_screen()
+#if RPG_PIC_N
+#define RPG_PICTURE(n, row) pic_show(n, row)
+#define RPG_PICTURE_STEP() pic_step()
+#endif
 #define RPG_OAM_BEGIN() retro_gen_oam_begin()
 /* draw_actor_sprite takes the map position a 16x16 character stands on. */
 #define RPG_SPRITE(x, y, t, big, pal) draw_actor_sprite((s16)((x) + ((big) ? 4 : 0)), (s16)((y) + ((big) ? 8 : 0)), t, 0, big)
@@ -645,7 +671,7 @@ static void rpg_print(u16 col, u16 row, const char *txt) {{
 #define RPG_BEEP() retro_gen_beep()
 #define RPG_MUSIC(m) select_music(m)
 #define RPG_LOAD_ROOM(r, x, y) load_room_at(r, x, y)
-#define RPG_REDRAW_ROOM() do {{ retro_gen_clear_screen(); draw_hud(); render_viewport(); }} while (0)
+#define RPG_REDRAW_ROOM() do {{ clear_screen(); draw_hud(); render_viewport(); }} while (0)
 #define RPG_DRAW_ACTORS() render_sprites()
 #define RPG_PLAYER_SY(y) ((s16)((y) - ((s16)cam_y << 3) + ((s16)pad_y << 3)))
 #define RPG_WIN() load_end_screen(3)
@@ -731,24 +757,13 @@ int main(bool hard) {{
             if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
                 retro_gen_beep();
 #if RETRO_HAS_RPG
-                rpg_new_game();
-#endif
-#if RETRO_HAS_RPG && RETRO_RPG_OPENING_COUNT > 0
-                rpg_cut_scene = 0;
-                draw_cutscene();
+                score = 0;
+                screen_mode = 1;
+                rpg_begin(RETRO_MENU_TARGET_ROOM);
 #else
                 score = 0;
                 load_room(RETRO_MENU_TARGET_ROOM);
                 player_hp = RETRO_ACTOR_DEFS[entities[0].def].hp;
-#endif
-            }}
-        }} else if (screen_mode == 7) {{
-            if (pressed & (RETRO_BTN_START | RETRO_BTN_A)) {{
-                retro_gen_beep();
-                ++rpg_cut_scene;
-#if RETRO_HAS_RPG
-                if (rpg_cut_scene >= RETRO_RPG_OPENING_COUNT) load_room(RETRO_RPG_OPENING_NEXT_ROOM);
-                else draw_cutscene();
 #endif
             }}
         }} else if (screen_mode != 1) {{

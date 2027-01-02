@@ -8,8 +8,10 @@ use std::process::Command;
 
 use anyhow::{bail, ensure, Context, Result};
 
+use crate::apps::retro::chipset::Chipset;
+use crate::apps::retro::picture;
 use crate::apps::retro::nes_assets::{
-    compile_nes_game, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
+    compile_nes_game, NesCompiledGame, BEHAV_PLATFORMER_PLAYER, BEHAV_TOPDOWN_PLAYER, COLL_HAZARD,
     COLL_SOLID,
 };
 use crate::apps::retro::toolchain::DetectedToolchain;
@@ -71,6 +73,44 @@ fn c_esc(s: &str) -> String {
         }
     }
     out
+}
+
+/// Move the table of where each dialog line starts out of the 48 KB that stay mapped.
+fn move_line_table(hdr: &mut String, far: &mut Vec<u8>) -> Result<()> {
+    const START: &str = "static const uint16_t RPG_LINE_AT[";
+    let Some(at) = hdr.find(START) else { return Ok(()) };
+    let end = at + hdr[at..].find("};").context("RPG_LINE_AT has no end")? + 2;
+    let open = at + hdr[at..end].find('{').context("RPG_LINE_AT has no start")? + 1;
+    let table = far.len();
+    for word in hdr[open..end - 2].split(',').map(str::trim).filter(|w| !w.is_empty()) {
+        far.extend(word.parse::<u16>().context("RPG_LINE_AT entry")?.to_le_bytes());
+    }
+    hdr.replace_range(at..end, &format!("#define RPG_LINE_AT_FAR {table}u"));
+    Ok(())
+}
+
+/// Put the pictures in far data of their own: palettes, map, tiles, and moves of each.
+fn emit_pictures(hdr: &mut String, ir: &NesCompiledGame, far: &mut Vec<u8>) {
+    let pictures = ir.rpg.as_ref().map(|r| picture::rom_pictures(r, Chipset::Pce)).unwrap_or_default();
+    if pictures.is_empty() {
+        return;
+    }
+    let mut table = String::new();
+    for p in &pictures {
+        let (map, moves) = p.map_words(|c| (c.palette as u16 + 4) << 12 | (0x500 + c.tile));
+        let _ = write!(table, " {{ {}, {}, {}, {} }},", FAR_BANK + far.len() / 0x2000, far.len() % 0x2000, p.tiles.len(), p.rows);
+        for w in p.palette_words(6, rgb_to_pce_vce).into_iter().chain(map) {
+            far.extend(w.to_le_bytes());
+        }
+        far.extend(p.tiles.iter().flat_map(picture::planar_4bpp));
+        far.extend(moves.into_iter().flat_map(u16::to_le_bytes));
+    }
+    let _ = writeln!(
+        hdr,
+        "typedef struct {{ uint8_t bank; uint16_t at; uint16_t tiles; uint8_t rows; }} RpgPicDef;\n\
+         static const RpgPicDef RPG_PICS[{}] = {{{table} }};",
+        pictures.len()
+    );
 }
 
 /// Emit PC Engine C sources (`retro_hal_pce.c`, `game_data.h`, `main.c`) into `dir`.
@@ -234,32 +274,21 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = write!(hdr, " }};\nstatic const uint16_t RETRO_BASS_LUT[{}] = {{", bass_lut.len());
     for p in &bass_lut { let _ = write!(hdr, " {p},"); }
     hdr.push_str(" };\n");
-    for (idx, track) in ir.music.iter().enumerate() {
-        let _ = write!(hdr, "static const uint8_t RETRO_MUSIC_{idx}_LEAD[] = {{");
-        if track.lead.is_empty() {
-            hdr.push_str(" 0, 1");
-        } else {
-            for n in &track.lead {
-                let _ = write!(hdr, " {}, {},", lut_idx(&lead_lut, freq_to_pce_psg_period(n.freq_hz)), n.frames.max(1));
+    // Notes are far data too, and the track that plays has a copy in RAM.
+    let (mut lead_at, mut bass_at) = (String::new(), String::new());
+    for track in &ir.music {
+        for (notes, lut, at) in [(&track.lead, &lead_lut, &mut lead_at), (&track.bass, &bass_lut, &mut bass_at)] {
+            let _ = write!(at, " {},", far.len());
+            for n in notes {
+                far.extend([lut_idx(lut, freq_to_pce_psg_period(n.freq_hz)) as u8, n.frames.max(1) as u8]);
             }
         }
-        let _ = write!(hdr, " }};\nstatic const uint8_t RETRO_MUSIC_{idx}_BASS[] = {{");
-        if track.bass.is_empty() {
-            hdr.push_str(" 0, 1");
-        } else {
-            for n in &track.bass {
-                let _ = write!(hdr, " {}, {},", lut_idx(&bass_lut, freq_to_pce_psg_period(n.freq_hz)), n.frames.max(1));
-            }
-        }
-        hdr.push_str(" };\n");
     }
     let mtbl = music_count.max(1);
-    let _ = writeln!(hdr, "static const uint8_t * const RETRO_MUSIC_LEAD[{mtbl}] = {{");
-    if music_count == 0 { hdr.push_str("    0,\n"); } else { for i in 0..music_count { let _ = writeln!(hdr, "    RETRO_MUSIC_{i}_LEAD,"); } }
+    let _ = writeln!(hdr, "static const uint16_t RETRO_MUSIC_LEAD[{mtbl}] = {{{}", if music_count == 0 { " 0," } else { &lead_at });
     let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_MUSIC_LEAD_LEN[{mtbl}] = {{");
     if music_count == 0 { hdr.push_str("    0,\n"); } else { for t in &ir.music { let _ = writeln!(hdr, "    {},", t.lead.len().min(127)); } }
-    let _ = writeln!(hdr, "}};\nstatic const uint8_t * const RETRO_MUSIC_BASS[{mtbl}] = {{");
-    if music_count == 0 { hdr.push_str("    0,\n"); } else { for i in 0..music_count { let _ = writeln!(hdr, "    RETRO_MUSIC_{i}_BASS,"); } }
+    let _ = writeln!(hdr, "}};\nstatic const uint16_t RETRO_MUSIC_BASS[{mtbl}] = {{{}", if music_count == 0 { " 0," } else { &bass_at });
     let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_MUSIC_BASS_LEN[{mtbl}] = {{");
     if music_count == 0 { hdr.push_str("    0,\n"); } else { for t in &ir.music { let _ = writeln!(hdr, "    {},", t.bass.len().min(127)); } }
     let _ = writeln!(hdr, "}};\nstatic const uint8_t RETRO_MUSIC_LOOPS[{mtbl}] = {{");
@@ -282,8 +311,10 @@ pub fn emit_pce_c_project(doc: &RuneDocument, dir: &Path) -> Result<PathBuf> {
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_0 \"{item0}\"");
     let _ = writeln!(hdr, "#define RETRO_MENU_ITEM_1 \"{item1}\"\n");
 
-    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, &mut far, None, false);
+    crate::apps::retro::rpg_core::emit_tables_far(&mut hdr, &ir, crate::apps::retro::chipset::Chipset::Pce, &mut far, None, false);
+    move_line_table(&mut hdr, &mut far)?;
     ensure!(far.len() <= 0xFFFF, "PC Engine dialog and art need {} bytes, and 65535 fit", far.len());
+    emit_pictures(&mut hdr, &ir, &mut far);
     hdr.push_str("#endif /* VECTRUNE_PCE_GAME_DATA_H */\n");
     fs::write(dir.join("game_data.h"), hdr).context("writing PCE game_data.h")?;
     fs::write(dir.join(FAR_DATA), &far).context("writing PCE far data")?;
@@ -316,7 +347,7 @@ typedef struct {{
 static Entity entities[MAX_ENTITIES];
 static uint8_t entity_count = 0;
 static uint8_t current_room = 0;
-static uint8_t screen_mode = 0; /* 0=title, 1=play, 2=gameover, 3=victory, 7=cutscene */
+static uint8_t screen_mode = 0; /* 0=title, 1=play, 2=gameover, 3=victory */
 static uint8_t paused = 0;
 static uint8_t prev_pad = 0;
 static uint16_t score = 0, hud_score = 0;
@@ -339,10 +370,13 @@ static void select_music(int8_t idx) {{
     if (idx < 0 || idx >= RETRO_MUSIC_COUNT) {{
         retro_pce_music_stop();
     }} else {{
+        static uint8_t lead[254], bass[254];
+        pce_far_copy(lead, RETRO_MUSIC_LEAD[idx], 254);
+        pce_far_copy(bass, RETRO_MUSIC_BASS[idx], 254);
         retro_pce_music_start(
             RETRO_LEAD_LUT, RETRO_BASS_LUT,
-            RETRO_MUSIC_LEAD[idx], RETRO_MUSIC_LEAD_LEN[idx],
-            RETRO_MUSIC_BASS[idx], RETRO_MUSIC_BASS_LEN[idx],
+            lead, RETRO_MUSIC_LEAD_LEN[idx],
+            bass, RETRO_MUSIC_BASS_LEN[idx],
             RETRO_MUSIC_LOOPS[idx]
         );
         pce_music_vbl_step();
@@ -493,42 +527,61 @@ static void load_room(uint8_t rid);
 static void load_gameover(void);
 static void load_victory(void);
 
-#if RETRO_HAS_RPG && RETRO_RPG_OPENING_COUNT > 0
-static uint8_t cutscene_idx = 0;
-
-static void draw_wrapped(uint8_t x, uint8_t y, uint8_t max_w, uint8_t max_rows, const char *s) {{
-    char line[32];
-    uint8_t n, k, last_sp;
-    while (*s && max_rows > 0) {{
-        while (*s == ' ') ++s;
-        last_sp = 0;
-        for (n = 0; s[n] && n < max_w; ++n) if (s[n] == ' ') last_sp = n;
-        if (s[n] && s[n] != ' ' && last_sp > 0) n = last_sp;
-        for (k = 0; k < n; ++k) line[k] = s[k];
-        line[n] = 0;
-        retro_pce_text(x, y, line);
-        s += n;
-        ++y;
-        --max_rows;
+#if RPG_PIC_N
+/* Pictures use palettes 4 to 9 and the tiles at 0x5000. `clear_screen` takes them down. */
+static uint8_t pic_on = 255, pic_row = 0, pic_beat = 0, pic_wait = 0;
+static uint16_t pic_at;
+/* Send `n` far bytes of picture `pic_on` to video memory. */
+static void pic_send(uint16_t from, uint16_t to, uint16_t n) {{
+    uint8_t buf[32], i;
+    vdc_reg(VDC_REG_VRAM_WRITE_ADDR, to);
+    *IO_VDC_INDEX = VDC_REG_VRAM_DATA;
+    for (; n; n -= 32, from += 32) {{
+        pce_far_copy(buf, from, 32);
+        for (i = 0; i < 32; i += 2) {{ *IO_VDC_DATA_LO = buf[i]; *IO_VDC_DATA_HI = buf[i + 1]; }}
     }}
 }}
-
-static void draw_cutscene(void) {{
-    const RetroRpgScenePanel *f = &RETRO_RPG_OPENING[cutscene_idx];
+__attribute__((noinline)) static void pic_show(uint8_t n, uint8_t row) {{
+    uint16_t color[16], from;
+    uint8_t p, i;
+    pic_on = n; pic_row = row; pic_beat = 1; pic_wait = 30;
     retro_pce_display_off();
-    retro_pce_clear();
-    draw_hline(2, '=');
-    retro_pce_text(23, 1, "[I] NEXT");
-    retro_pce_text(6, 5, f->banner);
-    retro_pce_oam_begin();
-    draw_actor_sprite(120, 72, RETRO_ACTOR_DEFS[0].sprite_tile, RETRO_ACTOR_DEFS[0].pal_slot, RETRO_ACTOR_DEFS[0].is_16x16);
-    retro_pce_oam_end();
-    draw_hline(14, '=');
-    draw_wrapped(2, 16, 28, 5, f->line1);
-    draw_wrapped(2, 21, 28, 5, f->line2);
+    pce_far_base = RPG_PICS[n].bank;
+    from = RPG_PICS[n].at;
+    for (p = 4; p < 10; ++p) {{
+        pce_far_copy((uint8_t *)color, from, 32);
+        for (i = 1; i < 16; ++i) pce_vce_write(VCE_COLOR_INDEX(p, i), color[i]);
+        from += 32;
+    }}
+    pic_send(from, (uint16_t)row << 5, (uint16_t)RPG_PICS[n].rows << 6);
+    from += (uint16_t)RPG_PICS[n].rows << 6;
+    pic_send(from, 0x5000u, (uint16_t)RPG_PICS[n].tiles << 5);
+    pic_at = (uint16_t)(from + ((uint16_t)RPG_PICS[n].tiles << 5));
+    pce_far_base = PCE_FAR_BANK;
     retro_pce_display_on();
 }}
+__attribute__((noinline)) static void pic_step(void) {{
+    uint16_t move[3], from;
+    if (pic_on == 255 || --pic_wait) return;
+    pic_wait = 30;
+    pce_far_base = RPG_PICS[pic_on].bank;
+    for (from = pic_at;; from += 6) {{
+        pce_far_copy((uint8_t *)move, from, 6);
+        if (move[0] == 0xFFFFu) break;
+        vdc_reg(VDC_REG_VRAM_WRITE_ADDR, (uint16_t)(((uint16_t)pic_row << 5) + move[0]));
+        *IO_VDC_INDEX = VDC_REG_VRAM_DATA;
+        pce_vram_write16(pic_beat ? move[2] : move[1]);
+    }}
+    pic_beat ^= 1;
+    pce_far_base = PCE_FAR_BANK;
+}}
 #endif
+static void clear_screen(void) {{
+#if RPG_PIC_N
+    pic_on = 255;
+#endif
+    retro_pce_clear();
+}}
 
 static void draw_hud(void) {{
     retro_pce_text(0, 0, "                                ");
@@ -543,7 +596,7 @@ static void draw_hud(void) {{
 }}
 
 static void draw_title(void) {{
-    retro_pce_clear();
+    clear_screen();
     retro_pce_hide_sprites();
     draw_hline(3, '=');
     retro_pce_text(12, 6, RETRO_MENU_TITLE);
@@ -573,7 +626,7 @@ static void load_menu(void) {{
 static void load_gameover(void) {{
     screen_mode = 2;
     select_music(RETRO_GAMEOVER_MUSIC);
-    retro_pce_clear();
+    clear_screen();
     retro_pce_hide_sprites();
     retro_pce_text((32 - RETRO_GAMEOVER_TITLE_LEN) / 2, 11, RETRO_GAMEOVER_TITLE);
     retro_pce_text((32 - RETRO_GAMEOVER_SUBTITLE_LEN) / 2, 13, RETRO_GAMEOVER_SUBTITLE);
@@ -583,7 +636,7 @@ static void load_gameover(void) {{
 static void load_victory(void) {{
     screen_mode = 3;
     select_music(RETRO_VICTORY_MUSIC);
-    retro_pce_clear();
+    clear_screen();
     retro_pce_hide_sprites();
     retro_pce_text((32 - RETRO_VICTORY_TITLE_LEN) / 2, 11, RETRO_VICTORY_TITLE);
     retro_pce_text((32 - RETRO_VICTORY_SUBTITLE_LEN) / 2, 13, RETRO_VICTORY_SUBTITLE);
@@ -635,7 +688,7 @@ static void load_room_at(uint8_t rid, int16_t px, int16_t py) {{
         center_camera(0, 0);
     }}
     retro_pce_display_off();
-    retro_pce_clear();
+    clear_screen();
 #if RETRO_HAS_RPG
     rpg_room_entered(px, py);
 #endif
@@ -668,7 +721,9 @@ static void render_sprites(void) {{
 #if RETRO_HAS_RPG
 static char rpg_line_buf[RPG_LINE_SIZE];
 static const char *rpg_line(uint16_t n) {{
-    pce_far_copy((uint8_t *)rpg_line_buf, RPG_LINE_AT[n], RPG_LINE_SIZE - 1);
+    uint16_t at;
+    pce_far_copy((uint8_t *)&at, (uint16_t)(RPG_LINE_AT_FAR + (n << 1)), 2);
+    pce_far_copy((uint8_t *)rpg_line_buf, at, RPG_LINE_SIZE - 1);
     rpg_line_buf[RPG_LINE_SIZE - 1] = 0;
     return rpg_line_buf;
 }}
@@ -686,7 +741,7 @@ static const char *rpg_line(uint16_t n) {{
 #define RPG_PRINT(c, r, s) retro_pce_text(c, r, s)
 #define RPG_TILE(c, r, t) retro_pce_tile(c, r, t, (uint8_t)(RETRO_TILE_PAL[(t) & 127u] >> 4))
 #define RPG_TILE_UNDER(x, y) tile_at(x, y)
-#define RPG_CLEAR() retro_pce_clear()
+#define RPG_CLEAR() clear_screen()
 #define RPG_OAM_BEGIN() retro_pce_oam_begin()
 /* draw_actor_sprite takes the map position a 16x16 character stands on. */
 #define RPG_SPRITE(x, y, t, big, pal) draw_actor_sprite((int16_t)((x) + ((big) ? 4 : 0)), (int16_t)((y) + ((big) ? 8 : 0)), t, pal, big)
@@ -694,7 +749,14 @@ static const char *rpg_line(uint16_t n) {{
 #define RPG_BEEP() retro_pce_beep()
 #define RPG_MUSIC(m) select_music(m)
 #define RPG_LOAD_ROOM(r, x, y) load_room_at(r, x, y)
-#define RPG_REDRAW_ROOM() do {{ draw_hud(); render_viewport(); }} while (0)
+#if RPG_PIC_N
+#define RPG_PICTURE(n, row) pic_show(n, row)
+#define RPG_PICTURE_STEP() pic_step()
+#define RPG_PICTURE_OFF() do {{ if (pic_on != 255) clear_screen(); }} while (0)
+#else
+#define RPG_PICTURE_OFF()
+#endif
+#define RPG_REDRAW_ROOM() do {{ RPG_PICTURE_OFF(); draw_hud(); render_viewport(); }} while (0)
 #define RPG_DRAW_ACTORS() render_sprites()
 #define RPG_PLAYER_SY(y) ((int16_t)((y) - ((int16_t)cam_y << 3) + ((int16_t)pad_y << 3)))
 #define RPG_WIN() load_victory()
@@ -819,12 +881,8 @@ int main(void) {{
                     retro_pce_wait_vblank();
                     continue;
                 }}
-                rpg_new_game();
-#endif
-#if RETRO_HAS_RPG && RETRO_RPG_OPENING_COUNT > 0
-                screen_mode = 7;
-                cutscene_idx = 0;
-                draw_cutscene();
+                screen_mode = 1;
+                rpg_begin(RETRO_MENU_TARGET_ROOM);
 #else
                 score = 0;
                 load_room(RETRO_MENU_TARGET_ROOM);
@@ -832,15 +890,6 @@ int main(void) {{
                 draw_hud();
 #endif
             }}
-#if RETRO_HAS_RPG && RETRO_RPG_OPENING_COUNT > 0
-        }} else if (screen_mode == 7) {{
-            if (pressed & (RETRO_BTN_A | RETRO_BTN_START)) {{
-                retro_pce_beep();
-                ++cutscene_idx;
-                if (cutscene_idx >= RETRO_RPG_OPENING_COUNT) load_room(RETRO_RPG_OPENING_NEXT_ROOM);
-                else draw_cutscene();
-            }}
-#endif
         }} else if (screen_mode == 1) {{
             if (!paused) {{
                 step_gameplay(pad, pressed);
@@ -877,6 +926,8 @@ int main(void) {{
 
 /// Data the build appends to the HuCard after the 48 KB that stay mapped.
 const FAR_DATA: &str = "far_data.bin";
+/// `PCE_FAR_BANK` in the HAL.
+const FAR_BANK: usize = 6;
 
 /// Build a `.pce` HuCard ROM using `llvm-mos` (`mos-pce-clang`).
 pub fn build_pce_rom(
