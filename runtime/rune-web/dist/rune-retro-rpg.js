@@ -1116,9 +1116,7 @@ function rpgTick(pressed) {
         cs.lineIdx = 0;
         cs.charIdx = 0;
         cs.tick = 0;
-        const style = ((RETRO_GAME.rpg.sceneArts || {})[cs.data.panels[cs.panelIdx].art] || {}).style;
-        if (style === "beam_descend") rpgPlayBeep(120, 0.16, "sawtooth", 0.08);
-        if (style === "hero_closeup") rpgPlayBeep(220, 0.12, "square", 0.07);
+        rpgPlayBeep(150, 0.14, "square", 0.06);
       } else {
         rpgFinishCutscene();
       }
@@ -2052,218 +2050,21 @@ function rpgRenderExploreOverlay(cols, vw, vh, camX, camY, padX, padY) {
     }
   }
 }
-function rpgDrawBattleBackdrop(bgTheme, vw, vh, boxY, is16) {
-  const horY = Math.floor(boxY * 0.44);
-  const t = state.frame;
-  if (bgTheme === "meadow") {
-    const sky = ctx.createLinearGradient(0, 0, 0, horY);
-    sky.addColorStop(0, is16 ? "#2368c4" : "#244890");
-    sky.addColorStop(1, is16 ? "#9be2ff" : "#68b0e0");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, vw, horY);
-    ctx.fillStyle = is16 ? "rgba(255,255,255,0.85)" : "#e8f4ff";
-    for (let i = 0; i < (is16 ? 4 : 2); i++) {
-      const cx = (i * 82 + Math.floor(t * (is16 ? 0.14 : 0.05))) % (vw + 40) - 20;
-      const cy = 22 + i % 2 * 14;
-      ctx.fillRect(cx, cy, 24, 5);
-      ctx.fillRect(cx + 5, cy - 3, 14, 4);
-    }
-    ctx.fillStyle = is16 ? "#5d7496" : "#445470";
-    for (let mx = -10; mx < vw + 20; mx += 44) {
-      ctx.beginPath();
-      ctx.moveTo(mx, horY);
-      ctx.lineTo(mx + 22, horY - (is16 ? 26 : 16));
-      ctx.lineTo(mx + 44, horY);
-      ctx.closePath();
-      ctx.fill();
-      if (is16) {
-        ctx.fillStyle = "#eaf4ff";
-        ctx.beginPath();
-        ctx.moveTo(mx + 15, horY - 18);
-        ctx.lineTo(mx + 22, horY - 26);
-        ctx.lineTo(mx + 29, horY - 18);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#5d7496";
-      }
-    }
-    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
-    gnd.addColorStop(0, is16 ? "#42b84f" : "#2e8438");
-    gnd.addColorStop(1, is16 ? "#1f6e2d" : "#1c5424");
-    ctx.fillStyle = gnd;
-    ctx.fillRect(0, horY, vw, boxY - horY);
-    ctx.fillStyle = is16 ? "#b88248" : "#8c5c2e";
-    ctx.fillRect(0, horY + Math.floor((boxY - horY) * 0.42), vw, Math.floor((boxY - horY) * 0.28));
-    if (is16) {
-      ctx.fillStyle = "rgba(152,238,104,0.35)";
-      for (let gx = 6; gx < vw; gx += 18) ctx.fillRect(gx, horY + 6 + gx % 11, 3, 2);
-    }
-  } else if (bgTheme === "forest") {
-    const sky = ctx.createLinearGradient(0, 0, 0, horY);
-    sky.addColorStop(0, is16 ? "#102822" : "#0e1e18");
-    sky.addColorStop(1, is16 ? "#275e40" : "#1d4430");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, vw, horY);
-    for (let tx = -4; tx < vw + 16; tx += is16 ? 16 : 22) {
-      ctx.fillStyle = is16 ? "#163b29" : "#102c1e";
-      ctx.beginPath();
-      ctx.moveTo(tx, horY);
-      ctx.lineTo(tx + 9, horY - (20 + tx % 14));
-      ctx.lineTo(tx + 18, horY);
-      ctx.closePath();
-      ctx.fill();
-    }
-    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
-    gnd.addColorStop(0, is16 ? "#2d6b38" : "#22502a");
-    gnd.addColorStop(1, is16 ? "#193b21" : "#122b18");
-    ctx.fillStyle = gnd;
-    ctx.fillRect(0, horY, vw, boxY - horY);
-    if (is16) {
-      for (let f = 0; f < 8; f++) {
-        const fx = (f * 37 + Math.floor(Math.sin(t * 0.04 + f) * 14) + vw) % vw;
-        const fy = 24 + (f * 19 + Math.floor(Math.cos(t * 0.05 + f) * 6)) % Math.max(20, boxY - 34);
-        ctx.fillStyle = t + f * 9 & 16 ? "#ffe87a" : "rgba(160,255,140,0.45)";
-        ctx.fillRect(fx, fy, 2, 2);
-      }
-    }
-  } else if (bgTheme === "room" || bgTheme === "cellar") {
-    const cellar = bgTheme === "cellar";
-    ctx.fillStyle = cellar ? is16 ? "#4a2a24" : "#3a201c" : is16 ? "#3d5a80" : "#2c4260";
-    ctx.fillRect(0, 0, vw, horY);
-    ctx.fillStyle = cellar ? "#2a1613" : is16 ? "#48688f" : "#344c6c";
-    if (cellar) {
-      for (let y = 0; y < horY; y += 8) {
-        ctx.fillRect(0, y, vw, 1);
-        for (let x = y & 8 ? 0 : 8; x < vw; x += 16) ctx.fillRect(x, y, 1, 8);
-      }
-    } else {
-      for (let x = 0; x < vw; x += 16) ctx.fillRect(x, 0, 8, horY);
-    }
-    ctx.fillStyle = cellar ? "#1e1210" : is16 ? "#6e4a2e" : "#523420";
-    ctx.fillRect(0, horY - 4, vw, 4);
-    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
-    gnd.addColorStop(0, cellar ? "#54504c" : is16 ? "#8a5c38" : "#6a4428");
-    gnd.addColorStop(1, cellar ? "#2c2a28" : is16 ? "#5a3820" : "#432a18");
-    ctx.fillStyle = gnd;
-    ctx.fillRect(0, horY, vw, boxY - horY);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
-    for (let y = horY + 6, step = 7; y < boxY; y += step, step += 3) ctx.fillRect(0, y, vw, 1);
-  } else if (bgTheme === "sewer") {
-    const wall = ctx.createLinearGradient(0, 0, 0, horY);
-    wall.addColorStop(0, is16 ? "#141d24" : "#10161c");
-    wall.addColorStop(1, is16 ? "#263842" : "#1d2a32");
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, vw, horY);
-    for (let ax = 12; ax < vw; ax += 48) {
-      ctx.fillStyle = "#0a1016";
-      ctx.fillRect(ax, horY - 26, 22, 26);
-      ctx.fillStyle = is16 ? "#42e370" : "#28a84a";
-      ctx.fillRect(ax + 9, horY - 20, 4, 20);
-    }
-    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
-    gnd.addColorStop(0, is16 ? "#36454f" : "#263038");
-    gnd.addColorStop(1, is16 ? "#1d262e" : "#151c22");
-    ctx.fillStyle = gnd;
-    ctx.fillRect(0, horY, vw, boxY - horY);
-    ctx.fillStyle = is16 ? "rgba(74, 227, 150, 0.35)" : "rgba(46, 178, 92, 0.35)";
-    ctx.fillRect(0, horY + 4, vw, 7);
-  } else if (bgTheme === "ice") {
-    const sky = ctx.createLinearGradient(0, 0, 0, horY);
-    sky.addColorStop(0, is16 ? "#0c1d3d" : "#0b1630");
-    sky.addColorStop(1, is16 ? "#2f6b9e" : "#204c78");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, vw, horY);
-    if (is16) {
-      ctx.fillStyle = "rgba(104, 245, 210, 0.18)";
-      ctx.fillRect(0, 22 + Math.floor(Math.sin(t * 0.04) * 3), vw, 9);
-    }
-    ctx.fillStyle = is16 ? "#8ce8ff" : "#5cb8d8";
-    for (let ix = 4; ix < vw; ix += 26) {
-      ctx.beginPath();
-      ctx.moveTo(ix, 16);
-      ctx.lineTo(ix + 6, 30 + ix % 12);
-      ctx.lineTo(ix + 12, 16);
-      ctx.closePath();
-      ctx.fill();
-    }
-    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
-    gnd.addColorStop(0, is16 ? "#bcefff" : "#80c8e8");
-    gnd.addColorStop(1, is16 ? "#4c8cb8" : "#3a6e98");
-    ctx.fillStyle = gnd;
-    ctx.fillRect(0, horY, vw, boxY - horY);
-    if (is16) {
-      ctx.fillStyle = "rgba(255,255,255,0.8)";
-      for (let sf = 0; sf < 12; sf++) {
-        const sx = (sf * 29 + Math.floor(t * 0.3)) % vw;
-        const sy = 18 + (sf * 23 + Math.floor(t * 0.45)) % Math.max(20, boxY - 22);
-        ctx.fillRect(sx, sy, 2, 2);
-      }
-    }
-  } else if (bgTheme === "mall" || bgTheme === "city") {
-    const sky = ctx.createLinearGradient(0, 0, 0, horY);
-    sky.addColorStop(0, is16 ? "#221646" : "#181034");
-    sky.addColorStop(1, is16 ? "#783c78" : "#4e2858");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, vw, horY);
-    for (let bx = 2; bx < vw; bx += 22) {
-      const bh = 16 + bx * 7 % 24;
-      ctx.fillStyle = is16 ? "#1d2238" : "#141828";
-      ctx.fillRect(bx, horY - bh, 18, bh);
-      ctx.fillStyle = bx % 44 === 2 ? "#ffd166" : "#73eff7";
-      ctx.fillRect(bx + 3, horY - bh + 4, 3, 3);
-      ctx.fillRect(bx + 10, horY - bh + 4, 3, 3);
-      if (bh > 24) ctx.fillRect(bx + 6, horY - bh + 11, 4, 3);
-    }
-    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
-    gnd.addColorStop(0, bgTheme === "mall" ? is16 ? "#423c5c" : "#302a46" : is16 ? "#363b4d" : "#262a38");
-    gnd.addColorStop(1, is16 ? "#1c1e2e" : "#141622");
-    ctx.fillStyle = gnd;
-    ctx.fillRect(0, horY, vw, boxY - horY);
-    ctx.strokeStyle = bgTheme === "mall" ? "rgba(255, 110, 199, 0.25)" : "rgba(255, 209, 102, 0.2)";
-    ctx.lineWidth = 1;
-    for (let y = horY + 8; y < boxY; y += 10) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(vw, y);
-      ctx.stroke();
-    }
-  } else if (bgTheme === "tower") {
-    const wall = ctx.createLinearGradient(0, 0, 0, horY);
-    wall.addColorStop(0, is16 ? "#1b2842" : "#141e32");
-    wall.addColorStop(1, is16 ? "#4e6d94" : "#344c6c");
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, vw, horY);
-    for (let px = 14; px < vw; px += 38) {
-      ctx.fillStyle = is16 ? "rgba(235, 245, 255, 0.2)" : "rgba(200, 220, 240, 0.14)";
-      ctx.fillRect(px, 18, 12, horY - 18);
-    }
-    const gnd = ctx.createLinearGradient(0, horY, 0, boxY);
-    gnd.addColorStop(0, is16 ? "#6d7d96" : "#4a586e");
-    gnd.addColorStop(1, is16 ? "#2f384a" : "#222938");
-    ctx.fillStyle = gnd;
-    ctx.fillRect(0, horY, vw, boxY - horY);
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, 0, vh);
-    grad.addColorStop(0, "#0e0824");
-    grad.addColorStop(0.55, is16 ? "#2a185c" : "#1f1848");
-    grad.addColorStop(1, "#0b0d18");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, vw, vh);
-    for (let s = 0; s < (is16 ? 20 : 12); s++) {
-      const sx = (s * 47 + 13) % vw;
-      const sy = 18 + s * 29 % Math.max(20, Math.floor(vh * 0.28));
-      ctx.fillStyle = t + s * 7 & 32 ? "rgba(255,255,255,0.65)" : "rgba(115,239,247,0.4)";
-      ctx.fillRect(sx, sy, is16 ? 2 : 1, 1);
-    }
-    ctx.strokeStyle = is16 ? "rgba(242, 108, 167, 0.26)" : "rgba(115, 239, 247, 0.18)";
-    ctx.lineWidth = 1;
-    for (let y = horY; y < boxY; y += 10) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(vw, y);
-      ctx.stroke();
-    }
-  }
+const rpgPictureCache = {};
+function rpgPictureImage(id, t) {
+  const pic = (RETRO_GAME.pictures || {})[id];
+  const beats = pic && pic.on[activeChipset.id];
+  if (!beats) return null;
+  const key = id + "/" + activeChipset.id;
+  const images = rpgPictureCache[key] || (rpgPictureCache[key] = beats.map((src) => Object.assign(new Image(), { src })));
+  const img = images[(t >> 4) % images.length];
+  return img.complete && img.naturalWidth ? img : null;
+}
+function rpgDrawBattleBackdrop(id, vw, boxY) {
+  const img = rpgPictureImage(id, state.frame);
+  ctx.fillStyle = "#101018";
+  ctx.fillRect(0, 0, vw, boxY);
+  if (img) ctx.drawImage(img, 0, boxY - img.naturalHeight);
 }
 function rpgRenderBattle(cols, vw, vh) {
   const b = rpg.battle;
@@ -2274,8 +2075,7 @@ function rpgRenderBattle(cols, vw, vh) {
   const layout = rpgBattleLayout(vw, vh);
   const curRoom = activeRoom(state.roomIdx);
   const rmeta = curRoom && RETRO_GAME.rpg.roomMeta && RETRO_GAME.rpg.roomMeta[curRoom.name] || null;
-  const bgTheme = rmeta && rmeta.battleBg || "cyber";
-  rpgDrawBattleBackdrop(bgTheme, vw, vh, boxY, is16);
+  rpgDrawBattleBackdrop(rmeta && rmeta.battleBg, vw, boxY);
   const logH = compact ? 13 : 16;
   rpgDrawBox(3, 3, vw - 6, logH, cols.p0[3]);
   ctx.fillStyle = "#ffcd75";
@@ -2318,11 +2118,13 @@ function rpgRenderBattle(cols, vw, vh) {
     const pos = layout.enemies[idx];
     const ex = pos.x, ey = pos.y, drawH = pos.h;
     const lblX = ex + pos.w + 6;
-    ctx.fillStyle = "#edf2ff";
+    const label = e.name.slice(0, compact ? 8 : 12), hpW = compact ? 28 : 40;
     ctx.font = compact ? "6px monospace" : "7px monospace";
     ctx.textAlign = "left";
-    ctx.fillText(e.name.slice(0, compact ? 8 : 12), lblX, ey + 7);
-    const hpW = compact ? 28 : 40;
+    ctx.fillStyle = "rgba(8, 6, 14, 0.72)";
+    ctx.fillRect(lblX - 2, ey, Math.max(hpW, Math.ceil(ctx.measureText(label).width)) + 4, 13);
+    ctx.fillStyle = "#edf2ff";
+    ctx.fillText(label, lblX, ey + 7);
     const hpRatio = Math.max(0, e.hp / e.maxHp);
     ctx.fillStyle = "#2b1b2e";
     ctx.fillRect(lblX, ey + 9, hpW, 3);
@@ -2378,6 +2180,8 @@ function rpgRenderBattle(cols, vw, vh) {
   ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
   ctx.textAlign = "center";
   for (const p of b.popups) {
+    ctx.fillStyle = "#08060e";
+    ctx.fillText(p.text, p.x + 1, p.y + 1);
     ctx.fillStyle = p.color;
     ctx.fillText(p.text, p.x, p.y);
   }
@@ -2868,687 +2672,30 @@ function rpgRenderShop(cols, vw, vh) {
     }
   }
 }
-function rpgDrawCinemaArt(artId, artY, artH, vw, t, compact) {
-  const is16 = !!activeChipset.is16Bit;
-  const isGb = activeChipset.id === "gb";
-  const P = isGb ? {
-    sky0: "#0f380f",
-    sky1: "#306230",
-    sky2: "#8bac0f",
-    wall: "#306230",
-    floor: "#0f380f",
-    fur: "#306230",
-    furMid: "#8bac0f",
-    furHi: "#9bbc0f",
-    horn: "#9bbc0f",
-    hornSh: "#8bac0f",
-    shirt: "#8bac0f",
-    shirtDk: "#306230",
-    accent: "#9bbc0f",
-    beam: "#9bbc0f",
-    glow: "#8bac0f",
-    dark: "#0f380f",
-    white: "#9bbc0f",
-    metal: "#8bac0f",
-    green: "#8bac0f"
-  } : is16 ? {
-    sky0: "#0b0724",
-    sky1: "#211452",
-    sky2: "#442378",
-    wall: "#241944",
-    floor: "#140e2a",
-    fur: "#542e1c",
-    furMid: "#864e2e",
-    furHi: "#c88652",
-    horn: "#fff6dc",
-    hornSh: "#c9b086",
-    shirt: "#e63956",
-    shirtDk: "#8c1d36",
-    accent: "#ffd166",
-    beam: "#4ef2ff",
-    glow: "#f048a0",
-    dark: "#090616",
-    white: "#ffffff",
-    metal: "#8ca0c0",
-    green: "#4ae396"
-  } : {
-    sky0: "#080c24",
-    sky1: "#182874",
-    sky2: "#3048a8",
-    wall: "#162054",
-    floor: "#0c1028",
-    fur: "#6c2418",
-    furMid: "#a84424",
-    furHi: "#dc783c",
-    horn: "#f8e8b0",
-    hornSh: "#b89050",
-    shirt: "#d82444",
-    shirtDk: "#781028",
-    accent: "#f8c838",
-    beam: "#58e8f8",
-    glow: "#e83888",
-    dark: "#080814",
-    white: "#f8f8ff",
-    metal: "#8898b8",
-    green: "#38c868"
-  };
-  const fillSky = (y0, h, cTop, cMid, cBot) => {
-    if (is16) {
-      const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
-      g.addColorStop(0, cTop);
-      g.addColorStop(0.55, cMid);
-      g.addColorStop(1, cBot);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, y0, vw, h);
-    } else {
-      const b1 = Math.floor(h * 0.45), b2 = Math.floor(h * 0.78);
-      ctx.fillStyle = cTop;
-      ctx.fillRect(0, y0, vw, b1);
-      ctx.fillStyle = cMid;
-      ctx.fillRect(0, y0 + b1, vw, b2 - b1);
-      ctx.fillStyle = cBot;
-      ctx.fillRect(0, y0 + b2, vw, h - b2);
-      ctx.fillStyle = cMid;
-      for (let x = 0; x < vw; x += 2) ctx.fillRect(x, y0 + b1 - 2, 1, 1);
-      ctx.fillStyle = cTop;
-      for (let x = 1; x < vw; x += 2) ctx.fillRect(x, y0 + b1, 1, 1);
-    }
-  };
+function rpgDrawCinemaArt(id, artY, artH, vw, t, compact) {
+  const img = rpgPictureImage(id, t);
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, artY, vw, artH);
   ctx.clip();
-  const sceneDef = RETRO_GAME.rpg && RETRO_GAME.rpg.sceneArts && RETRO_GAME.rpg.sceneArts[artId] || null;
-  const style = sceneDef && sceneDef.style || artId;
-  const cx = Math.floor(vw / 2);
-  const cy = artY + Math.floor(artH / 2);
-  const pan = Math.min(8, Math.floor(t * 0.08));
-  if (style === "room_chill") {
-    const flY = artY + Math.floor(artH * 0.65);
-    fillSky(artY, flY - artY, P.wall, P.sky1, P.floor);
-    if (is16) {
-      ctx.fillStyle = "rgba(255,255,255,0.03)";
-      for (let wx = 4; wx < vw; wx += 12) ctx.fillRect(wx, artY, 2, flY - artY);
-    }
-    ctx.fillStyle = P.floor;
-    ctx.fillRect(0, flY, vw, artY + artH - flY);
-    if (is16) {
-      const fg = ctx.createLinearGradient(0, flY, 0, artY + artH);
-      fg.addColorStop(0, "#24193d");
-      fg.addColorStop(1, "#0d091a");
-      ctx.fillStyle = fg;
-      ctx.fillRect(0, flY, vw, artY + artH - flY);
-      ctx.fillStyle = "rgba(255,209,102,0.08)";
-      for (let py = flY + 5; py < artY + artH; py += 7) ctx.fillRect(0, py, vw, 1);
-    }
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(0, flY - 2, vw, 3);
-    ctx.fillStyle = P.glow;
-    ctx.fillRect(0, flY - 1, vw, 1);
-    for (let i = 0; i < (is16 ? 20 : 14); i++) {
-      ctx.fillStyle = i & 1 ? P.glow : P.beam;
-      ctx.fillRect((i * 23 + 7) % vw, flY + 5 + i * 11 % Math.max(8, artH - (flY - artY) - 8), 2, 1);
-    }
-    const winX = Math.floor(vw * 0.06) - Math.floor(pan * 0.4), winY = artY + 8;
-    const winW = compact ? 28 : 42, winH = compact ? 26 : 38;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(winX - 2, winY - 2, winW + 4, winH + 4);
-    ctx.fillStyle = P.sky0;
-    ctx.fillRect(winX, winY, winW, winH);
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(winX + winW - 10, winY + 5, 5, 5);
-    ctx.fillStyle = P.sky0;
-    ctx.fillRect(winX + winW - 8, winY + 4, 4, 4);
-    ctx.fillStyle = P.white;
-    ctx.fillRect(winX + 5, winY + 7, 1, 1);
-    ctx.fillRect(winX + 14, winY + 12, 1, 1);
-    ctx.fillRect(winX + 9, winY + 19, 1, 1);
-    ctx.fillStyle = P.metal;
-    ctx.fillRect(winX + Math.floor(winW / 2), winY, 2, winH);
-    ctx.fillRect(winX, winY + Math.floor(winH / 2), winW, 2);
-    if (is16) {
-      const mg = ctx.createLinearGradient(winX, winY + winH, winX + winW + 24, artY + artH);
-      mg.addColorStop(0, "rgba(115, 239, 247, 0.16)");
-      mg.addColorStop(1, "rgba(115, 239, 247, 0.0)");
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.moveTo(winX, winY + winH);
-      ctx.lineTo(winX + winW, winY + winH);
-      ctx.lineTo(winX + winW + 30, artY + artH);
-      ctx.lineTo(winX + 4, artY + artH);
-      ctx.fill();
-      for (let m = 0; m < 6; m++) {
-        ctx.fillStyle = "rgba(255,255,255,0.45)";
-        ctx.fillRect(winX + 8 + (m * 11 + (t >> 2)) % 34, winY + winH + (m * 9 + (t >> 3)) % 28, 1, 1);
-      }
-    }
-    const pX = Math.floor(vw * 0.49), pY = artY + 7;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(pX, pY, 26, 30);
-    ctx.strokeStyle = P.accent;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(pX + 0.5, pY + 0.5, 25, 29);
-    ctx.fillStyle = P.glow;
-    ctx.fillRect(pX + 3, pY + 4, 20, 4);
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(pX + 12, pY + 10, 5, 4);
-    ctx.fillRect(pX + 9, pY + 14, 7, 4);
-    ctx.fillRect(pX + 11, pY + 18, 4, 6);
-    if (is16) {
-      ctx.fillStyle = P.dark;
-      ctx.fillRect(pX - 18, pY + 14, 14, 16);
-      for (let c = 0; c < 4; c++) {
-        ctx.fillStyle = c & 1 ? P.beam : P.accent;
-        ctx.fillRect(pX - 16, pY + 16 + c * 3, 10, 2);
-      }
-    }
-    const tvX = Math.floor(vw * 0.68) + Math.floor(pan * 0.3), tvY = flY - 30;
-    const tvW = compact ? 34 : 44, tvH = compact ? 24 : 30;
-    if (is16) {
-      const tg = ctx.createRadialGradient(tvX + tvW * 0.4, tvY + tvH * 0.5, 4, tvX + tvW * 0.4, tvY + tvH * 0.5, 38);
-      tg.addColorStop(0, "rgba(78, 242, 255, 0.28)");
-      tg.addColorStop(1, "rgba(78, 242, 255, 0)");
-      ctx.fillStyle = tg;
-      ctx.fillRect(tvX - 24, tvY - 14, tvW + 38, tvH + 34);
-    }
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(tvX, tvY, tvW, tvH);
-    ctx.fillStyle = P.metal;
-    ctx.fillRect(tvX + 1, tvY + 1, tvW - 2, tvH - 2);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(tvX + 3, tvY + 3, tvW - 10, tvH - 6);
-    ctx.fillStyle = t & 4 ? P.beam : P.accent;
-    ctx.fillRect(tvX + 4, tvY + 4, tvW - 12, tvH - 8);
-    ctx.fillStyle = P.white;
-    const scanY = tvY + 4 + (t >> 1) % Math.max(4, tvH - 10);
-    ctx.fillRect(tvX + 4, scanY, tvW - 12, 2);
-    ctx.fillStyle = P.dark;
-    for (let sy = tvY + 6; sy < tvY + tvH - 4; sy += 3) ctx.fillRect(tvX + 4, sy, tvW - 12, 1);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(tvX + tvW - 5, tvY + 5, 3, 3);
-    ctx.fillRect(tvX + tvW - 5, tvY + 10, 3, 3);
-    ctx.fillStyle = P.shirt;
-    ctx.fillRect(tvX + tvW - 5, tvY + tvH - 6, 2, 2);
-    ctx.strokeStyle = P.white;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(tvX + Math.floor(tvW * 0.4), tvY);
-    ctx.lineTo(tvX + Math.floor(tvW * 0.2), tvY - 10);
-    ctx.moveTo(tvX + Math.floor(tvW * 0.55), tvY);
-    ctx.lineTo(tvX + Math.floor(tvW * 0.8), tvY - 10);
-    ctx.stroke();
-    ctx.strokeStyle = P.dark;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(tvX + 6, tvY + tvH);
-    ctx.quadraticCurveTo(tvX - 8, flY + 8, tvX - 18, flY + 12);
-    ctx.stroke();
-    ctx.fillStyle = P.metal;
-    ctx.fillRect(tvX - 24, flY + 10, 9, 4);
-    ctx.fillStyle = P.shirt;
-    ctx.fillRect(tvX - 17, flY + 11, 2, 2);
-    const px0 = Math.floor(vw * 0.08);
-    for (let b = 0; b < 3; b++) {
-      const ox = px0 + (b === 1 ? 2 : b === 2 ? -1 : 0);
-      const oy = flY + 6 - b * 5;
-      ctx.fillStyle = P.dark;
-      ctx.fillRect(ox - 1, oy - 1, 24, 6);
-      ctx.fillStyle = P.accent;
-      ctx.fillRect(ox, oy, 22, 4);
-      ctx.fillStyle = P.shirt;
-      ctx.fillRect(ox + 6, oy + 1, 10, 2);
-    }
-    const sbX = Math.floor(vw * 0.5), sbY = flY + 7;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(sbX - 1, sbY - 1, 22, 11);
-    ctx.fillStyle = P.furHi;
-    ctx.fillRect(sbX, sbY, 20, 9);
-    for (let d = 0; d < 4; d++) {
-      ctx.fillStyle = d & 1 ? P.beam : P.glow;
-      ctx.fillRect(sbX + 2 + d * 4, sbY - 4, 3, 5);
-      ctx.fillStyle = P.white;
-      ctx.fillRect(sbX + 3 + d * 4, sbY - 3, 1, 2);
-    }
-    const bx = Math.floor(vw * 0.72), by = flY + 7;
-    const pulse = t & 8 ? 1 : 0;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(bx - 1, by - 3, 28, 15);
-    ctx.fillStyle = P.metal;
-    ctx.fillRect(bx, by, 26, 11);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(bx + 5, by - 2, 16, 2);
-    ctx.fillRect(bx + 2 - pulse, by + 2 - pulse, 6 + pulse * 2, 6 + pulse * 2);
-    ctx.fillRect(bx + 18 - pulse, by + 2 - pulse, 6 + pulse * 2, 6 + pulse * 2);
-    ctx.fillStyle = P.beam;
-    ctx.fillRect(bx + 4, by + 4, 2, 2);
-    ctx.fillRect(bx + 20, by + 4, 2, 2);
-    ctx.fillStyle = P.glow;
-    ctx.fillRect(bx + 10, by + 3, 6, 4);
-    const noteY = by - 5 - (t >> 2) % 16;
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(bx + 10, noteY, 3, 3);
-    ctx.fillRect(bx + 12, noteY - 5, 1, 6);
-    ctx.fillRect(bx + 12, noteY - 5, 4, 2);
-    const yx = Math.floor(vw * 0.27), yy = flY - 36;
-    const bob = t & 16 ? -1 : 0;
-    const strum = t & 8 ? 1 : 0;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(yx - 14, yy - 7 + bob, 10, 12);
-    ctx.fillRect(yx + 24, yy - 7 + bob, 10, 12);
-    ctx.fillStyle = P.horn;
-    ctx.fillRect(yx - 13, yy - 6 + bob, 4, 7);
-    ctx.fillRect(yx - 10, yy - 1 + bob, 8, 5);
-    ctx.fillRect(yx + 29, yy - 6 + bob, 4, 7);
-    ctx.fillRect(yx + 22, yy - 1 + bob, 8, 5);
-    ctx.fillStyle = P.hornSh;
-    ctx.fillRect(yx - 10, yy + 2 + bob, 6, 2);
-    ctx.fillRect(yx + 24, yy + 2 + bob, 6, 2);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(yx - 5, yy - 1 + bob, 30, 24);
-    ctx.fillStyle = P.fur;
-    ctx.fillRect(yx - 4, yy + bob, 28, 22);
-    ctx.fillStyle = P.furMid;
-    ctx.fillRect(yx - 2, yy + 1 + bob, 24, 9);
-    if (is16) {
-      ctx.fillStyle = P.furHi;
-      ctx.fillRect(yx + 1, yy + 2 + bob, 18, 4);
-      ctx.fillStyle = P.beam;
-      ctx.fillRect(yx + 23, yy + 1 + bob, 1, 18);
-    }
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(yx + 1, yy + 9 + bob, 6, 4);
-    ctx.fillRect(yx + 13, yy + 9 + bob, 6, 4);
-    ctx.fillStyle = P.white;
-    ctx.fillRect(yx + 2, yy + 11 + bob, 4, 2);
-    ctx.fillRect(yx + 14, yy + 11 + bob, 4, 2);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(yx + 4, yy + 11 + bob, 2, 2);
-    ctx.fillRect(yx + 16, yy + 11 + bob, 2, 2);
-    ctx.fillStyle = P.furHi;
-    ctx.fillRect(yx + 2, yy + 15 + bob, 16, 7);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(yx + 5, yy + 17 + bob, 3, 2);
-    ctx.fillRect(yx + 12, yy + 17 + bob, 3, 2);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(yx - 8, yy + 22, 36, 20);
-    ctx.fillStyle = P.shirt;
-    ctx.fillRect(yx - 7, yy + 23, 34, 18);
-    ctx.fillStyle = P.shirtDk;
-    ctx.fillRect(yx - 7, yy + 27, 34, 2);
-    ctx.fillRect(yx - 7, yy + 34, 34, 2);
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(yx + 1, yy + 23, 2, 18);
-    ctx.fillRect(yx + 15, yy + 23, 2, 18);
-    ctx.strokeStyle = P.dark;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(yx - 12, yy + 39);
-    ctx.lineTo(yx + 34, yy + 15 + bob);
-    ctx.stroke();
-    ctx.strokeStyle = P.white;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(yx - 12, yy + 39);
-    ctx.lineTo(yx + 34, yy + 15 + bob);
-    ctx.stroke();
-    ctx.fillStyle = P.glow;
-    ctx.beginPath();
-    ctx.moveTo(yx - 14, yy + 31);
-    ctx.lineTo(yx + 4, yy + 31);
-    ctx.lineTo(yx - 2, yy + 43);
-    ctx.lineTo(yx - 16, yy + 41);
-    ctx.fill();
-    ctx.fillStyle = P.white;
-    ctx.fillRect(yx - 10, yy + 34, 8, 3);
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(yx + 32, yy + 12 + bob, 5, 4);
-    ctx.fillStyle = P.furHi;
-    ctx.fillRect(yx + 3, yy + 30 + strum, 6, 5);
-  } else if (style === "beam_descend") {
-    const shake = t % 14 < 4 ? t & 1 ? 2 : -2 : 0;
-    fillSky(artY, artH, P.dark, P.sky1, P.sky2);
-    for (let i = 0; i < (is16 ? 9 : 7); i++) {
-      const clX = (i * 42 + (t >> 1)) % (vw + 70) - 40;
-      const clY = artY + 4 + i % 3 * 9;
-      ctx.fillStyle = P.dark;
-      ctx.fillRect(clX, clY, 48, 12);
-      ctx.fillStyle = P.sky1;
-      ctx.fillRect(clX + 3, clY + 2, 42, 8);
-      if (is16) {
-        ctx.fillStyle = i & 1 ? "rgba(240,72,160,0.35)" : "rgba(78,242,255,0.28)";
-        ctx.fillRect(clX + 6, clY + 8, 36, 3);
-      }
-    }
-    const boltPhase = t % 42;
-    if (boltPhase < 6) {
-      if (boltPhase < 2) {
-        ctx.fillStyle = "rgba(255,255,255,0.42)";
-        ctx.fillRect(0, artY, vw, artH);
-      }
-      const bx = t % 84 < 42 ? Math.floor(vw * 0.22) : Math.floor(vw * 0.78);
-      ctx.strokeStyle = P.white;
-      ctx.lineWidth = is16 ? 2 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(bx, artY);
-      ctx.lineTo(bx - 8, artY + 18);
-      ctx.lineTo(bx + 4, artY + 34);
-      ctx.lineTo(bx - 10, artY + 56);
-      ctx.lineTo(bx + 2, artY + 76);
-      ctx.stroke();
-      ctx.strokeStyle = P.beam;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(bx + 4, artY + 34);
-      ctx.lineTo(bx + 18, artY + 50);
-      ctx.stroke();
-    }
-    const shipY = artY + Math.min(Math.floor(artH * 0.18), Math.floor(t * 0.9)) + shake;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 46, shipY + 5, 92, 10);
-    ctx.fillStyle = P.metal;
-    ctx.fillRect(cx - 44, shipY + 6, 88, 8);
-    ctx.fillStyle = P.beam;
-    ctx.fillRect(cx - 42, shipY + 8, 14, 4);
-    ctx.fillRect(cx + 28, shipY + 8, 14, 4);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 26, shipY, 52, 20);
-    ctx.fillStyle = P.glow;
-    ctx.fillRect(cx - 22, shipY + 2, 44, 15);
-    ctx.fillStyle = P.metal;
-    ctx.fillRect(cx - 18, shipY + 4, 36, 11);
-    ctx.fillStyle = t & 4 ? P.white : P.beam;
-    ctx.fillRect(cx - 10, shipY + 6, 20, 7);
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(cx - 4, shipY + 17, 8, 4);
-    const houseY = artY + artH - 24;
-    const beamW = 12 + (t & 4 ? 5 : 0);
-    ctx.fillStyle = is16 ? "rgba(240, 72, 160, 0.28)" : P.glow;
-    ctx.fillRect(cx - Math.floor(beamW * 1.7), shipY + 20, Math.floor(beamW * 3.4), houseY - shipY);
-    ctx.fillStyle = is16 ? "rgba(78, 242, 255, 0.48)" : P.beam;
-    ctx.fillRect(cx - Math.floor(beamW * 1.1), shipY + 20, Math.floor(beamW * 2.2), houseY - shipY);
-    ctx.fillStyle = P.white;
-    ctx.fillRect(cx - Math.floor(beamW * 0.4), shipY + 20, Math.floor(beamW * 0.8), houseY - shipY);
-    if (is16) {
-      for (let r = 0; r < 3; r++) {
-        const ry = houseY - (t * 2 + r * 22) % Math.max(20, houseY - shipY - 18);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(cx, ry, beamW * 1.3, 3, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-    const span = Math.max(20, houseY - (shipY + 24));
-    for (let k = 0; k < 4; k++) {
-      const ly = houseY - (t * 2 + k * Math.floor(span / 4)) % span;
-      const lx = cx - 6 + Math.floor(Math.sin(t * 0.15 + k * 2) * 7);
-      ctx.fillStyle = P.dark;
-      ctx.fillRect(lx - 1, ly - 1, 7, 7);
-      ctx.fillStyle = k === 0 ? P.accent : k === 1 ? P.glow : P.beam;
-      ctx.fillRect(lx, ly, 5, 5);
-      ctx.fillStyle = P.white;
-      ctx.fillRect(lx + 1, ly + 1, 2, 2);
-    }
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(0, houseY + 12, vw, 16);
-    for (const tx of [Math.floor(vw * 0.12), Math.floor(vw * 0.24), Math.floor(vw * 0.78), Math.floor(vw * 0.89)]) {
-      ctx.beginPath();
-      ctx.moveTo(tx, houseY - 8);
-      ctx.lineTo(tx - 10, houseY + 12);
-      ctx.lineTo(tx + 10, houseY + 12);
-      ctx.fill();
-    }
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 26, houseY - 2, 52, 18);
-    ctx.fillStyle = P.wall;
-    ctx.fillRect(cx - 24, houseY, 48, 16);
-    ctx.fillStyle = P.shirt;
-    ctx.beginPath();
-    ctx.moveTo(cx - 30, houseY);
-    ctx.lineTo(cx, houseY - 14);
-    ctx.lineTo(cx + 30, houseY);
-    ctx.fill();
-    ctx.fillStyle = P.shirtDk;
-    ctx.fillRect(cx + 10, houseY - 13, 6, 8);
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(cx - 14, houseY + 3, 9, 7);
-    ctx.fillRect(cx + 6, houseY + 3, 9, 7);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 3, houseY + 6, 6, 10);
-  } else if (style === "hero_join") {
-    const cMain = isGb ? P.accent : sceneDef && sceneDef.accent || P.beam;
-    const cBg = isGb ? P.sky1 : sceneDef && sceneDef.bg || P.sky1;
-    fillSky(artY, artH, P.dark, cBg, P.sky1);
-    for (let i = 0; i < (is16 ? 16 : 9); i++) {
-      const lx = (i * 29 + t * 5) % (vw + 60) - 60;
-      const ly = artY + 6 + i * 15 % Math.max(12, artH - 12);
-      ctx.fillStyle = i & 1 ? cMain : P.accent;
-      ctx.fillRect(lx, ly, 20 + i % 3 * 12, is16 ? 2 : 1);
-    }
-    if (is16) {
-      const aura = ctx.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, 56);
-      aura.addColorStop(0, "rgba(255,255,255,0.26)");
-      aura.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = aura;
-      ctx.fillRect(cx - 60, artY, 120, artH);
-    }
-    const sprName = sceneDef && sceneDef.sprite;
-    const ovs = RETRO_GAME.spriteOverrides || {};
-    const ov = sprName ? (is16 ? ovs[sprName + "/16bit"] : null) || ovs[sprName] : null;
-    if (ov) {
-      const bob = t & 16 ? -1 : 0;
-      const targetH = Math.min(artH - 22, compact ? 44 : 62);
-      const sc = Math.max(1, targetH / ov.h);
-      const dw = Math.ceil(ov.w * sc), dh = Math.ceil(ov.h * sc);
-      rpgDrawScaledSprite(sprName, 1, 0, cx - Math.floor(dw / 2), cy - Math.floor(dh / 2) + 6 + bob, sc, { p0: ["#000", "#fff", "#f00", "#0ff"], p1: ["#000", "#fff", "#f00", "#0ff"] }, false, true, true);
-    }
-    const bannerTxt = sceneDef && sceneDef.banner || "NEW ALLY JOINS!";
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 64, artY + 4, 128, 13);
-    ctx.strokeStyle = cMain;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(cx - 63.5, artY + 4.5, 127, 12);
-    ctx.fillStyle = P.accent;
+  if (img) ctx.drawImage(img, Math.round((vw - img.naturalWidth) / 2), artY + Math.round((artH - img.naturalHeight) / 2));
+  const banner = ((RETRO_GAME.pictures || {})[id] || {}).banner;
+  if (banner) {
     ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
+    const w = Math.ceil(ctx.measureText(banner).width) + 12, x = Math.floor((vw - w) / 2);
+    ctx.fillStyle = "#08060e";
+    ctx.fillRect(x, artY + 4, w, compact ? 11 : 13);
+    ctx.fillStyle = t & 16 ? "#ffcd75" : "#ffffff";
     ctx.textAlign = "center";
-    ctx.fillText(bannerTxt.slice(0, compact ? 20 : 26), cx, artY + 13);
-  } else if (style === "boss_intro") {
-    const shake = t % 12 < 3 ? t & 1 ? 2 : -2 : 0;
-    const cAcc = isGb ? P.accent : sceneDef && sceneDef.accent || "#ff4d6d";
-    const cBg = isGb ? P.sky1 : sceneDef && sceneDef.bg || "#3a0e1a";
-    fillSky(artY, artH, P.dark, cBg, P.sky2);
-    for (let i = 0; i < (is16 ? 14 : 8); i++) {
-      const rx = (i * 31 + t * 4) % (vw + 40) - 20;
-      ctx.fillStyle = i & 1 ? "rgba(255,70,110,0.22)" : "rgba(255,255,255,0.12)";
-      ctx.fillRect(rx, artY, is16 ? 3 : 1, artH);
-    }
-    const bossSpr = sceneDef && sceneDef.sprite;
-    const ovs = RETRO_GAME.spriteOverrides || {};
-    const ov = bossSpr ? (is16 ? ovs[bossSpr + "/battle16"] : null) || (is16 ? ovs[bossSpr + "/16bit"] : null) || ovs[bossSpr] : null;
-    if (is16) {
-      const bg = ctx.createRadialGradient(cx, cy + 4, 6, cx, cy + 4, 58);
-      bg.addColorStop(0, "rgba(255,77,109,0.36)");
-      bg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = bg;
-      ctx.fillRect(cx - 64, artY, 128, artH);
-    }
-    if (ov) {
-      const targetH = Math.min(artH - 22, compact ? 48 : 68);
-      const sc = Math.max(1, targetH / ov.h);
-      const dw = Math.ceil(ov.w * sc), dh = Math.ceil(ov.h * sc);
-      rpgDrawScaledSprite(bossSpr, 1, 1, cx - Math.floor(dw / 2) + shake, cy - Math.floor(dh / 2) + 6, sc, { p0: ["#000", "#fff", "#f00", "#0ff"], p1: ["#000", "#fff", "#f00", "#0ff"] }, false, true, true);
-    }
-    const bannerTxt = sceneDef && sceneDef.banner || "BOSS APPROACHING!";
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 68, artY + 4, 136, 13);
-    ctx.strokeStyle = cAcc;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(cx - 67.5, artY + 4.5, 135, 12);
-    ctx.fillStyle = t & 8 ? "#ffcd75" : cAcc;
-    ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(bannerTxt.slice(0, compact ? 20 : 26), cx, artY + 13);
-  } else if (style === "crystal_ball") {
-    const cMain = isGb ? P.accent : sceneDef && sceneDef.accent || P.glow;
-    const cBg = isGb ? P.sky1 : sceneDef && sceneDef.bg || P.sky1;
-    fillSky(artY, artH, P.dark, isGb ? P.dark : cBg, P.dark);
-    for (let i = 0; i < 18; i++) {
-      if (((t >> 3) + i * 5) % 9 < 5) continue;
-      ctx.fillStyle = i & 1 ? cMain : P.accent;
-      ctx.fillRect((i * 47 + 11) % vw, artY + 20 + i * 23 % Math.max(12, artH - 44), 1, 1);
-    }
-    const tableY = artY + artH - (compact ? 12 : 18);
-    const ballR = compact ? 11 : 17, ballY = tableY - ballR + 2;
-    const halo = ballR + 5 + Math.round(Math.sin(t * 0.09) * 3);
-    const disc = (r, fill) => {
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.arc(cx, ballY, r, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    const ovs = RETRO_GAME.spriteOverrides || {};
-    const sprName = sceneDef && sceneDef.sprite;
-    const ov = sprName ? (is16 ? ovs[sprName + "/16bit"] : null) || ovs[sprName] : null;
-    if (ov) {
-      const sc = Math.max(1, Math.min(compact ? 2 : 4, (ballY - ballR - artY - 14) / ov.h));
-      const dw = Math.ceil(ov.w * sc), dh = Math.ceil(ov.h * sc);
-      const sway = Math.round(Math.sin(t * 0.06) * 2);
-      rpgDrawScaledSprite(sprName, 1, 0, cx - Math.floor(dw / 2) + sway, ballY - ballR - dh + 5, sc, { p0: ["#000", "#fff", "#f00", "#0ff"], p1: ["#000", "#fff", "#f00", "#0ff"] }, false, true, true);
-    }
-    ctx.globalAlpha = 0.35;
-    disc(halo, cMain);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(0, tableY, vw, artY + artH - tableY);
-    ctx.fillStyle = cMain;
-    ctx.fillRect(0, tableY, vw, 2);
-    for (let x = 4; x < vw; x += 12) ctx.fillRect(x, tableY + 5, 5, 2);
-    ctx.fillStyle = P.metal;
-    ctx.fillRect(cx - ballR, tableY - 1, ballR * 2, 4);
-    disc(ballR, P.dark);
-    disc(ballR - 1, cBg);
-    for (let i = 0; i < 14; i++) {
-      const a = t * 0.05 + i * 0.45, r = (ballR - 4) * (i / 14);
-      ctx.fillStyle = i % 3 === 0 ? P.white : i & 1 ? cMain : P.beam;
-      ctx.fillRect(Math.round(cx + Math.cos(a) * r) - 1, Math.round(ballY + Math.sin(a) * r * 0.8) - 1, 2, 2);
-    }
-    ctx.fillStyle = P.white;
-    ctx.fillRect(cx - Math.floor(ballR * 0.5), ballY - Math.floor(ballR * 0.6), 3, 2);
-    const edge = compact ? 16 : 26;
-    const curtain = Math.max(edge, Math.floor(cx - t * 5));
-    for (const side of [0, 1]) {
-      for (let x = 0; x < curtain; x += 4) {
-        ctx.fillStyle = x >> 2 & 1 ? P.shirtDk : P.shirt;
-        ctx.fillRect(side ? vw - x - 4 : x, artY, 4, artH - (x >> 2) % 3);
-      }
-      ctx.fillStyle = P.accent;
-      ctx.fillRect(side ? vw - curtain - 1 : curtain, artY, 1, artH);
-    }
-    const bannerTxt = sceneDef && sceneDef.banner;
-    if (bannerTxt) {
-      ctx.fillStyle = P.dark;
-      ctx.fillRect(cx - 64, artY + 3, 128, 13);
-      ctx.strokeStyle = cMain;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(cx - 63.5, artY + 3.5, 127, 12);
-      ctx.fillStyle = P.accent;
-      ctx.font = compact ? "bold 6px monospace" : "bold 8px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText(bannerTxt.slice(0, compact ? 20 : 26), cx, artY + 12);
-    }
-  } else {
-    fillSky(artY, artH, P.dark, P.sky0, P.sky1);
-    if (t % 36 < 3) {
-      ctx.fillStyle = "rgba(78, 242, 255, 0.25)";
-      ctx.fillRect(0, artY, vw, artH);
-    }
-    for (let i = 0; i < (is16 ? 18 : 12); i++) {
-      const lx = (i * 33 + t * 6) % (vw + 50) - 50;
-      const ly = artY + 4 + i * 17 % Math.max(12, artH - 8);
-      ctx.fillStyle = i & 1 ? P.beam : P.glow;
-      ctx.fillRect(lx, ly, 24 + i % 3 * 10, i % 3 === 0 ? 2 : 1);
-    }
-    const hy = cy - 22;
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 64, hy - 14, 24, 28);
-    ctx.fillRect(cx + 40, hy - 14, 24, 28);
-    ctx.fillStyle = P.horn;
-    ctx.fillRect(cx - 60, hy - 12, 12, 18);
-    ctx.fillRect(cx - 50, hy + 2, 22, 12);
-    ctx.fillRect(cx + 48, hy - 12, 12, 18);
-    ctx.fillRect(cx + 28, hy + 2, 22, 12);
-    ctx.fillStyle = P.hornSh;
-    ctx.fillRect(cx - 50, hy + 9, 20, 4);
-    ctx.fillRect(cx + 30, hy + 9, 20, 4);
-    if (is16) {
-      ctx.fillStyle = P.white;
-      ctx.fillRect(cx - 58, hy - 10, 3, 12);
-      ctx.fillRect(cx + 55, hy - 10, 3, 12);
-    }
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 38, hy - 10, 76, 52);
-    ctx.fillStyle = P.fur;
-    ctx.fillRect(cx - 35, hy - 8, 70, 48);
-    ctx.fillStyle = P.furMid;
-    ctx.fillRect(cx - 32, hy - 6, 42, 36);
-    if (is16) {
-      ctx.fillStyle = P.furHi;
-      ctx.fillRect(cx - 28, hy - 5, 32, 10);
-      ctx.fillStyle = P.beam;
-      ctx.fillRect(cx - 35, hy - 6, 2, 42);
-      ctx.fillStyle = P.glow;
-      ctx.fillRect(cx + 33, hy - 6, 2, 42);
-    }
-    for (let h = 0; h < 5; h++) {
-      const sway = Math.floor(Math.sin(t * 0.25 + h) * 2);
-      ctx.fillStyle = h < 3 ? P.furHi : P.fur;
-      ctx.fillRect(cx - 24 + h * 10 + sway, hy - 4, 7, 11);
-    }
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 27, hy + 11, 21, 9);
-    ctx.fillRect(cx + 6, hy + 11, 21, 9);
-    ctx.fillStyle = P.fur;
-    ctx.fillRect(cx - 27, hy + 10, 12, 3);
-    ctx.fillRect(cx + 15, hy + 10, 12, 3);
-    ctx.fillStyle = P.white;
-    ctx.fillRect(cx - 22, hy + 14, 12, 4);
-    ctx.fillRect(cx + 10, hy + 14, 12, 4);
-    ctx.fillStyle = P.glow;
-    ctx.fillRect(cx - 17, hy + 14, 5, 4);
-    ctx.fillRect(cx + 13, hy + 14, 5, 4);
-    ctx.fillStyle = P.white;
-    ctx.fillRect(cx - 16, hy + 15, 2, 2);
-    ctx.fillRect(cx + 14, hy + 15, 2, 2);
-    if (t % 30 < 8) {
-      ctx.fillStyle = P.white;
-      ctx.fillRect(cx - 15, hy + 11, 1, 9);
-      ctx.fillRect(cx - 19, hy + 15, 9, 1);
-    }
-    ctx.fillStyle = P.furHi;
-    ctx.fillRect(cx - 20, hy + 24, 40, 15);
-    ctx.fillStyle = P.furMid;
-    ctx.fillRect(cx - 20, hy + 34, 40, 5);
-    ctx.fillStyle = P.dark;
-    ctx.fillRect(cx - 11, hy + 28, 6, 4);
-    ctx.fillRect(cx + 5, hy + 28, 6, 4);
-    const puff = (t >> 1) % 14;
-    ctx.fillStyle = is16 ? "rgba(255,255,255,0.75)" : P.white;
-    ctx.fillRect(cx - 14 - puff, hy + 31 + Math.floor(puff * 0.3), 4, 3);
-    ctx.fillRect(cx + 10 + puff, hy + 31 + Math.floor(puff * 0.3), 4, 3);
-    ctx.fillStyle = P.shirt;
-    ctx.fillRect(cx - 46, hy + 40, 92, 20);
-    ctx.fillStyle = P.shirtDk;
-    ctx.fillRect(cx - 46, hy + 46, 92, 3);
-    ctx.fillStyle = P.accent;
-    ctx.fillRect(cx - 24, hy + 40, 3, 20);
-    ctx.fillRect(cx + 21, hy + 40, 3, 20);
+    ctx.fillText(banner, vw / 2, artY + (compact ? 12 : 13));
   }
-  if (t < 7) {
-    ctx.fillStyle = "rgba(255, 255, 255, " + ((7 - t) / 9).toFixed(2) + ")";
-    ctx.fillRect(0, artY, vw, artH);
+  const shut = Math.max(0, artH / 2 - t * 5);
+  if (shut > 0) {
+    ctx.fillStyle = "#04050a";
+    ctx.fillRect(0, artY, vw, shut);
+    ctx.fillRect(0, artY + artH - shut, vw, shut + 1);
   }
   ctx.restore();
-  return P;
 }
 function rpgRenderAdventure(cols, vw, vh) {
   const av = rpg.adventure;
@@ -3762,8 +2909,8 @@ function rpgRenderCutscene(cols, vw, vh) {
   const botBar = compact ? 42 : 54;
   const artY = topBar;
   const artH = vh - topBar - botBar;
-  const P = rpgDrawCinemaArt(panel.art, artY, artH, vw, t, compact);
-  ctx.fillStyle = P.beam;
+  rpgDrawCinemaArt(panel.art, artY, artH, vw, t, compact);
+  ctx.fillStyle = activeChipset.is16Bit ? "#4ef2ff" : "#ffcd75";
   ctx.fillRect(0, artY, vw, 1);
   ctx.fillRect(0, artY + artH, vw, 1);
   ctx.font = compact ? "6px monospace" : "7px monospace";
