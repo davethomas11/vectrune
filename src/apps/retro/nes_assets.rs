@@ -12,7 +12,7 @@ use std::collections::HashMap;
 /// Standard NTSC 2C02 NES master palette (64 RGB entries).
 /// Index 0x0D is intentionally skipped during quantization because it outputs
 /// an out-of-spec blacker-than-black voltage on real hardware.
-const NES_MASTER_PALETTE: [u32; 64] = [
+pub const NES_MASTER_PALETTE: [u32; 64] = [
     0x626262, 0x001C95, 0x1904AC, 0x42009D, 0x61006B, 0x6E0025, 0x650500, 0x491E00,
     0x223700, 0x004900, 0x004F00, 0x004816, 0x00355E, 0x000000, 0x000000, 0x000000,
     0xABABAB, 0x0C4EDB, 0x3D2EFF, 0x7115F3, 0x9B0BB9, 0xB01262, 0xA92704, 0x894600,

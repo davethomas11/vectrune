@@ -136,6 +136,22 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(
+            Command::new("pictures")
+                .about("Draw every @Picture as each console shows it, side by side in one PNG")
+                .arg(Arg::new("source").required(true).value_parser(value_parser!(PathBuf)))
+                .arg(Arg::new("chipset").long("chipset").short('c').help("Only these consoles, such as nes,snes"))
+                .arg(Arg::new("only").long("only").help("Only these pictures, such as meadow,sewer"))
+                .arg(Arg::new("tock").long("tock").action(ArgAction::SetTrue).help("Draw the second beat of moving pictures"))
+                .arg(
+                    Arg::new("output")
+                        .short('o')
+                        .long("output")
+                        .required(true)
+                        .value_parser(value_parser!(PathBuf))
+                        .help("Output PNG file path"),
+                ),
+        )
+        .subcommand(
             Command::new("web")
                 .about("Export a standalone retro-web AOT HTML5 playable preview (no console toolchain needed)")
                 .arg(
@@ -349,6 +365,7 @@ pub fn run(args: &ArgMatches) -> Result<()> {
         Some(("check", sub)) => cmd_check(sub),
         Some(("build", sub)) => cmd_build(sub),
         Some(("web", sub)) => cmd_web(sub),
+        Some(("pictures", sub)) => cmd_pictures(sub),
         Some(("run", sub)) => cmd_run(sub),
         Some(("toolchain", sub)) => cmd_toolchain(sub),
         Some(("emulators", sub)) => cmd_emulators(sub),
@@ -859,6 +876,35 @@ fn cmd_build(args: &ArgMatches) -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn cmd_pictures(args: &ArgMatches) -> Result<()> {
+    use crate::apps::retro::picture;
+    let source = args.get_one::<PathBuf>("source").expect("source required");
+    let out = args.get_one::<PathBuf>("output").expect("output required");
+    let doc = crate::rune_parser::load_rune_document_from_path(source)
+        .with_context(|| format!("reading {}", source.display()))?;
+    let pictures = picture::Pictures::read(&doc)?;
+    let chipsets = match args.get_one::<String>("chipset") {
+        Some(list) => list.split(',').map(|c| Chipset::parse(c.trim())).collect::<Result<Vec<_>>>()?,
+        None => parse_and_validate(&doc)?.supported,
+    };
+    let ids: Vec<String> = match args.get_one::<String>("only") {
+        Some(list) => list.split(',').map(|id| id.trim().to_string()).collect(),
+        None => pictures.all.keys().cloned().collect(),
+    };
+    for id in &ids {
+        anyhow::ensure!(pictures.all.contains_key(id), "unknown @Picture/{id}");
+    }
+    let backdrops = picture::backdrop_ids(&doc);
+    let sheet = picture::sheet(&pictures, &ids, &chipsets, args.get_flag("tock"), |c, id| {
+        let backdrop = backdrops.contains(id);
+        let (cols, rows) = picture::screen(c, backdrop);
+        (cols, rows, if backdrop { picture::Keep::Ground } else { picture::Keep::Middle })
+    })?;
+    fs::write(out, sheet).with_context(|| format!("writing {}", out.display()))?;
+    println!("Drew {} pictures for {} consoles in {}", ids.len(), chipsets.len(), out.display());
+    Ok(())
 }
 
 fn cmd_web(args: &ArgMatches) -> Result<()> {

@@ -10,6 +10,7 @@
 //! - `@Dialog/<id>`: retro text boxes with optional unlocks, recruitment, healing, warps, or battles
 //! - Actor/Room RPG hooks (`dialog`, `warp`, `encounter`, `encounter_rate`, `label`)
 
+use crate::apps::retro::picture::Pictures;
 use crate::apps::retro::assets::RetroAssetSummary;
 use crate::apps::retro::{RetroActor, RetroRoom};
 use crate::rune_ast::{RuneDocument, Section, Value};
@@ -298,16 +299,6 @@ pub struct RpgTextAdventure {
 }
 
 #[derive(Debug, Clone)]
-pub struct RpgSceneArt {
-    pub id: String,
-    pub style: String,
-    pub sprite: Option<String>,
-    pub banner: Option<String>,
-    pub accent: String,
-    pub bg: String,
-}
-
-#[derive(Debug, Clone)]
 pub struct RetroRpgData {
     pub skills: BTreeMap<String, RpgSkill>,
     pub jobs: Vec<RpgJob>,
@@ -319,7 +310,7 @@ pub struct RetroRpgData {
     pub dialogs: BTreeMap<String, RpgDialog>,
     pub cutscenes: BTreeMap<String, RpgCutscene>,
     pub adventures: BTreeMap<String, RpgTextAdventure>,
-    pub scene_arts: BTreeMap<String, RpgSceneArt>,
+    pub pictures: Pictures,
     pub actor_hooks: BTreeMap<String, RpgActorHook>,
     pub room_meta: BTreeMap<String, RpgRoomMeta>,
     pub words: BTreeMap<String, String>,
@@ -1191,32 +1182,20 @@ pub fn parse_and_validate_rpg(
         }
     }
 
-    // 13. @SceneArt/<id> (Declarative 8-bit/16-bit cinema scenes — keeps runtime app-agnostic!)
-    let mut scene_arts = BTreeMap::new();
-    for section in &doc.sections {
-        if section.path.first().map(String::as_str) != Some("SceneArt") {
-            continue;
+    // 13. @Picture/<id>: battle backdrops and cut-scene art
+    ensure!(
+        !doc.sections.iter().any(|s| s.path.first().map(String::as_str) == Some("SceneArt")),
+        "@SceneArt is now @Picture/<id>, with paint: steps (see knowledge/runtime/retro.md)"
+    );
+    let pictures = Pictures::read(doc)?;
+    for (who, art) in dialogs
+        .values()
+        .map(|d: &RpgDialog| (format!("@Dialog/{}: art", d.id), &d.art))
+        .chain(room_meta.iter().map(|(id, m): (&String, &RpgRoomMeta)| (format!("@Room/{id}: battle_bg"), &m.battle_bg)))
+    {
+        if let Some(art) = art {
+            ensure!(pictures.all.contains_key(art), "{who} = {art}: unknown @Picture/{art}");
         }
-        ensure!(section.path.len() == 2, "Expected @SceneArt/<id>");
-        let id = section.path[1].clone();
-        let style = sec_str(section, "style")
-            .unwrap_or("hero_join")
-            .to_ascii_lowercase();
-        let sprite = sec_str(section, "sprite").map(str::to_string);
-        let banner = sec_str(section, "banner").map(str::to_string);
-        let accent = sec_str(section, "accent").unwrap_or("#4ef2ff").to_string();
-        let bg = sec_str(section, "bg").unwrap_or("#1b1442").to_string();
-        scene_arts.insert(
-            id.clone(),
-            RpgSceneArt {
-                id,
-                style,
-                sprite,
-                banner,
-                accent,
-                bg,
-            },
-        );
     }
 
     Ok(Some(RetroRpgData {
@@ -1230,7 +1209,7 @@ pub fn parse_and_validate_rpg(
         dialogs,
         cutscenes,
         adventures,
-        scene_arts,
+        pictures,
         actor_hooks,
         room_meta,
         words: parse_words(doc)?,
@@ -1532,24 +1511,6 @@ pub fn rpg_to_json(
         })
         .collect();
 
-    let scene_arts_json: BTreeMap<String, Json> = rpg
-        .scene_arts
-        .iter()
-        .map(|(k, sa)| {
-            (
-                k.clone(),
-                json!({
-                    "id": sa.id,
-                    "style": sa.style,
-                    "sprite": sa.sprite,
-                    "banner": sa.banner,
-                    "accent": sa.accent,
-                    "bg": sa.bg,
-                }),
-            )
-        })
-        .collect();
-
     json!({
         "skills": skills_json,
         "jobs": jobs_json,
@@ -1561,7 +1522,6 @@ pub fn rpg_to_json(
         "dialogs": dialogs_json,
         "cutscenes": cutscenes_json,
         "adventures": adventures_json,
-        "sceneArts": scene_arts_json,
         "actorHooks": hooks_json,
         "roomMeta": room_meta_json,
         "words": rpg.words,
@@ -1600,9 +1560,10 @@ pub fn emit_opening_table(out: &mut String, game: &crate::apps::retro::nes_asset
         let _ = writeln!(out, "static const RetroRpgScenePanel RETRO_RPG_OPENING[{pcount}] = {{");
         for p in &cs.panels {
             let banner = rpg
-                .scene_arts
+                .pictures
+                .all
                 .get(&p.art)
-                .and_then(|sa| sa.banner.clone())
+                .and_then(|pic| pic.banner.clone())
                 .filter(|b| !b.is_empty())
                 .unwrap_or_else(|| p.art.replace('_', " ").to_ascii_uppercase());
             let l1 = p.lines.first().map(|s| s.chars().take(120).collect::<String>()).unwrap_or_default();

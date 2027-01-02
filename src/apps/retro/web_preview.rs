@@ -271,6 +271,52 @@ fn collect_web_room_overrides(
     Json::Object(overrides)
 }
 
+/// Every `@Picture` as each console shows it, sized for the web player's screen of that console.
+fn collect_web_pictures(doc: &RuneDocument, ir: &crate::apps::retro::nes_assets::NesCompiledGame, chipsets: &[Chipset]) -> Result<Json> {
+    use crate::apps::retro::picture;
+    let Some(rpg) = ir.rpg.as_ref() else { return Ok(json!({})) };
+    let backdrops = picture::backdrop_ids(doc);
+    let mut shown: std::collections::BTreeSet<&String> = backdrops.iter().collect();
+    shown.extend(rpg.dialogs.values().filter_map(|d| d.art.as_ref()));
+    shown.extend(rpg.cutscenes.values().flat_map(|c| c.panels.iter().map(|p| &p.art)));
+    let draw = |chipset: Chipset| -> Result<Vec<(String, Json)>> {
+        let b = chipset.budget();
+        let (w, h) = (b.screen_width as usize, b.screen_height as usize);
+        let mut out = Vec::new();
+        for &id in shown.iter().filter(|id| rpg.pictures.all.contains_key(**id)) {
+            let ground = backdrops.contains(id);
+            // The same spaces as rpgBattleGround and the cut scenes in rpg.js
+            let tall = if ground { h - if h <= 165 { 49 } else { 57 } } else { h - if w < 210 { 55 } else { 67 } };
+            let keep = if ground { picture::Keep::Ground } else { picture::Keep::Middle };
+            let Some(fitted) = picture::make(&rpg.pictures, id, chipset, w.div_ceil(8), tall.div_ceil(8), keep) else { continue };
+            let image = |tock| -> Result<String> {
+                Ok(format!("data:image/png;base64,{}", crate::util::base64::encode_standard(picture::png(&fitted.pixels(tock))?)))
+            };
+            let mut beats = vec![image(false)?];
+            if !fitted.tock.is_empty() {
+                beats.push(image(true)?);
+            }
+            out.push((id.clone(), json!(beats)));
+        }
+        Ok(out)
+    };
+    let drawn: Vec<Result<Vec<(String, Json)>>> = std::thread::scope(|scope| {
+        let draw = &draw;
+        let jobs: Vec<_> = chipsets.iter().map(|&c| scope.spawn(move || draw(c))).collect();
+        jobs.into_iter().map(|j| j.join().unwrap_or_else(|_| anyhow::bail!("could not draw the pictures"))).collect()
+    });
+    let mut out = Map::new();
+    for (chipset, images) in chipsets.iter().zip(drawn) {
+        for (id, beats) in images? {
+            let entry = out
+                .entry(id.clone())
+                .or_insert_with(|| json!({ "banner": rpg.pictures.all[&id].banner, "on": {} }));
+            entry["on"][chipset.id()] = beats;
+        }
+    }
+    Ok(Json::Object(out))
+}
+
 /// Compile rich 4bpp `@Sprite/<name>/<chipset|16bit>` overrides directly into RGB pixel grids
 /// so 16-bit consoles (Genesis, SNES, GBA, Neo Geo, Amiga) display multi-color shaded sprites.
 fn collect_web_sprite_overrides(doc: &RuneDocument) -> Json {
@@ -450,6 +496,7 @@ pub fn compile_retro_web_html(
         .filter(|c| sorted_supported.contains(c))
         .unwrap_or_else(|| sorted_supported[0]);
 
+    let pictures_json = collect_web_pictures(doc, &ir, &sorted_supported)?;
     let palettes_json = collect_web_palettes(doc);
     let bg_tiles = decode_chr_tiles(&ir.chr_rom, 0, 256);
     let spr_tiles = decode_chr_tiles(&ir.chr_rom, 4096, 256);
@@ -865,6 +912,7 @@ pub fn compile_retro_web_html(
         "tileOverrides": tile_overrides_json,
         "sprTiles": spr_tiles,
         "spriteOverrides": sprite_overrides_json,
+        "pictures": pictures_json,
         "actors": actors_json,
         "rooms": rooms_json,
         "roomOverrides": room_overrides_json,

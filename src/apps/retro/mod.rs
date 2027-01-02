@@ -11,6 +11,7 @@ pub mod genesis_codegen;
 pub mod nes_assets;
 pub mod nes_codegen;
 pub mod pce_codegen;
+pub mod picture;
 pub mod platformer;
 pub mod rpg;
 pub mod rpg_core;
@@ -710,8 +711,8 @@ mod tests {
         assert_eq!(rpg.enemies["roomba_boss"].guard_item.as_deref(), Some("gym_sock"));
         assert_eq!(rpg.enemies["mall_cop_boss"].guard_flag.as_deref(), Some("stereo_mall_got"));
         assert!(rpg.adventures.len() == 4);
-        assert!(rpg.scene_arts.contains_key("join_gordy"));
-        assert!(rpg.scene_arts.contains_key("boss_roomba"));
+        assert!(rpg.pictures.all.contains_key("join_gordy"));
+        assert!(rpg.pictures.all.contains_key("boss_roomba"));
 
         // Verify native NES & SNES C/ROM codegen compiles the full RPG project and emits RPG ROM tables!
         let nes_ir = crate::apps::retro::nes_assets::compile_nes_game(&doc).unwrap();
