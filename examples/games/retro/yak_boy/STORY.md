@@ -104,6 +104,8 @@ Just like *Final Fantasy V*, each character equips **1 Primary Job** (determines
 * Dex bolts a satellite dish and two leaf-blowers onto **Gordy's 1988 Minivan**—unlocking free flight across the entire overworld!
 * Hunt optional Mixtapes and secret bosses, then cross the static rift into **The Next Frontier**: a surreal neon-and-CRT sky-world of floating 90s bedrooms, QBasic blue-screen ruins, and giant floppy-disk bridges.
 * **Finale:** Storm **The Clean Tower**, defeat **Director Vance** and **The Rebooter**, and restore glorious, chaotic messiness to Hoofdale and the Frontier.
+* **Ending:** The Rebooter explodes and everything it ever vacuumed rains back down on Canada. The squad drives Gordy's minivan home, cranks the boombox in Yak's messy room, and wonders about YakBoy 5. THE END, credits, and back to the title.
+* **New Game+:** The title offers it after the credits. The squad keeps its levels, jobs, gear, and gold, and Mega-Clean has toughened up to match.
 
 ---
 

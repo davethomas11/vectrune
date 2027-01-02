@@ -58,7 +58,7 @@ DOORS = """() => {
       const player = state.entities.find(e => RETRO_GAME.actors[e.def].behavior === BEHAV_TOPDOWN);
       player.x = sp.x - dx * 20 + (dy ? off : 0);
       player.y = sp.y - dy * 20 + (dx ? off : 0);
-      for (let i = 0; i < 40; i++) { hold([dir], 1); if (rpg.warpCooldown > 0) { entered++; break; } }
+      for (let i = 0; i < 80; i++) { hold([dir], 1); if (rpg.warpCooldown > 0) { entered++; break; } }
     }
     return entered;
   };
@@ -87,7 +87,9 @@ LAYOUT = """() => {
 
 # A guarded boss takes 1 damage and always lets the party flee, until its trick is used or its flag is set.
 GUARD = """() => {
-  const out = {}, until = () => { while (!rpg.battle.activeAlly) hold([], 1); };
+  const out = { help: [] };
+  const hush = () => { while (rpg.battle.speech) { const t = rpg.battle.speech.text; if (out.help[out.help.length - 1] !== t) out.help.push(t); press("a"); } };
+  const until = () => { do { hush(); hold([], 1); } while (!rpg.battle.activeAlly || rpg.battle.speech); };
   const pick = (id) => {
     const i = rpgMemberCommands(rpg.battle.activeAlly.member).findIndex(c => c.id === id);
     for (let n = 0; n < i; n++) press("down");
@@ -104,6 +106,8 @@ GUARD = """() => {
   rpgGetItem("gym_sock").qty = 1;
   rpgStartBattle("roomba_boss_fight");
   boss = rpg.battle.enemies[0];
+  until(); pick("fight"); press("a"); hush();
+  boss.hp = boss.maxHp;
   until(); pick("item"); press("a");
   out.broken = !boss.guarded; out.kept = rpgGetItem("gym_sock").qty;
   until(); pick("fight"); press("a");
@@ -112,6 +116,44 @@ GUARD = """() => {
   rpgStartBattle("mall_cop_fight");
   out.flagBroken = !rpg.battle.enemies[0].guarded;
   rpg.battle = null; rpg.mode = "explore";
+  return out;
+}"""
+
+
+# The last dialog leads to the ending, the credits, the title, and a tougher game for the same squad.
+ENDING = """() => {
+  const out = {}, titles = () => rpgTitleItems().map(i => i.target);
+  rpgInit(); loadRoom(0); rpg.mode = "explore";
+  const fresh = (() => { rpgStartBattle("roomba_boss_fight"); const e = rpg.battle.enemies[0]; rpg.battle = null; return [e.maxHp, e.atk, e.def]; })();
+  localStorage.removeItem(rpgPlusKey);
+  out.before = titles();
+  Object.assign(rpg.party[0], { level: 15, job: "metalhead" });
+  for (const m of rpg.party) m.recruited = true;
+  rpg.party[0].gear.weapon = "flying_v";
+  rpgGetJob("metalhead").unlocked = true;
+  rpg.gold = 777; rpgGetItem("gym_sock").qty = 1; rpgGetItem("pizza_slice").qty = 7; rpg.flags.frontier_saved = true;
+  rpg.qol.skipBattles = false;
+  rpgOpenDialog("final_ending");
+  while (rpg.mode === "dialog") press("a");
+  out.scene = rpg.mode;
+  const seen = new Set();
+  while (rpg.mode === "cutscene") { seen.add(rpg.cutscene.panelIdx); press("a"); }
+  out.panels = seen.size; out.roll = rpg.mode;
+  let n = 0;
+  while (rpg.mode === "credits" && n++ < 20000) hold([], 1);
+  out.rollSeconds = n / 60; out.title = state.mode; out.after = titles();
+  state.titleTick = 999; render();
+  press("start");
+  out.opening = [state.mode, rpg.mode];
+  while (rpg.mode === "cutscene") press("a");
+  const y = rpg.party[0];
+  out.kept = [y.level, y.job, y.gear.weapon, rpg.gold, rpgGetItem("pizza_slice").qty];
+  out.reset = [rpgGetItem("gym_sock").qty, !!rpg.flags.frontier_saved, rpg.party[1].recruited, activeRoom(state.roomIdx).name];
+  rpgStartBattle("roomba_boss_fight");
+  const e = rpg.battle.enemies[0]; rpg.battle = null; rpg.mode = "explore";
+  out.tougher = [e.maxHp, e.atk, e.def].every((v, i) => v > fresh[i]);
+  rpgSave(true); rpg.plusLevel = 0; rpgLoad("auto"); out.saved = rpg.plusLevel;
+  localStorage.removeItem(rpgPlusKey);
   return out;
 }"""
 
@@ -132,7 +174,7 @@ PLAYER = """() => {
         if (!b.seen) { b.seen = true; out.fights.push(b.enc.id); }
         if (b.phase === "defeat") throw new Error("lost " + b.enc.id);
         for (const a of b.allies) out.minHp = Math.min(out.minHp, a.member.hp / rpgEffStats(a.member).maxHp);
-        if (b.phase !== "active" || b.activeAlly) press("a"); else hold([], 1);
+        if (b.phase !== "active" || b.activeAlly || b.speech) press("a"); else hold([], 1);
       } else if (rpg.mode === "dialog") {
         const all = rpg.dialog.data.lines, l = all[0]; if (out.said[out.said.length - 1] !== l) out.said.push(l); out.last = all[all.length - 1];
         press("a");
@@ -283,6 +325,8 @@ def main():
         assert guard["guardedDamage"] == 1 and guard["clue"] and guard["fled"], guard
         assert guard["broken"] and guard["kept"] == 1 and guard["openDamage"] > 10, guard
         assert guard["flagBroken"], guard
+        assert len(guard["help"]) == 2 and all(h.startswith("GORDY:") and "SOCK" in h for h in guard["help"]), guard
+        assert "IF WE HAD" in guard["help"][0] and "TRY USING" in guard["help"][1], guard
         missing = page.evaluate("""() => RETRO_GAME.rooms.flatMap(r => r.nt.filter(t => t && !(RETRO_GAME.bgTiles[t] || []).some(Boolean)))
           .concat(RETRO_GAME.actors.map(a => a.spriteTile).filter(t => !(RETRO_GAME.sprTiles[t] || []).some(Boolean)))""")
         assert not missing, sorted(set(missing))
@@ -309,6 +353,14 @@ def main():
         assert "SOCK" not in opening["withSock"], opening
         if "-v" in sys.argv:
             print(json.dumps(opening, indent=1))
+        ending = page.evaluate(ENDING)
+        assert ending["before"] == ["opening", "load"] and ending["after"] == ["opening", "load", "new_game_plus"], ending
+        assert ending["scene"] == "cutscene" and ending["panels"] == 4 and ending["roll"] == "credits", ending
+        assert 20 < ending["rollSeconds"] < 90 and ending["title"] == 0, ending
+        assert ending["opening"] == [1, "cutscene"], ending
+        assert ending["kept"] == [15, "metalhead", "flying_v", 777, 7], ending
+        assert ending["reset"] == [0, False, False, "yak_room"], ending
+        assert ending["tougher"] and ending["saved"] == 15, ending
         bad = page.evaluate(LAYOUT)
         assert not bad, json.dumps(bad[:5])
         assert not errors, errors

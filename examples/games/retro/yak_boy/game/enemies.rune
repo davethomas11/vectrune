@@ -4,11 +4,11 @@
 @Enemy/dust_bunny
 name = "DUST BUNNY"
 sprite = dust_bunny
-hp = 26
-atk = 7
-def = 3
-spd = 6
-xp = 14
+hp = 44
+atk = 12
+def = 4
+spd = 9
+xp = 10
 jp = 8
 gold = 12
 skills = [dust_cloud]
@@ -16,39 +16,41 @@ skills = [dust_cloud]
 @Enemy/pop_mimic
 name = "SODA MIMIC"
 sprite = pop_mimic
-hp = 32
-atk = 9
-def = 4
-spd = 7
-xp = 18
+hp = 64
+atk = 14
+def = 6
+spd = 10
+xp = 13
 jp = 10
 gold = 16
 
 @Enemy/mall_drone
 name = "CLEAN DRONE"
 sprite = mall_drone
-hp = 38
-atk = 10
-def = 4
-spd = 8
-xp = 26
+hp = 82
+atk = 17
+def = 7
+spd = 12
+xp = 17
 jp = 12
 gold = 24
 
 @Enemy/roomba_boss
 name = "MEGA-ROOMBA"
 sprite = roomba_boss
-hp = 135
-atk = 12
-def = 5
-spd = 8
-xp = 95
+hp = 580
+atk = 20
+def = 8
+spd = 16
+xp = 70
 jp = 35
 gold = 110
 boss = true
 guard_item = gym_sock
 guard_hint = "IT EATS IT ALL! MAKE IT CHOKE!"
 guard_break = "IT ATE THE SOCK! IT'S CHOKING!"
+guard_help = "GORDY: HITTING IT DOES NOTHING! TRY USING THE SOCK! IT'S UNDER ITEM!"
+guard_help_without = "GORDY: GEEZ, IF WE HAD SOMETHING LIKE THAT CRUSTY SOCK BACK IN YOUR ROOM, WE COULD USE IT FROM ITEM AND START DAMAGING THIS THING! LET'S FLEE!"
 skills = [vacuum_suck, dust_cloud]
 
 @Encounter/hoofdale_wild
@@ -64,11 +66,11 @@ can_flee = true
 @Enemy/cobra_chicken
 name = "COBRA GOOSE"
 sprite = cobra_chicken
-hp = 52
-atk = 13
-def = 5
-spd = 9
-xp = 34
+hp = 160
+atk = 29
+def = 9
+spd = 15
+xp = 24
 jp = 12
 gold = 42
 skills = [honk_fury]
@@ -76,17 +78,19 @@ skills = [honk_fury]
 @Enemy/zamboni_boss
 name = "MEGA ZAMBONI"
 sprite = zamboni_bot
-hp = 340
-atk = 21
-def = 10
-spd = 8
-xp = 260
+hp = 1900
+atk = 41
+def = 16
+spd = 20
+xp = 200
 jp = 75
 gold = 420
 boss = true
 guard_item = giant_slushie
 guard_hint = "ITS ICE INTAKE NEVER STOPS. JAM IT!"
 guard_break = "SLUSHIE JAM! TOTAL BRAIN FREEZE!"
+guard_help = "GORDY: IT'S ALL ICE, DUDE! PICK ITEM AND FEED IT THE BIG SLUSHIE!"
+guard_help_without = "GORDY: GEEZ, WE'RE BARELY SCRATCHING IT! IF WE HAD A SLUSHIE THE SIZE OF A BATHTUB, WE COULD JAM IT FROM ITEM! LET'S FLEE!"
 skills = [ice_polish, vacuum_suck]
 
 @Encounter/prairie_wild
@@ -105,17 +109,19 @@ victory_dialog = zamboni_after
 @Enemy/yeti_dj_boss
 name = "YETI DJ"
 sprite = yeti_dj
-hp = 280
-atk = 18
-def = 8
-spd = 10
-xp = 210
+hp = 1150
+atk = 31
+def = 13
+spd = 18
+xp = 160
 jp = 65
 gold = 320
 boss = true
 guard_item = yeti_record
 guard_hint = "HE ONLY TRUSTS HIS OLD FRIENDS!"
 guard_break = "MY LOST RECORD?! MOOSE SENT YOU!"
+guard_help = "GORDY: DUDE, HIS LOST RECORD! HAND IT OVER! IT'S UNDER ITEM!"
+guard_help_without = "GORDY: HE DOESN'T EVEN FEEL IT! IF WE HAD THAT RECORD FROM HIS PHOTO, WE COULD USE IT FROM ITEM! I BET HIS MOOSE PAL KNOWS. LET'S FLEE!"
 skills = [subzero_drop, ice_polish]
 
 @Encounter/cavern_wild
@@ -148,11 +154,11 @@ victory_dialog = boss_aftermath
 @Enemy/late_fee_ghost
 name = "LATE FEE"
 sprite = late_fee_ghost
-hp = 54
-atk = 13
-def = 5
-spd = 9
-xp = 32
+hp = 125
+atk = 22
+def = 8
+spd = 14
+xp = 20
 jp = 15
 gold = 30
 skills = [late_fee_beam]
@@ -160,27 +166,28 @@ skills = [late_fee_beam]
 @Enemy/mall_cop_boss
 name = "MALL MECH"
 sprite = mall_cop
-hp = 215
-atk = 15
-def = 7
-spd = 9
-xp = 140
+hp = 820
+atk = 26
+def = 11
+spd = 18
+xp = 100
 jp = 45
 gold = 160
 boss = true
 guard_flag = stereo_mall_got
 guard_hint = "ITS FOOT TAPS. IT WANTS MUSIC."
 guard_break = "STEREO'S ON! IT CAN'T STOP DANCING!"
+guard_help_without = "GORDY: NOT EVEN A DENT! BUT LOOK, ITS FOOT IS TAPPING! IF THE MALL STEREO WAS ON, IT'D HAVE TO DANCE! LET'S FLEE AND FIND IT!"
 skills = [taser_baton, late_fee_beam]
 
 @Enemy/hoa_dozer_boss
 name = "HOA DOZER"
 sprite = hoa_dozer
-hp = 275
-atk = 19
-def = 10
-spd = 8
-xp = 200
+hp = 950
+atk = 30
+def = 13
+spd = 18
+xp = 140
 jp = 65
 gold = 260
 boss = true
@@ -213,11 +220,11 @@ victory_dialog = hoa_dozer_after
 @Enemy/static_wraith
 name = "CRT WRAITH"
 sprite = static_wraith
-hp = 78
-atk = 16
-def = 7
-spd = 10
-xp = 58
+hp = 240
+atk = 35
+def = 11
+spd = 16
+xp = 38
 jp = 25
 gold = 55
 skills = [late_fee_beam]
@@ -225,33 +232,37 @@ skills = [late_fee_beam]
 @Enemy/director_vance
 name = "DIR. VANCE"
 sprite = director_vance
-hp = 270
-atk = 20
-def = 10
-spd = 10
-xp = 240
+hp = 850
+atk = 37
+def = 15
+spd = 15
+xp = 200
 jp = 80
 gold = 280
 boss = true
 guard_item = cool_shades
 guard_hint = "VANCE NEVER BLINKS! HIDE YOUR EYES!"
 guard_break = "SHADES ON! VANCE BLINKED FIRST!"
+guard_help = "GORDY: DON'T LOOK HIM IN THE EYE! PICK ITEM AND PUT ON MY COOL SHADES!"
+guard_help_without = "GORDY: HE WON'T EVEN BLINK! GEEZ, IF WE HAD SOME COOL SHADES TO USE FROM ITEM, WE COULD WIN THIS STARE-DOWN! LET'S FLEE!"
 skills = [corporate_memo, taser_baton]
 
 @Enemy/the_rebooter
 name = "REBOOTER"
 sprite = the_rebooter
-hp = 380
-atk = 23
-def = 12
-spd = 9
-xp = 350
+hp = 1700
+atk = 42
+def = 17
+spd = 15
+xp = 300
 jp = 120
 gold = 500
 boss = true
 guard_item = floppy_4
 guard_hint = "PRESS ANY KEY? CHECK THE WEST WING!"
 guard_break = "YAK BOY PRESSES THE ANY KEY!"
+guard_help = "GORDY: IT'S STUCK ON 'PRESS ANY KEY'! PICK ITEM AND USE THE YAKBOY 4 FLOPPY!"
+guard_help_without = "GORDY: WE CAN'T HURT IT! IF WE HAD THE YAKBOY 4 FLOPPY TO USE FROM ITEM, WE COULD CRASH THIS THING! LET'S FLEE!"
 skills = [format_c_drive, vacuum_suck]
 
 @Encounter/frontier_wild
@@ -292,11 +303,11 @@ gold = 4
 @Enemy/moldy_slice
 name = "MOLDY SLICE"
 sprite = moldy_slice
-hp = 20
-atk = 6
-def = 2
-spd = 5
-xp = 10
+hp = 34
+atk = 11
+def = 3
+spd = 8
+xp = 8
 jp = 6
 gold = 9
 

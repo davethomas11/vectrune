@@ -25,6 +25,72 @@ scenes:
     "trouble_descends | SUDDENLY, DARK CLOUDS ROLL IN! MEGA-CLEAN CORP DESCENDS FROM ABOVE! | THE REBOOTER BEAM VACUUMS HIS BOOMBOX AND ALL 4 LOST FLOPPIES!"
     "yak_closeup | YAK BOY STARES AT HIS SUDDENLY SPOTLESS FLOOR... | '...HEH. MOO. YAK YAK!!'"
 
+# Plays after the final boss, then the credits, then the title
+@Cutscene/ending
+music = victory_theme
+next = credits
+scenes:
+    "rebooter_falls | THE REBOOTER EXPLODES INTO NEON CONFETTI, PIZZA BOXES, AND 90S GUITAR RIFFS! | EVERYTHING IT EVER VACUUMED RAINS BACK DOWN ON CANADA!"
+    "drive_home | THE SQUAD DRIVES GORDY'S MINIVAN HOME ALONG HIGHWAY 1. NOBODY WASHES IT. | COBRA GEESE HONK. THE YETI SPINS HIS LOST RECORD. CANADA IS GLORIOUSLY MESSY AGAIN!"
+    "room_again | SOUTH VANCOUVER, 1996. THE PIZZA IS STACKED. THE BOOMBOX IS CRANKED. | MINA: ALL 4 YAKBOY FLOPPIES, SAFE. DEX: I MADE BACKUPS! GORDY: WHAT'S A BACKUP? | GORDY: SO... DO WE WRITE YAKBOY 5?"
+    "the_end | '...HEH. MOO. YAK YAK!!'"
+
+# A line after a gap is a heading. "sprite | text" puts a sprite next to the text.
+@Credits/credits
+music = title_theme
+lines:
+    "YAK BOY"
+    "THE NEXT FRONTIER"
+    ""
+    "THE SQUAD"
+    "yak/idle | YAK BOY"
+    "gordy | GORDY"
+    "mina | MINA"
+    "dex | DEX"
+    ""
+    "MEGA-CLEAN CORP"
+    "director_vance | DIRECTOR VANCE"
+    "the_rebooter | THE REBOOTER"
+    "roomba_boss | MEGA-ROOMBA"
+    "mall_cop | MALL MECH"
+    ""
+    "ALSO MEGA-CLEAN"
+    "zamboni_bot | MEGA ZAMBONI"
+    "hoa_dozer | HOA DOZER"
+    "spray_bottle | SPRAY BOTTLES"
+    "mop_goon | ANGRY MOPS"
+    ""
+    "LOCAL LEGENDS"
+    "yeti_dj | YETI DJ"
+    "cobra_chicken | COBRA GOOSE"
+    "late_fee_ghost | LATE FEE"
+    "moldy_slice | MOLDY SLICE"
+    ""
+    "CREATED BY"
+    "DAVE THOMAS"
+    ""
+    "MADE WITH"
+    "VECTRUNE RETRO"
+    ""
+    "BASED ON"
+    "YAKBOY 1 2 3 + 4"
+    "THE LOST FLOPPIES"
+    ""
+    "NO SOCKS WERE"
+    "WASHED IN THE"
+    "MAKING OF THIS GAME"
+    ""
+    "THANKS FOR PLAYING!"
+    "...HEH. MOO."
+
+# NEW GAME+: the squad keeps its levels, jobs, gear, and gold, so enemies catch up
+@NewGamePlus
+enemy_hp = 130
+hp_per_level = 9
+atk_per_level = 1
+def_per_level = 1
+xp = 300
+
 @Menu/title
 title = "YAK BOY"
 subtitle = "THE NEXT FRONTIER"
@@ -34,6 +100,7 @@ music = title_theme
 items:
     "START" -> opening
     "LOAD" -> load
+    "NEW GAME+" -> new_game_plus
 
 @Menu/gameover
 title = "GAME OVER"
